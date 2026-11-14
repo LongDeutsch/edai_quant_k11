@@ -6,10 +6,19 @@ The **Real-Time Paper Trading Simulation & Market Replay Module** (Rubric M1-38,
 
 ```mermaid
 flowchart TD
-    subgraph Data_Source["1. Market Data Feed"]
-        CH["ClickHouse OLAP (quant_dw.market_intraday_bars)<br>split_id = 'TRADING' (1-minute OHLCV + VWAP)"]
-        CH_Feat["ClickHouse Features (quant_dw.feat_technical_indicators)<br>Lagged T-1 Point-in-Time As-Of Join"]
-        Kafka["Apache Kafka (market.bars.1m)<br>Optional Live Flink Stream"]
+    subgraph Data_Source["1. Market Data Feed & Indicator Sources"]
+        direction TB
+        subgraph Mode_Replay["Scenario A: Historical Replay (Page 3)"]
+            CH["ClickHouse OLAP (quant_dw.market_intraday_bars)<br>split_id = 'TRADING' (1m OHLCV + VWAP)"]
+            VecInd["compute_intraday_candle_indicators()<br>• Causal Rolling Indicators (1m, 5m, 10m, 15m)<br>• Wilder's RSI-14, SMA 20/50, MACD, Volatility<br>• Zero Look-Ahead Bias (t <= current_bar)"]
+            CH --> VecInd
+        end
+        subgraph Mode_Live["Scenario B: Live Streaming Trading"]
+            Kafka["Apache Kafka (market.ticks / market.bars.1m)"]
+            Flink["Apache Flink Streaming (1m Tumbling + 5m Sliding)"]
+            Redis["Redis Online Feature Store<br>sink_features_to_redis() (<10ms SLA)"]
+            Kafka --> Flink --> Redis
+        end
     end
 
     subgraph Replay_Controller["2. Replay Orchestrator & State Management"]
@@ -22,8 +31,10 @@ flowchart TD
         ASS["AlphaSignalServer"]
         Cat["Alpha Catalog (alpha_catalog.py)<br>10 Strategies | score_strategy_strict()"]
         Reg["Alpha Registry (alpha_registry.py)<br>APPROVED_FROZEN Ensemble or Single Alpha"]
+        PM_W["Portfolio Manager Ensemble Weights<br>Normalized: w'_i = w_i / sum(|w_j|)"]
         ASS --> Cat
         ASS --> Reg
+        ASS --> PM_W
     end
 
     subgraph Execution_Core["4. Paper Trading Engine (paper_trading.py)"]
@@ -62,9 +73,8 @@ flowchart TD
         UI_Chart["Dual-Panel Synchronized Plotly Charts<br>• Panel 1: Portfolio Equity Curve (Auto-Scaled)<br>• Panel 2: Realized & Unrealized PnL (Zero Baseline)"]
     end
 
-    CH -->|Streaming TRADING Bars| RC
-    CH_Feat -->|As-Of Features| RC
-    Kafka -.->|Live Streaming Bars| RC
+    VecInd -->|MarketBar + Real-time Indicators| RC
+    Redis -.->|Sub-10ms Feature Fetch| PTE
     RC -->|MarketBar Instance| PTE
     PTE --> Risk_Controls
     PTE -->|Transactions & Marks| PDB
@@ -175,9 +185,35 @@ All alphas operate under standardized `FeatureContext` and output normalized `(z
 - `score_strategy_strict()`: Strictly evaluates real features and clean rolling buffers. Returns `(0.0, 0.0)` if inputs are missing; strictly **forbids** synthetic trigonometric imputation.
 - `score_strategy()`: Fallback mode for smoke testing with graceful geometric imputation.
 
-### 3.3 Multi-Alpha Combination: Equal Average (Rule 5)
-For an ensemble of $K$ active alphas:
-$$Z_{\text{combined}} = \frac{1}{K} \sum_{i=1}^{K} Z_i, \quad \text{Action} = \begin{cases} \text{BUY} & \text{if } Z_{\text{combined}} \ge \bar{Z}_{\text{entry}} \\ \text{SELL} & \text{if } Z_{\text{combined}} \le -\bar{Z}_{\text{entry}} \\ \text{FLAT} & \text{otherwise} \end{cases}$$
+### 3.3 Multi-Alpha Combination: Portfolio Manager Normalized Weights
+Rather than an unweighted mean that ignores the Portfolio Manager's capital allocation, the ensemble normalizes PM weights according to the $L_1$ norm:
+$$w'_i = \frac{w_i}{\sum_{j=1}^{K} |w_j|}$$
+
+The combined composite score $Z_{\text{combined}}$ is given by:
+$$Z_{\text{combined}} = \sum_{i=1}^{K} w'_i Z_i, \quad \text{Action} = \begin{cases} \text{BUY} & \text{if } Z_{\text{combined}} \ge \bar{Z}_{\text{entry}} \\ \text{SELL} & \text{if } Z_{\text{combined}} \le -\bar{Z}_{\text{entry}} \\ \text{FLAT} & \text{otherwise} \end{cases}$$
+
+Entry and exit thresholds ($\bar{Z}_{\text{entry}}$) dynamically adapt to strategy conviction and current portfolio exposure limits.
+
+### 3.4 Vectorized On-The-Fly Intraday Indicators (Zero Look-Ahead Bias)
+Located at [`src/quant_edai/serving/dashboard/dashboard_service.py`](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/serving/dashboard/dashboard_service.py) via function `compute_intraday_candle_indicators()`:
+- **Motivation**: Joining daily features as-of yesterday ($T-1$) on high-frequency 1-minute bars leaves indicators static throughout an entire trading session.
+- **Vectorized Precomputation**: Before replay starts, the full intraday bar series for the session is processed using vectorized pandas/numpy operations:
+  - **Wilder's RSI (14 bars)**:
+    $$\text{RS} = \frac{\text{EMA}(\text{Gain}, \alpha=1/14)}{\text{EMA}(\text{Loss}, \alpha=1/14)}, \quad \text{RSI} = 100 - \frac{100}{1 + \text{RS}}$$
+  - **SMA 20 & SMA 50**: Causal moving averages computed with `rolling(window, min_periods=...)`.
+  - **MACD (12, 26, 9)**: Fast EMA (12), Slow EMA (26), MACD line, 9-bar Signal line, and MACD Histogram.
+  - **Return Volatility**: Causal standard deviation of logarithmic returns over a 20-bar rolling window.
+- **Zero Look-Ahead Guarantee**: Because all rolling windows strictly look backward ($t \le \text{current\_bar}$), zero future information leaks into historical simulation.
+- **Supported Aggregations**: Precomputes causal indicators across 1m, 5m, 10m, and 15m resampled intraday bars.
+
+### 3.5 Live Streaming Feature Ingestion (Flink -> Redis)
+For live streaming mode:
+- Apache Flink consumes `market.ticks` or `market.bars.1m` from Kafka.
+- Flink maintains tumbling 1m and sliding 5m aggregation windows, continuously emitting technical indicators.
+- Via `sink_features_to_redis()`, indicators are pushed directly into Redis under keys:
+  - `fv_ticker_technical_indicators:{ticker}`
+  - `market:features:5m:{ticker}`
+- `PaperTradingEngine` queries `FeastManager.get_online_features()` for sub-10ms retrieval during live execution.
 
 ---
 

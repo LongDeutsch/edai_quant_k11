@@ -215,6 +215,294 @@ def aggregate_complete_ohlcv(frame: pd.DataFrame, interval_minutes: int) -> pd.D
     return pd.DataFrame(rows, columns=columns)
 
 
+def compute_intraday_candle_indicators(candles: pd.DataFrame) -> pd.DataFrame:
+    """Vectorized calculation of 1m intraday technical indicators directly on candle series.
+
+    Strict Zero Look-Ahead Bias Guarantee:
+    - Every indicator at row t uses only causal data from rows <= t.
+    - Evaluated per ticker group sorted chronologically by bar_time.
+    - Calculates:
+        * rsi_14 / rsi_14d: Wilder's 14-period RSI on 1m close.
+        * sma_20: 20-bar Simple Moving Average.
+        * sma_50: 50-bar Simple Moving Average.
+        * sma_ratio_20_50: sma_20 / sma_50 ratio.
+        * macd_12_26, macd_signal_9, macd_histogram: EMA 12/26/9 MACD.
+        * return_1m / intraday_return_1d: 1-minute close-to-close return.
+        * rolling_volatility_30d: 30-period annualized return volatility.
+    """
+    if candles is None or candles.empty:
+        return pd.DataFrame() if candles is None else candles
+
+    df = candles.copy()
+    time_col = "bar_time" if "bar_time" in df.columns else ("window_start" if "window_start" in df.columns else ("timestamp" if "timestamp" in df.columns else None))
+    ticker_col = "ticker_symbol" if "ticker_symbol" in df.columns else None
+
+    # Ensure sorting
+    sort_cols = [c for c in [ticker_col, time_col] if c is not None]
+    if sort_cols:
+        df = df.sort_values(sort_cols).reset_index(drop=True)
+
+    grouped = df.groupby(ticker_col) if ticker_col else [(None, df)]
+    processed_dfs = []
+    scale_ann = float(np.sqrt(252.0 * 390.0))
+
+    for _, grp in grouped:
+        grp = grp.copy()
+        close_col = "close" if "close" in grp.columns else ("close_price" if "close_price" in grp.columns else None)
+        if close_col is None:
+            processed_dfs.append(grp)
+            continue
+        close = pd.to_numeric(grp[close_col], errors="coerce").astype(float)
+
+        # 1. 14-bar Wilder's RSI on 1m close
+        delta = close.diff()
+        gain = delta.clip(lower=0.0)
+        loss = -delta.clip(upper=0.0)
+        avg_gain = gain.ewm(com=13, min_periods=1, adjust=False).mean()
+        avg_loss = loss.ewm(com=13, min_periods=1, adjust=False).mean()
+        rs = avg_gain / avg_loss.replace(0.0, np.nan)
+        rsi = 100.0 - (100.0 / (1.0 + rs))
+        rsi = rsi.where(avg_loss != 0.0, 100.0)
+        rsi = rsi.where((avg_loss != 0.0) | (avg_gain != 0.0), 50.0)
+        rsi = rsi.fillna(50.0).round(4)
+
+        # 2. SMA 20, 50, and Ratio
+        sma_20 = close.rolling(window=20, min_periods=1).mean().round(4)
+        sma_50 = close.rolling(window=50, min_periods=1).mean().round(4)
+        denom = sma_50.where(sma_50 != 0.0, close)
+        sma_ratio = (sma_20 / denom).fillna(1.0).round(6)
+
+        # 3. MACD (12, 26, 9)
+        ema_12 = close.ewm(span=12, adjust=False).mean()
+        ema_26 = close.ewm(span=26, adjust=False).mean()
+        macd_line = (ema_12 - ema_26).round(4)
+        macd_sig = macd_line.ewm(span=9, adjust=False).mean().round(4)
+        macd_hist = (macd_line - macd_sig).round(4)
+
+        # 4. Returns & Volatility
+        ret_1m = close.pct_change().fillna(0.0).round(6)
+        vol_30 = (ret_1m.rolling(window=30, min_periods=2).std().fillna(0.0) * scale_ann).round(6)
+        vol_30 = vol_30.where(vol_30 > 0.001, 0.18)
+
+        grp["rsi_14"] = rsi
+        grp["rsi_14d"] = rsi
+        grp["sma_20"] = sma_20
+        grp["sma_50"] = sma_50
+        grp["sma_ratio_20_50"] = sma_ratio
+        grp["macd_12_26"] = macd_line
+        grp["macd_signal_9"] = macd_sig
+        grp["macd_histogram"] = macd_hist
+        grp["return_1m"] = ret_1m
+        grp["intraday_return_1d"] = ret_1m
+        grp["rolling_volatility_30d"] = vol_30
+
+        processed_dfs.append(grp)
+
+    return pd.concat(processed_dfs, ignore_index=True) if processed_dfs else df
+
+
+def classify_live_bar(
+    payload: Any,
+    *,
+    tickers: set,
+    dataset_id: str,
+    integration: bool,
+) -> Tuple[str, Any]:
+    """Classify one Kafka payload for the dashboard live feed.
+
+    Returns ``("accept", MarketBar)``, ``("reject", None)`` for a non-production
+    bar in integration|full, or ``("skip", None)`` when the ticker was not selected.
+    The payload dataset_id is kept on the bar. It is not compared with the catalog dataset.
+    """
+    from quant_edai.quant.market_replay import NON_PRODUCTION_SOURCE_LAYERS, kafka_message_to_bar
+
+    if not isinstance(payload, dict):
+        return "skip", None
+    bar = kafka_message_to_bar(payload)
+    if bar is None or bar.ticker_symbol not in tickers:
+        return "skip", None
+    # ``dataset_id`` is the catalog ensemble, not a filter on the Kafka tape.
+    _ = dataset_id
+    if integration and bar.source_layer in NON_PRODUCTION_SOURCE_LAYERS:
+        return "reject", None
+    return "accept", bar
+
+
+def live_bar_timestamp(ts: str) -> str:
+    """Kafka window_start is UTC. An explicit offset keeps 20:52 UTC inside the New York session.
+
+    The smoke policy treats a naive or ``Z`` timestamp as exchange time, which marks
+    16:00–20:59 bars as after the 15:55 flatten and skips every signal.
+    """
+    text = str(ts).strip()
+    if not text:
+        return text
+    if text.endswith(("Z", "z")):
+        text = text[:-1]
+    if len(text) >= 6 and text[-6] in "+-" and text[-3] == ":":
+        return text
+    text = text.replace(" ", "T")
+    if len(text) == 16:
+        text += ":00"
+    return text + "+00:00"
+
+
+def _bar_dataset_id(row: Any, fallback: str) -> str:
+    """Use the dataset published on the Kafka bar. Replay rows keep the catalog dataset."""
+    raw = row.get("dataset_id") if hasattr(row, "get") else None
+    try:
+        if raw is None or pd.isna(raw):
+            return fallback
+    except (TypeError, ValueError):
+        if raw is None:
+            return fallback
+    text = str(raw).strip()
+    return text or fallback
+
+
+def live_bar_row(bar: Any, history: Dict[str, List[dict]]) -> dict:
+    """Append one live bar to its ticker history and return the enriched last row."""
+    ticker = str(bar.ticker_symbol)
+    item = {
+        "bar_time": live_bar_timestamp(bar.timestamp),
+        "ticker_symbol": ticker,
+        "open": float(bar.open_price),
+        "high": float(bar.high_price),
+        "low": float(bar.low_price),
+        "close": float(bar.close_price),
+        "volume": float(bar.volume),
+        "vwap": float(bar.vwap if bar.vwap is not None else bar.close_price),
+    }
+    bucket = history.setdefault(ticker, [])
+    bucket.append(item)
+    if len(bucket) > 2000:
+        del bucket[:-2000]
+    enriched = compute_intraday_candle_indicators(pd.DataFrame(bucket))
+    row = enriched.iloc[-1].to_dict()
+    if getattr(bar, "dataset_id", None):
+        row["dataset_id"] = str(bar.dataset_id)
+    return row
+
+
+class LiveKafkaPump:
+    """Pull 1-minute bars from an already-running Flink publish on ``market.bars.1m``."""
+
+    def __init__(
+        self,
+        *,
+        tickers: List[str],
+        dataset_id: str,
+        integration: bool,
+        timeout_sec: float,
+        topic: str,
+        clock=None,
+    ):
+        self.tickers = {str(item) for item in tickers}
+        self.dataset_id = dataset_id
+        self.integration = integration
+        self.timeout_sec = max(0.1, float(timeout_sec))
+        self.topic = topic
+        self._clock = clock or time.monotonic
+        self.accepted = 0
+        self.rejected_non_production = 0
+        self.skipped = 0
+        self.seen_tickers: set = set()
+        self._seen_keys: set = set()
+        self._idle_since: Optional[float] = None
+
+    def hold(self) -> None:
+        """Pause resets the quiet timer so a paused session is not treated as an ended stream."""
+        self._idle_since = None
+
+    def consume_batch(self, payloads: List[Any]) -> List[Any]:
+        accepted = []
+        for payload in payloads:
+            if isinstance(payload, dict):
+                seen_ticker = payload.get("ticker_symbol") or payload.get("ticker")
+                if seen_ticker:
+                    self.seen_tickers.add(str(seen_ticker))
+            kind, bar = classify_live_bar(
+                payload,
+                tickers=self.tickers,
+                dataset_id=self.dataset_id,
+                integration=self.integration,
+            )
+            if kind == "reject":
+                self.rejected_non_production += 1
+                continue
+            if kind != "accept" or bar is None:
+                self.skipped += 1
+                continue
+            key = (bar.ticker_symbol, str(bar.timestamp))
+            if key in self._seen_keys:
+                self.skipped += 1
+                continue
+            self._seen_keys.add(key)
+            self.accepted += 1
+            self._idle_since = None
+            accepted.append(bar)
+        return accepted
+
+    def note_idle(self) -> str:
+        """Return ``wait`` or ``end``. Raise when the topic never produced a tradable bar."""
+        now = self._clock()
+        if self._idle_since is None:
+            self._idle_since = now
+            return "wait"
+        if now - self._idle_since < self.timeout_sec:
+            return "wait"
+        if self.accepted == 0:
+            raise RuntimeError(self.failure_message())
+        return "end"
+
+    def failure_message(self) -> str:
+        if self.rejected_non_production and self.accepted == 0:
+            from quant_edai.quant.market_replay import NON_PRODUCTION_SOURCE_LAYERS
+
+            return (
+                f"All {self.rejected_non_production} bars on '{self.topic}' came from non-production "
+                f"sources {sorted(NON_PRODUCTION_SOURCE_LAYERS)}. Run the Flink job so {self.topic} is populated."
+            )
+        if self.skipped and self.accepted == 0:
+            seen = ", ".join(sorted(self.seen_tickers)) or "none"
+            return (
+                f"Kafka topic '{self.topic}' had bars for [{seen}], "
+                f"but none for {sorted(self.tickers)}."
+            )
+        return (
+            f"No messages consumed from Kafka topic '{self.topic}'. "
+            f"Run the Flink job so {self.topic} is populated."
+        )
+
+
+class _LiveFeedHalt(Exception):
+    """Stop the live iterator without marking the session complete."""
+
+    def __init__(self, kind: str):
+        super().__init__(kind)
+        self.kind = kind
+
+
+def _decode_kafka_json(raw: Optional[bytes]) -> Any:
+    if not raw:
+        return None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None
+
+
+def _poll_kafka_payloads(consumer: Any) -> List[Any]:
+    polled = consumer.poll(timeout_ms=500, max_records=1)
+    if not polled:
+        return []
+    payloads: List[Any] = []
+    for batch in polled.values():
+        for msg in batch:
+            payloads.append(getattr(msg, "value", None))
+    return payloads
+
+
 def duplicate_bar_error(frame: pd.DataFrame) -> Optional[str]:
     """Reject a replay frame that would trade the same ticker bar twice."""
     if frame is None or frame.empty:
@@ -260,6 +548,13 @@ def single_alpha_block_reason(alpha_id: Optional[str], version: Optional[str], r
     if strategy not in STRICT_STRATEGIES:
         return f"Alpha strategy `{strategy or 'missing'}` is not a strict intraday strategy."
     return None
+
+
+def new_replay_session_id(now: datetime | None = None) -> str:
+    """A fresh ledger key. The next Start never reuses this id."""
+    moment = now or datetime.now(timezone.utc)
+    stamp = moment.strftime("%Y%m%dT%H%M%SZ")
+    return f"replay_{stamp}_{uuid.uuid4().hex[:6]}"
 
 
 def session_restart_block_reason(has_activity: bool, session_id: str) -> Optional[str]:
@@ -1220,6 +1515,8 @@ class MarketDataService:
 
         frame = candles.copy().reset_index(drop=True)
         frame["bar_time"] = pd.to_datetime(frame["bar_time"], utc=True)
+        if "rsi_14" not in frame.columns or frame["rsi_14"].isna().all():
+            frame = compute_intraday_candle_indicators(frame)
         if allow_asof and asof_df is not None and not asof_df.empty and "event_timestamp" in asof_df.columns:
             feats = asof_df.copy()
             feats["event_timestamp"] = pd.to_datetime(feats["event_timestamp"], utc=True)
@@ -2328,6 +2625,7 @@ class ReplayState:
         self.single_alpha_id: Optional[str] = None
         self.single_alpha_version: Optional[str] = None
         self.end_policy: str = "MARK_TO_MARKET"
+        self.feed_mode: str = "replay"
         self.generation: int = 0
         self.thread: Optional[threading.Thread] = None
 
@@ -2336,7 +2634,11 @@ _GLOBAL_REPLAY_STATE = ReplayState()
 
 
 class ReplayController:
-    """Orchestrates streaming market replay into Kafka/PaperTradingEngine without blocking Streamlit."""
+    """Runs paper trading in the background.
+
+    Replay reads TRADING bars from ClickHouse. Live reads 1-minute bars that Flink
+    has already published on Kafka topic ``market.bars.1m``.
+    """
 
     @classmethod
     def get_state(cls) -> Dict[str, Any]:
@@ -2371,6 +2673,7 @@ class ReplayController:
                 "single_alpha_id": _GLOBAL_REPLAY_STATE.single_alpha_id,
                 "single_alpha_version": _GLOBAL_REPLAY_STATE.single_alpha_version,
                 "end_policy": _GLOBAL_REPLAY_STATE.end_policy,
+                "feed_mode": _GLOBAL_REPLAY_STATE.feed_mode,
                 "generation": _GLOBAL_REPLAY_STATE.generation,
             }
 
@@ -2387,6 +2690,7 @@ class ReplayController:
         single_alpha_id: Optional[str] = None,
         single_alpha_version: Optional[str] = None,
         end_policy: str = "MARK_TO_MARKET",
+        feed_mode: str = "replay",
     ) -> bool:
         from quant_edai.quant.alpha_split_evaluation import (
             freeze_replay_session,
@@ -2411,6 +2715,14 @@ class ReplayController:
             return _refuse(f"End policy `{end_policy}` is not one of {', '.join(REPLAY_END_POLICIES)}.")
         if alpha_mode not in ("ensemble", "single"):
             return _refuse(f"Alpha mode `{alpha_mode}` is not supported.")
+        feed_mode = str(feed_mode or "replay").lower()
+        if feed_mode not in ("replay", "live"):
+            return _refuse(f"Data source `{feed_mode}` is not replay or live.")
+        if feed_mode == "live" and timeframe != "1m":
+            return _refuse(
+                "Live mode reads 1-minute bars from Kafka topic market.bars.1m. "
+                "Select timeframe 1m, or use Replay for 5m, 10m, and 15m."
+            )
         try:
             available = MarketDataService.fetch_trading_tickers(dataset_id)
         except Exception as exc:
@@ -2496,6 +2808,8 @@ class ReplayController:
             _GLOBAL_REPLAY_STATE.single_alpha_id = single_alpha_id
             _GLOBAL_REPLAY_STATE.single_alpha_version = single_alpha_version
             _GLOBAL_REPLAY_STATE.end_policy = end_policy
+            _GLOBAL_REPLAY_STATE.feed_mode = feed_mode
+            _GLOBAL_REPLAY_STATE.total_bars = 0
             _GLOBAL_REPLAY_STATE.live_metrics = {}
             _GLOBAL_REPLAY_STATE.equity_history = []
             _GLOBAL_REPLAY_STATE.open_book = []
@@ -2548,9 +2862,88 @@ class ReplayController:
             _GLOBAL_REPLAY_STATE.is_paused = False
             _GLOBAL_REPLAY_STATE.pending_steps = 0
 
+    @staticmethod
+    def _load_feature_index(dataset_id: str, tickers: List[str]) -> Dict[str, pd.DataFrame]:
+        try:
+            return index_asof_features(
+                run_clickhouse_query(trading_replay_features_sql(dataset_id, tickers))
+            )
+        except Exception as exc:
+            logger.warning(f"As-of feature load failed; replay will score from bar buffers only: {exc}")
+            return {}
+
+    @classmethod
+    def _open_live_consumer(cls, session_id: str, generation: int):
+        """Connect to the Flink bar topic. This does not start Flink or Kafka."""
+        try:
+            from kafka import KafkaConsumer
+        except ImportError as exc:
+            raise RuntimeError(
+                "kafka-python is required for live mode. Install the project kafka extra."
+            ) from exc
+        from quant_edai.common.kafka_env import resolve_kafka_bootstrap
+
+        topic = os.environ.get("PAPER_BARS_TOPIC", "market.bars.1m")
+        bootstrap = resolve_kafka_bootstrap()
+        try:
+            consumer = KafkaConsumer(
+                topic,
+                bootstrap_servers=bootstrap,
+                group_id=f"dashboard-live-{session_id}-{generation}",
+                auto_offset_reset="earliest",
+                enable_auto_commit=True,
+                value_deserializer=_decode_kafka_json,
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                f"Kafka live feed failed for topic '{topic}' at {bootstrap}: {exc}"
+            ) from exc
+        return consumer, topic
+
+    @classmethod
+    def _iter_live_rows(cls, generation: int, dataset_id: str, tickers: List[str]):
+        """Yield enriched 1-minute rows from Kafka until the topic goes quiet or the user stops."""
+        from quant_edai.common.execution_status import is_integration_mode
+
+        session_id = _GLOBAL_REPLAY_STATE.session_id
+        consumer, topic = cls._open_live_consumer(session_id, generation)
+        timeout_sec = float(os.environ.get("KAFKA_LIVE_TIMEOUT_SEC", "45"))
+        pump = LiveKafkaPump(
+            tickers=tickers,
+            dataset_id=dataset_id,
+            integration=is_integration_mode(),
+            timeout_sec=timeout_sec,
+            topic=topic,
+        )
+        history: Dict[str, List[dict]] = {}
+        try:
+            while True:
+                with _GLOBAL_REPLAY_STATE.lock:
+                    if _GLOBAL_REPLAY_STATE.generation != generation:
+                        raise _LiveFeedHalt("dead")
+                    if not _GLOBAL_REPLAY_STATE.is_running:
+                        raise _LiveFeedHalt("stop")
+                    paused = _GLOBAL_REPLAY_STATE.is_paused
+                if paused:
+                    pump.hold()
+                    time.sleep(0.05)
+                    continue
+                payloads = _poll_kafka_payloads(consumer)
+                if not payloads:
+                    if pump.note_idle() == "end":
+                        return
+                    continue
+                for bar in pump.consume_batch(payloads):
+                    yield live_bar_row(bar, history)
+        finally:
+            consumer.close()
+
     @classmethod
     def _worker_loop(cls) -> None:
-        """Replay every TRADING intraday bar through the selected alphas and as-of features."""
+        """Feed TRADING bars into the paper engine.
+
+        Replay loads ClickHouse. Live polls Kafka topic market.bars.1m.
+        """
         from quant_edai.quant.paper_db import PaperDatabase
         from quant_edai.quant.paper_trading import PaperTradingEngine, MarketBar
         from quant_edai.quant.alpha_serving import AlphaSignalServer
@@ -2591,249 +2984,303 @@ class ReplayController:
         if alpha_mode == "single" and single_alpha_id:
             engine.signal_alpha_ids = [single_alpha_id]
             engine.signal_alpha_versions = {single_alpha_id: single_alpha_version}
+            engine.signal_alpha_weights = {single_alpha_id: 1.0}
         else:
             engine.signal_alpha_ids = list(_GLOBAL_REPLAY_STATE.selected_alphas)
+            alphas_list = (_GLOBAL_REPLAY_STATE.ensemble or {}).get("alphas") or []
             engine.signal_alpha_versions = {
                 alpha["alpha_id"]: alpha["version"]
-                for alpha in (_GLOBAL_REPLAY_STATE.ensemble or {}).get("alphas") or []
+                for alpha in alphas_list
+            }
+            engine.signal_alpha_weights = {
+                alpha["alpha_id"]: float(alpha.get("weight", 1.0))
+                for alpha in alphas_list
             }
 
         tickers = list(_GLOBAL_REPLAY_STATE.active_tickers)
         timeframe = _GLOBAL_REPLAY_STATE.timeframe
-        try:
-            if timeframe == "1m":
-                bars_df = run_clickhouse_query(
-                    trading_replay_bars_sql(dataset_id, tickers),
-                    timeout=120,
-                    raise_on_error=True,
-                )
-            else:
-                interval = {"5m": 5, "10m": 10, "15m": 15}[timeframe]
-                bars_df = run_clickhouse_query(
-                    trading_replay_bars_aggregated_sql(dataset_id, tickers, interval),
-                    timeout=120,
-                    raise_on_error=True,
-                )
-        except Exception as exc:
-            _abort(f"TRADING bar query failed: {exc}")
-            return
-        duplicate_reason = duplicate_bar_error(bars_df)
-        if duplicate_reason:
-            _abort(duplicate_reason)
-            return
+        feed_mode = _GLOBAL_REPLAY_STATE.feed_mode or "replay"
+        live_topic = os.environ.get("PAPER_BARS_TOPIC", "market.bars.1m")
+        metrics_source = f"kafka:{live_topic}" if feed_mode == "live" else "engine_memory"
+        if feed_mode == "live":
+            feature_index = cls._load_feature_index(dataset_id, tickers)
+            with _GLOBAL_REPLAY_STATE.lock:
+                _GLOBAL_REPLAY_STATE.total_bars = 0
+            row_iter = cls._iter_live_rows(generation, dataset_id, tickers)
+        else:
+            try:
+                if timeframe == "1m":
+                    bars_df = run_clickhouse_query(
+                        trading_replay_bars_sql(dataset_id, tickers),
+                        timeout=120,
+                        raise_on_error=True,
+                    )
+                else:
+                    interval = {"5m": 5, "10m": 10, "15m": 15}[timeframe]
+                    bars_df = run_clickhouse_query(
+                        trading_replay_bars_aggregated_sql(dataset_id, tickers, interval),
+                        timeout=120,
+                        raise_on_error=True,
+                    )
+            except Exception as exc:
+                _abort(f"TRADING bar query failed: {exc}")
+                return
+            duplicate_reason = duplicate_bar_error(bars_df)
+            if duplicate_reason:
+                _abort(duplicate_reason)
+                return
 
-        feature_index: Dict[str, pd.DataFrame] = {}
-        try:
-            feature_index = index_asof_features(
-                run_clickhouse_query(trading_replay_features_sql(dataset_id, tickers))
-            )
-        except Exception as exc:
-            logger.warning(f"As-of feature load failed; replay will score from bar buffers only: {exc}")
+            # Vectorized on-the-fly technical indicator calculations on 1m intraday candles
+            bars_df = compute_intraday_candle_indicators(bars_df)
+            feature_index = cls._load_feature_index(dataset_id, tickers)
 
-        with _GLOBAL_REPLAY_STATE.lock:
-            _GLOBAL_REPLAY_STATE.total_bars = len(bars_df)
+            with _GLOBAL_REPLAY_STATE.lock:
+                _GLOBAL_REPLAY_STATE.total_bars = len(bars_df)
 
-        if bars_df.empty:
-            _abort(f"No TRADING intraday bars for dataset `{dataset_id}` and tickers {tickers}.")
-            return
+            if bars_df.empty:
+                _abort(f"No TRADING intraday bars for dataset `{dataset_id}` and tickers {tickers}.")
+                return
+            row_iter = (row for _, row in bars_df.iterrows())
 
         completed_run = True
-        for _, row in bars_df.iterrows():
-            with _GLOBAL_REPLAY_STATE.lock:
-                if _GLOBAL_REPLAY_STATE.generation != generation:
-                    return
-                if not _GLOBAL_REPLAY_STATE.is_running:
+        _rows = iter(row_iter)
+        try:
+            while True:
+                try:
+                    row = next(_rows)
+                except StopIteration:
+                    break
+                except _LiveFeedHalt as halt:
+                    if halt.kind == "dead":
+                        return
                     completed_run = False
                     break
-                is_paused = _GLOBAL_REPLAY_STATE.is_paused
-
-            while is_paused:
-                time.sleep(0.05)
+                except RuntimeError as exc:
+                    if feed_mode == "live":
+                        _abort(str(exc))
+                        return
+                    raise
                 with _GLOBAL_REPLAY_STATE.lock:
                     if _GLOBAL_REPLAY_STATE.generation != generation:
                         return
                     if not _GLOBAL_REPLAY_STATE.is_running:
-                        return
-                    if _GLOBAL_REPLAY_STATE.pending_steps > 0:
-                        _GLOBAL_REPLAY_STATE.pending_steps -= 1
+                        completed_run = False
                         break
                     is_paused = _GLOBAL_REPLAY_STATE.is_paused
 
-            tkr = str(row["ticker_symbol"])
-            bar_time_str = str(row["bar_time"])
-            price = float(row["close"])
-            opn = float(row["open"])
-            high = float(row["high"])
-            low = float(row["low"])
-            vol = float(row["volume"])
-            vwap = float(row.get("vwap") or price)
+                while is_paused:
+                    time.sleep(0.05)
+                    with _GLOBAL_REPLAY_STATE.lock:
+                        if _GLOBAL_REPLAY_STATE.generation != generation:
+                            return
+                        if not _GLOBAL_REPLAY_STATE.is_running:
+                            return
+                        if _GLOBAL_REPLAY_STATE.pending_steps > 0:
+                            _GLOBAL_REPLAY_STATE.pending_steps -= 1
+                            break
+                        is_paused = _GLOBAL_REPLAY_STATE.is_paused
 
-            asof = lookup_asof_features(feature_index, tkr, bar_time_str)
-            p_ml, model_ver = score_champion_probability(asof)
-            engine.bar_features = asof
+                tkr = str(row["ticker_symbol"])
+                bar_time_str = str(row["bar_time"])
+                price = float(row["close"])
+                opn = float(row["open"])
+                high = float(row["high"])
+                low = float(row["low"])
+                vol = float(row["volume"])
+                vwap = float(row.get("vwap") or price)
 
-            bar = MarketBar(
-                ticker_symbol=tkr,
-                timestamp=bar_time_str,
-                open_price=opn,
-                high_price=high,
-                low_price=low,
-                close_price=price,
-                volume=vol,
-                vwap=vwap,
-                p_ml=p_ml,
-                model_version=model_ver,
-                dataset_id=dataset_id,
-                feature_source="clickhouse_feat_technical_indicators_asof",
-            )
-            try:
-                res = engine.on_bar(bar)
-            except Exception as e:
-                logger.debug(f"Replay engine error for {tkr}: {e}")
-                res = {}
+                rsi_val = float(row["rsi_14"]) if "rsi_14" in row and pd.notna(row["rsi_14"]) else None
+                macd_hist_val = float(row["macd_histogram"]) if "macd_histogram" in row and pd.notna(row["macd_histogram"]) else None
+                sma_20_val = float(row["sma_20"]) if "sma_20" in row and pd.notna(row["sma_20"]) else None
+                sma_50_val = float(row["sma_50"]) if "sma_50" in row and pd.notna(row["sma_50"]) else None
+                sma_ratio_val = float(row["sma_ratio_20_50"]) if "sma_ratio_20_50" in row and pd.notna(row["sma_ratio_20_50"]) else None
+                vol_val = float(row["rolling_volatility_30d"]) if "rolling_volatility_30d" in row and pd.notna(row["rolling_volatility_30d"]) else 0.18
+                ret_1m_val = float(row["return_1m"]) if "return_1m" in row and pd.notna(row["return_1m"]) else 0.0
 
-            # Parse execution / rejection status from engine
-            events = res.get("events", [])
-            pos = engine.positions.get(tkr)
-            notes = str(res.get("signal_notes") or engine._last_signal_notes.get(tkr, ""))
-            signal_action = str(res.get("signal_action") or "")
-            signal_state = str(res.get("signal_state") or "")
-            rejected = signal_state == "REJECTED" or signal_action == "REJECTED" or notes.startswith("REJECTED")
-            raw_signal = res.get("signal")
-            sig_val = None if rejected or raw_signal is None else float(raw_signal)
-
-            if signal_state == "SESSION_CLOSED":
-                status_msg = "Session closed / Positions liquidated"
-            elif any("ENTRY_LONG" in ev for ev in events):
-                status_msg = f"FILLED: BUY @ ${price:.2f}"
-            elif any("ENTRY_SHORT" in ev for ev in events):
-                status_msg = f"FILLED: SELL @ ${price:.2f}"
-            elif any("SL_" in ev for ev in events):
-                status_msg = f"CLOSED: Stop Loss @ ${price:.2f}"
-            elif any("TP_" in ev for ev in events):
-                status_msg = f"CLOSED: Take Profit @ ${price:.2f}"
-            elif any("EOD_FLAT" in ev for ev in events):
-                status_msg = "Session closed / Positions liquidated"
-            elif pos is not None:
-                status_msg = f"HOLDING {pos.side} (PnL: ${pos.unrealized_pnl:+.2f})"
-            elif engine.pm_controls.is_entry_blocked():
-                status_msg = "BLOCKED: PM Risk Governance"
-            elif engine.daily_halted:
-                status_msg = "HALTED: Daily Circuit Breaker Active"
-            elif len(engine.positions) >= engine.max_positions:
-                status_msg = f"SKIPPED: Max Position Limit ({engine.max_positions}) Reached"
-            elif engine.cash < engine.trade_notional:
-                status_msg = "REJECTED: Insufficient Cash"
-            elif rejected:
-                status_msg = notes or "REJECTED"
-            elif signal_state == "NO_SIGNAL":
-                status_msg = "NO_SIGNAL"
-            elif signal_state == "HOLD":
-                status_msg = f"HOLD: Signal Z={sig_val:+.2f} inside the entry band"
-            elif sig_val is not None:
-                status_msg = f"Signal Z={sig_val:+.2f}"
-            else:
-                status_msg = "NO_SIGNAL"
-
-            if signal_state in {"SESSION_CLOSED", "NO_SIGNAL", "REJECTED", "HOLD", "BUY", "SELL"}:
-                action_label = "REJECTED" if rejected else signal_state
-            elif rejected:
-                action_label = "REJECTED"
-            elif sig_val is None:
-                action_label = "NO_SIGNAL"
-            elif sig_val >= engine.z_entry_threshold:
-                action_label = "BUY"
-            elif sig_val <= -engine.z_entry_threshold:
-                action_label = "SELL"
-            else:
-                action_label = "HOLD"
-            fill_events = [
-                ev for ev in events
-                if ev.startswith(("ENTRY_", "SIGNAL_EXIT_", "SL_", "TP_", "EOD_FLAT", "CIRCUIT_BREAKER", "END_OF_REPLAY"))
-            ]
-
-            new_scores = list(res.get("alpha_scores") or [])
-            book = engine.book_metrics()
-            with _GLOBAL_REPLAY_STATE.lock:
-                if _GLOBAL_REPLAY_STATE.generation != generation:
-                    return
-                previous = _GLOBAL_REPLAY_STATE.latest_signals.get(tkr) or {}
-                if new_scores:
-                    shown_scores = new_scores
-                    evaluated_at = bar_time_str
-                    score_scope = "current"
-                else:
-                    shown_scores = list(previous.get("alpha_scores") or [])
-                    evaluated_at = previous.get("evaluated_at")
-                    score_scope = "last_evaluated" if shown_scores else "none"
-                _GLOBAL_REPLAY_STATE.processed_bars += 1
-                _GLOBAL_REPLAY_STATE.current_bar_time = bar_time_str
-                _GLOBAL_REPLAY_STATE.signals_scored += 0 if rejected or signal_state == "SESSION_CLOSED" else 1
-                _GLOBAL_REPLAY_STATE.rejections += 1 if rejected else 0
-                _GLOBAL_REPLAY_STATE.orders += len(fill_events)
-                _GLOBAL_REPLAY_STATE.fills += len(fill_events)
-                _GLOBAL_REPLAY_STATE.open_positions = len(engine.positions)
-                if signal_state == "SESSION_CLOSED" and previous.get("z_combined") is not None:
-                    shown_z = previous.get("z_combined")
-                else:
-                    shown_z = None if sig_val is None else round(sig_val, 4)
-                _GLOBAL_REPLAY_STATE.latest_signals[tkr] = {
-                    "price": price,
-                    "p_ml": p_ml,
-                    "z_combined": shown_z,
-                    "action": action_label,
-                    "status": status_msg,
-                    "position": pos.side if pos else "FLAT",
-                    "unrealized_pnl": round(pos.unrealized_pnl, 2) if pos else 0.0,
-                    "last_bar_time": bar_time_str,
-                    "alpha_scores": shown_scores,
-                    "evaluated_at": evaluated_at,
-                    "score_scope": score_scope,
+                candle_features = {
+                    "rsi_14d": rsi_val,
+                    "rsi_14": rsi_val,
+                    "macd_histogram": macd_hist_val,
+                    "sma_20": sma_20_val,
+                    "sma_50": sma_50_val,
+                    "sma_ratio_20_50": sma_ratio_val,
+                    "rolling_volatility_30d": vol_val,
+                    "intraday_return_1d": ret_1m_val,
+                    "close_price": price,
+                    "vwap": vwap,
                 }
-                if not cls.publish_live_metrics(generation, {
-                    "session_id": engine.session_id,
-                    "cash": book["cash"],
-                    "equity": book["equity"],
-                    "realized_pnl": book["realized_pnl"],
-                    "unrealized_pnl": book["unrealized_pnl"],
-                    "drawdown": book["drawdown"],
-                    "open_positions": int(book["open_positions"]),
-                    "last_bar": bar_time_str,
-                    "source": "engine_memory",
-                }):
-                    return
-                _GLOBAL_REPLAY_STATE.open_book = [
-                    {
-                        "ticker_symbol": pos_row.ticker_symbol,
-                        "side": pos_row.side,
-                        "quantity": pos_row.quantity,
-                        "entry_price": pos_row.average_entry_price,
-                        "mark_price": pos_row.current_mark_price,
-                        "unrealized_pnl": pos_row.unrealized_pnl,
-                        "entry_time": pos_row.entry_time,
-                    }
-                    for pos_row in engine.positions.values()
+                asof = lookup_asof_features(feature_index, tkr, bar_time_str)
+                # Candle features take precedence over stale daily asof features for real-time responsiveness
+                effective_features = {**asof, **{k: v for k, v in candle_features.items() if v is not None}}
+                p_ml, model_ver = score_champion_probability(effective_features)
+                engine.bar_features = effective_features
+
+                bar = MarketBar(
+                    ticker_symbol=tkr,
+                    timestamp=bar_time_str,
+                    open_price=opn,
+                    high_price=high,
+                    low_price=low,
+                    close_price=price,
+                    volume=vol,
+                    vwap=vwap,
+                    p_ml=p_ml,
+                    model_version=model_ver,
+                    dataset_id=_bar_dataset_id(row, dataset_id),
+                    feature_source="intraday_candle_vectorized",
+                )
+                try:
+                    res = engine.on_bar(bar)
+                except Exception as e:
+                    logger.debug(f"Replay engine error for {tkr}: {e}")
+                    res = {}
+
+                # Parse execution / rejection status from engine
+                events = res.get("events", [])
+                pos = engine.positions.get(tkr)
+                notes = str(res.get("signal_notes") or engine._last_signal_notes.get(tkr, ""))
+                signal_action = str(res.get("signal_action") or "")
+                signal_state = str(res.get("signal_state") or "")
+                rejected = signal_state == "REJECTED" or signal_action == "REJECTED" or notes.startswith("REJECTED")
+                raw_signal = res.get("signal")
+                sig_val = None if rejected or raw_signal is None else float(raw_signal)
+
+                if signal_state == "SESSION_CLOSED":
+                    status_msg = "Session closed / Positions liquidated"
+                elif any("ENTRY_LONG" in ev for ev in events):
+                    status_msg = f"FILLED: BUY @ ${price:.2f}"
+                elif any("ENTRY_SHORT" in ev for ev in events):
+                    status_msg = f"FILLED: SELL @ ${price:.2f}"
+                elif any("SL_" in ev for ev in events):
+                    status_msg = f"CLOSED: Stop Loss @ ${price:.2f}"
+                elif any("TP_" in ev for ev in events):
+                    status_msg = f"CLOSED: Take Profit @ ${price:.2f}"
+                elif any("EOD_FLAT" in ev for ev in events):
+                    status_msg = "Session closed / Positions liquidated"
+                elif pos is not None:
+                    status_msg = f"HOLDING {pos.side} (PnL: ${pos.unrealized_pnl:+.2f})"
+                elif engine.pm_controls.is_entry_blocked():
+                    status_msg = "BLOCKED: PM Risk Governance"
+                elif engine.daily_halted:
+                    status_msg = "HALTED: Daily Circuit Breaker Active"
+                elif len(engine.positions) >= engine.max_positions:
+                    status_msg = f"SKIPPED: Max Position Limit ({engine.max_positions}) Reached"
+                elif engine.cash < engine.trade_notional:
+                    status_msg = "REJECTED: Insufficient Cash"
+                elif rejected:
+                    status_msg = notes or "REJECTED"
+                elif signal_state == "NO_SIGNAL":
+                    status_msg = "NO_SIGNAL"
+                elif signal_state == "HOLD":
+                    status_msg = f"HOLD: Signal Z={sig_val:+.2f} inside the entry band"
+                elif sig_val is not None:
+                    status_msg = f"Signal Z={sig_val:+.2f}"
+                else:
+                    status_msg = "NO_SIGNAL"
+
+                if signal_state in {"SESSION_CLOSED", "NO_SIGNAL", "REJECTED", "HOLD", "BUY", "SELL"}:
+                    action_label = "REJECTED" if rejected else signal_state
+                elif rejected:
+                    action_label = "REJECTED"
+                elif sig_val is None:
+                    action_label = "NO_SIGNAL"
+                elif sig_val >= engine.z_entry_threshold:
+                    action_label = "BUY"
+                elif sig_val <= -engine.z_entry_threshold:
+                    action_label = "SELL"
+                else:
+                    action_label = "HOLD"
+                fill_events = [
+                    ev for ev in events
+                    if ev.startswith(("ENTRY_", "SIGNAL_EXIT_", "SL_", "TP_", "EOD_FLAT", "CIRCUIT_BREAKER", "END_OF_REPLAY"))
                 ]
-                if fill_events:
-                    _GLOBAL_REPLAY_STATE.recent_fills.append({
-                        "event_time": bar_time_str,
-                        "ticker_symbol": tkr,
-                        "events": fill_events,
+
+                new_scores = list(res.get("alpha_scores") or [])
+                book = engine.book_metrics()
+                with _GLOBAL_REPLAY_STATE.lock:
+                    if _GLOBAL_REPLAY_STATE.generation != generation:
+                        return
+                    previous = _GLOBAL_REPLAY_STATE.latest_signals.get(tkr) or {}
+                    if new_scores:
+                        shown_scores = new_scores
+                        evaluated_at = bar_time_str
+                        score_scope = "current"
+                    else:
+                        shown_scores = list(previous.get("alpha_scores") or [])
+                        evaluated_at = previous.get("evaluated_at")
+                        score_scope = "last_evaluated" if shown_scores else "none"
+                    _GLOBAL_REPLAY_STATE.processed_bars += 1
+                    _GLOBAL_REPLAY_STATE.current_bar_time = bar_time_str
+                    _GLOBAL_REPLAY_STATE.signals_scored += 0 if rejected or signal_state == "SESSION_CLOSED" else 1
+                    _GLOBAL_REPLAY_STATE.rejections += 1 if rejected else 0
+                    _GLOBAL_REPLAY_STATE.orders += len(fill_events)
+                    _GLOBAL_REPLAY_STATE.fills += len(fill_events)
+                    _GLOBAL_REPLAY_STATE.open_positions = len(engine.positions)
+                    if signal_state == "SESSION_CLOSED" and previous.get("z_combined") is not None:
+                        shown_z = previous.get("z_combined")
+                    else:
+                        shown_z = None if sig_val is None else round(sig_val, 4)
+                    _GLOBAL_REPLAY_STATE.latest_signals[tkr] = {
                         "price": price,
+                        "p_ml": p_ml,
+                        "z_combined": shown_z,
+                        "action": action_label,
+                        "status": status_msg,
+                        "position": pos.side if pos else "FLAT",
+                        "unrealized_pnl": round(pos.unrealized_pnl, 2) if pos else 0.0,
+                        "last_bar_time": bar_time_str,
+                        "alpha_scores": shown_scores,
+                        "evaluated_at": evaluated_at,
+                        "score_scope": score_scope,
+                    }
+                    if not cls.publish_live_metrics(generation, {
+                        "session_id": engine.session_id,
+                        "cash": book["cash"],
+                        "equity": book["equity"],
+                        "realized_pnl": book["realized_pnl"],
+                        "unrealized_pnl": book["unrealized_pnl"],
+                        "drawdown": book["drawdown"],
+                        "open_positions": int(book["open_positions"]),
+                        "last_bar": bar_time_str,
+                        "source": metrics_source,
+                    }):
+                        return
+                    _GLOBAL_REPLAY_STATE.open_book = [
+                        {
+                            "ticker_symbol": pos_row.ticker_symbol,
+                            "side": pos_row.side,
+                            "quantity": pos_row.quantity,
+                            "entry_price": pos_row.average_entry_price,
+                            "mark_price": pos_row.current_mark_price,
+                            "unrealized_pnl": pos_row.unrealized_pnl,
+                            "entry_time": pos_row.entry_time,
+                        }
+                        for pos_row in engine.positions.values()
+                    ]
+                    if fill_events:
+                        _GLOBAL_REPLAY_STATE.recent_fills.append({
+                            "event_time": bar_time_str,
+                            "ticker_symbol": tkr,
+                            "events": fill_events,
+                            "price": price,
+                        })
+                        _GLOBAL_REPLAY_STATE.recent_fills = _GLOBAL_REPLAY_STATE.recent_fills[-20:]
+                    _GLOBAL_REPLAY_STATE.equity_history.append({
+                        "event_time": bar_time_str,
+                        "equity": book["equity"],
+                        "realized_pnl": book["realized_pnl"],
+                        "unrealized_pnl": book["unrealized_pnl"],
+                        "drawdown": book["drawdown"],
                     })
-                    _GLOBAL_REPLAY_STATE.recent_fills = _GLOBAL_REPLAY_STATE.recent_fills[-20:]
-                _GLOBAL_REPLAY_STATE.equity_history.append({
-                    "event_time": bar_time_str,
-                    "equity": book["equity"],
-                    "realized_pnl": book["realized_pnl"],
-                    "unrealized_pnl": book["unrealized_pnl"],
-                    "drawdown": book["drawdown"],
-                })
-                if len(_GLOBAL_REPLAY_STATE.equity_history) > EQUITY_HISTORY_LIMIT:
-                    _GLOBAL_REPLAY_STATE.equity_history = _GLOBAL_REPLAY_STATE.equity_history[-EQUITY_HISTORY_LIMIT:]
-            # Pace only. The engine does not read speed, so 1x and 25x keep the same fills.
-            speed = max(1, int(_GLOBAL_REPLAY_STATE.speed_multiplier or 1))
-            time.sleep(0.05 / speed)
+                    if len(_GLOBAL_REPLAY_STATE.equity_history) > EQUITY_HISTORY_LIMIT:
+                        _GLOBAL_REPLAY_STATE.equity_history = _GLOBAL_REPLAY_STATE.equity_history[-EQUITY_HISTORY_LIMIT:]
+                # Pace only. The engine does not read speed, so 1x and 25x keep the same fills.
+                speed = max(1, int(_GLOBAL_REPLAY_STATE.speed_multiplier or 1))
+                time.sleep(0.05 / speed)
+        finally:
+            closer = getattr(_rows, "close", None)
+            if closer is not None:
+                closer()
 
         if completed_run and end_policy == "FORCE_CLOSE" and engine.positions:
             last_time = _GLOBAL_REPLAY_STATE.current_bar_time
@@ -2868,7 +3315,7 @@ class ReplayController:
                     "unrealized_pnl": final_book["unrealized_pnl"],
                     "drawdown": final_book["drawdown"],
                     "open_positions": int(final_book["open_positions"]),
-                    "source": "engine_memory",
+                    "source": metrics_source,
                 }
             _GLOBAL_REPLAY_STATE.open_book = [
                 {

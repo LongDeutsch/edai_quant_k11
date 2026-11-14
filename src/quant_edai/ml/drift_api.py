@@ -24,6 +24,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from quant_edai.common.dataset_paths import gold_feature_parquet
+
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -39,6 +41,10 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("DriftDetection")
 
 DEFAULT_EVIDENCE_PATH = Path("evidence/phase4/drift_detection_metrics.json")
+
+
+class DriftSplitError(ValueError):
+    """Official drift comparison needs both IS and OOS rows from the feature file."""
 
 
 def calculate_psi(
@@ -139,6 +145,7 @@ class FeatureDriftMonitor:
         self,
         current_data: pd.DataFrame,
         features: Optional[List[str]] = None,
+        allow_synthetic_reference: bool = True,
     ) -> Dict[str, Any]:
         """Compare current_data against reference dataset across features."""
         target_features = features or [c for c in self.FEATURE_COLS if c in current_data.columns]
@@ -149,6 +156,8 @@ class FeatureDriftMonitor:
         for col in target_features:
             if self.df_ref is not None and col in self.df_ref.columns:
                 ref_vals = self.df_ref[col].dropna().values
+            elif not allow_synthetic_reference:
+                continue
             else:
                 ref_vals = np.random.normal(0, 1, size=1000)
 
@@ -223,11 +232,88 @@ def create_drift_app(monitor: Optional[FeatureDriftMonitor] = None) -> FastAPI:
     return app
 
 
+def split_is_oos(frame: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Split one feature file into reference IS and current OOS. Either side empty is an error."""
+    if "split_id" not in frame.columns:
+        raise DriftSplitError(
+            "Feature file has no split_id column. Drift requires split_id=IS and split_id=OOS."
+        )
+    is_frame = frame.loc[frame["split_id"].astype(str) == "IS"]
+    oos_frame = frame.loc[frame["split_id"].astype(str) == "OOS"]
+    if is_frame.empty or oos_frame.empty:
+        raise DriftSplitError(
+            "Drift requires both split_id=IS and split_id=OOS rows in the same feature file."
+        )
+    return is_frame, oos_frame
+
+
+def resolve_drift_feature_path(
+    features_path: Optional[str] = None,
+    dataset_id: Optional[str] = None,
+    out_dir: Optional[str] = None,
+) -> Path:
+    """Official drift reads one dataset's Gold feature parquet and nothing else."""
+    if features_path:
+        return Path(features_path)
+    resolved_id = (dataset_id or "").strip()
+    if not resolved_id:
+        raise DriftSplitError("Drift requires DATASET_ID or an explicit feature parquet path.")
+    root = out_dir or os.getenv("OUT_DIR", "/tmp/lakehouse_source")
+    return gold_feature_parquet(root, resolved_id)
+
+
+def _write_drift_report(results: Dict[str, Any], out_file: str) -> Dict[str, Any]:
+    out_p = Path(out_file)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_p, "w") as handle:
+        json.dump(results, handle, indent=2)
+    logger.info(
+        "Drift evaluation completed: Status=%s, Retrain Recommended=%s",
+        results["overall_status"],
+        results["retrain_recommended"],
+    )
+    logger.info("Saved drift detection metrics to %s", out_file)
+    return results
+
+
+def run_is_oos_drift(
+    out_file: str,
+    features_path: Optional[str] = None,
+    dataset_id: Optional[str] = None,
+    out_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Compare split_id=OOS with split_id=IS in the dataset feature file."""
+    path = resolve_drift_feature_path(features_path, dataset_id, out_dir)
+    if not path.exists():
+        raise DriftSplitError(f"Feature parquet missing: {path}")
+    frame = pd.read_parquet(path)
+    is_frame, oos_frame = split_is_oos(frame)
+    monitor = FeatureDriftMonitor(reference_path=str(path))
+    monitor.df_ref = is_frame
+    results = monitor.evaluate_drift(oos_frame, allow_synthetic_reference=False)
+    results["reference_split"] = "IS"
+    results["current_split"] = "OOS"
+    results["simulate_drift"] = False
+    results["feature_source"] = str(path)
+    results["dataset_id"] = dataset_id
+    return _write_drift_report(results, out_file)
+
+
 def run_drift_analysis(
     out_file: str = "evidence/phase4/drift_detection_metrics.json",
     simulate_drift: bool = True,
+    features_path: Optional[str] = None,
+    dataset_id: Optional[str] = None,
+    out_dir: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Execute complete drift detection analysis comparing reference against shifted production batch."""
+    """Execute drift detection. The production DAG calls this with simulate_drift=False."""
+    if not simulate_drift:
+        return run_is_oos_drift(
+            out_file=out_file,
+            features_path=features_path,
+            dataset_id=dataset_id,
+            out_dir=out_dir,
+        )
     logger.info("Initializing Feature Drift Monitor...")
     monitor = FeatureDriftMonitor()
 
@@ -253,15 +339,8 @@ def run_drift_analysis(
         df_curr = pd.DataFrame(curr_data)
 
     results = monitor.evaluate_drift(df_curr)
-
-    out_p = Path(out_file)
-    out_p.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_p, "w") as f:
-        json.dump(results, f, indent=2)
-
-    logger.info(f"Drift evaluation completed: Status={results['overall_status']}, Retrain Recommended={results['retrain_recommended']}")
-    logger.info(f"Saved drift detection metrics to {out_file}")
-    return results
+    results["simulate_drift"] = True
+    return _write_drift_report(results, out_file)
 
 
 def main():

@@ -6,6 +6,9 @@ DP1 (Raw Ingestion -> Bronze -> GX)
     >> DP3 (Technical Features -> Feature GX -> Lineage)
       >> DP4 (ClickHouse Historical Sync & Serving Verification)
 
+After DP3, Feast materialization is triggered and not waited on. A Redis or
+Feast failure does not fail DP4 or the summary task.
+
 Propagates dataset_id, execution mode, engine, and storage paths throughout.
 """
 
@@ -16,6 +19,18 @@ import logging
 from typing import Any, Dict
 
 logger = logging.getLogger("Master_E2E_Quant_Pipeline")
+
+MASTER_SUCCESS_CHAIN = (
+    "trigger_dp1_raw_ingestion",
+    "trigger_dp2_silver_gold",
+    "trigger_dp3_features",
+    "trigger_dp4_clickhouse_sync",
+    "verify_e2e_summary",
+)
+FEAST_TRIGGER_TASK_ID = "trigger_feast_materialize"
+FEAST_TRIGGER_DAG_ID = "dag_feast_materialize"
+FEAST_UPSTREAM_TASK_ID = "trigger_dp3_features"
+FEAST_WAIT_FOR_COMPLETION = False
 
 default_args = {
     "owner": "quant_data_eng",
@@ -50,6 +65,7 @@ def task_verify_e2e_summary(**kwargs) -> Dict[str, Any]:
             "dag_dp3_features",
             "dag_dp4_clickhouse_sync",
         ],
+        "non_blocking": [FEAST_TRIGGER_DAG_ID],
     }
 
 
@@ -123,7 +139,15 @@ try:
             python_callable=task_verify_e2e_summary,
         )
 
+        feast_task = TriggerDagRunOperator(
+            task_id=FEAST_TRIGGER_TASK_ID,
+            trigger_dag_id=FEAST_TRIGGER_DAG_ID,
+            conf=pipeline_conf,
+            wait_for_completion=FEAST_WAIT_FOR_COMPLETION,
+        )
+
         dp1_task >> dp2_task >> dp3_task >> dp4_task >> summary_task
+        dp3_task >> feast_task
 
 except ImportError:
     logger.info("Airflow package not installed in environment; DAG definition available in Airflow container.")

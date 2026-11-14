@@ -17,15 +17,22 @@ flowchart TD
     end
 
     subgraph AnalyticalStores["Serving Layer Stores"]
-        Gold1m -->|"Sync 1m Bars"| ClickHouseIntra["ClickHouse: market_intraday_bars<br>(ReplacingMergeTree - M1-19)"]
-        GoldDaily -->|"Sync Daily Bars"| ClickHouseDaily["ClickHouse: market_daily_ohlcv"]
+        Gold1m -->|"DP4 Sync: TRADING split"| ClickHouseIntra["ClickHouse: market_intraday_bars<br>(ReplacingMergeTree - M1-19)"]
+        GoldDaily -->|"DP4 Sync: Daily Bars"| ClickHouseDaily["ClickHouse: market_daily_ohlcv"]
         FeatIceberg -->|"Daily Feast Sync"| Redis["Redis Online Feature Store"]
+        FlinkStream["Flink Sliding 5m"] -->|"sink_features_to_redis()"| Redis
     end
 ```
 
 ---
 
-## 2. Apache Iceberg Lakehouse Design & Optimization
+## 2. Apache Iceberg Lakehouse Design & Strict Quality Gates
+
+### Strict Gold Quality Gate (Fail-Fast Architecture)
+To eliminate corrupted or degraded downstream data, Airflow DAG `DP2` executes a strict quality gate (`task_quality_gate_gold`) before any data is allowed into `DP3` (Features) or `DP4` (ClickHouse Sync):
+1. **Daily Gold Validation**: Validates `gold_market_bars_daily` against Great Expectations suite `suite_gold_daily_bars`.
+2. **Intraday Gold Validation**: Validates that `gold_market_bars_1m` exists, contains row count $> 0$, and includes the required `split_id` column.
+3. **No Silent Fallback**: Silent fallback from Gold to Silver (`stg_market_ohlcv`) or Bronze (`raw_market_ohlcv`) is strictly eliminated. If Gold generation fails, the pipeline fails immediately.
 
 ### Hidden Partitioning & Identity Evolution
 - Traditional Hive partitioning exposes directory hierarchies (`/year=2024/month=06/day=15/`) that risk silent errors during user queries.
@@ -173,4 +180,5 @@ Ingests and serves 1-minute market bars via table `quant_dw.market_intraday_bars
 - **Engine**: `ReplacingMergeTree(created)` with primary key `(ticker_symbol, event_timestamp)`
 - **Partitioning**: `PARTITION BY toYYYYMM(event_timestamp)`
 - **LowCardinality**: Applied on `ticker_symbol` and `exchange` for instant filtering.
+- **Automated Pipeline Sync (DP4)**: Synchronized directly from `gold_market_bars_1m` filtered for `split_id = 'TRADING'`, guaranteeing that newly generated datasets have trading replay bars immediately available.
 - **Latency SLA**: p99 query latency < 30ms for 150-bar candlestick charts.

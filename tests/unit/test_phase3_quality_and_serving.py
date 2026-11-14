@@ -103,7 +103,7 @@ def test_clickhouse_sync_sim_mode(tmp_path: Path):
     df_dim.to_parquet(dim_dir / "dim_companies.parquet")
 
     # Create mock raw_market_ohlcv for intraday bars
-    ohlcv_dir = tmp_path / "raw_market_ohlcv" / "trade_date=2026-01-01"
+    ohlcv_dir = tmp_path / "raw_market_ohlcv" / "trade_date=2026-05-01"
     ohlcv_dir.mkdir(parents=True)
     df_ohlcv = pd.DataFrame({
         "ticker_symbol": ["AAPL", "AAPL"],
@@ -114,7 +114,7 @@ def test_clickhouse_sync_sim_mode(tmp_path: Path):
         "volume": [1000, 2000],
         "vwap": [150.5, 151.5],
         "trade_count": [10, 20],
-        "ingestion_timestamp": ["2026-01-01 09:30:00", "2026-01-01 09:31:00"],
+        "ingestion_timestamp": ["2026-05-01 13:30:00", "2026-05-01 13:31:00"],
     })
     df_ohlcv.to_parquet(ohlcv_dir / "part.parquet")
 

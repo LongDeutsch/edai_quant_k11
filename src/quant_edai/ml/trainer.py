@@ -205,8 +205,13 @@ class QuantModelTrainer:
         df_train: pd.DataFrame,
         df_val: pd.DataFrame,
         df_test: pd.DataFrame,
+        promote_champion: bool = True,
     ) -> Dict[str, Any]:
-        """Train Baseline (Logistic Regression) vs Champion (LightGBM)."""
+        """Train Baseline (Logistic Regression) vs Champion (LightGBM).
+
+        promote_champion=False writes candidate_model.joblib and leaves the
+        approved champion artifact in place.
+        """
         feature_cols = [c for c in self.FEATURE_COLS if c in df_train.columns]
         X_train, y_train = df_train[feature_cols], df_train["direction_label"].astype(int)
         X_val, y_val = df_val[feature_cols], df_val["direction_label"].astype(int)
@@ -277,20 +282,29 @@ class QuantModelTrainer:
             "degradation_pct": degradation,
         }
 
-        # Save artifacts to models directory
-        baseline_path = self.models_dir / "baseline_model.joblib"
-        champion_path = self.models_dir / "champion_model.joblib"
-        scaler_path = self.models_dir / "scaler.joblib"
-
-        joblib.dump({"model": lr, "features": feature_cols}, baseline_path)
-        joblib.dump({"model": champion_model, "features": feature_cols, "scaler": champion_scaler}, champion_path)
-        joblib.dump(scaler, scaler_path)
+        # Save artifacts to models directory. A drift retrain is a candidate only.
+        artifact_name = model_artifact_name(promote_champion)
+        model_path = self.models_dir / artifact_name
+        payload = {"model": champion_model, "features": feature_cols, "scaler": champion_scaler}
+        joblib.dump(payload, model_path)
+        if promote_champion:
+            baseline_path = self.models_dir / "baseline_model.joblib"
+            scaler_path = self.models_dir / "scaler.joblib"
+            joblib.dump({"model": lr, "features": feature_cols}, baseline_path)
+            joblib.dump(scaler, scaler_path)
+        else:
+            baseline_path = None
+            scaler_path = None
         card_path = write_model_card(
-            champion_path,
+            model_path,
             model_version=self.model_version,
             dataset_id=self.dataset_id,
             feature_source=self.feature_source,
-            extra={"trained_at": datetime.now(timezone.utc).isoformat(), "features": feature_cols},
+            extra={
+                "trained_at": datetime.now(timezone.utc).isoformat(),
+                "features": feature_cols,
+                "candidate_role": "champion" if promote_champion else "candidate",
+            },
         )
 
         logger.info(f"Saved models to {self.models_dir}")
@@ -298,18 +312,27 @@ class QuantModelTrainer:
         logger.info(f"Champion Metrics: {champion_metrics}")
 
         # MLflow Logging
-        mlflow_run_info = self._log_to_mlflow(lr_metrics, champion_metrics, champion_model)
+        mlflow_run_info = self._log_to_mlflow(
+            lr_metrics,
+            champion_metrics,
+            champion_model,
+            promote_champion=promote_champion,
+        )
+        role = "champion" if promote_champion else "candidate"
+        artifacts: Dict[str, str] = {"model_card_path": str(card_path)}
+        if promote_champion:
+            artifacts["baseline_path"] = str(baseline_path)
+            artifacts["champion_path"] = str(model_path)
+            artifacts["scaler_path"] = str(scaler_path)
+        else:
+            artifacts["candidate_path"] = str(model_path)
 
         return {
             "baseline": lr_metrics,
             "champion": champion_metrics,
+            "candidate_role": role,
             "mlflow": mlflow_run_info,
-            "artifacts": {
-                "baseline_path": str(baseline_path),
-                "champion_path": str(champion_path),
-                "scaler_path": str(scaler_path),
-                "model_card_path": str(card_path),
-            },
+            "artifacts": artifacts,
             "provenance": {
                 "model_version": self.model_version,
                 "dataset_id": self.dataset_id,
@@ -323,6 +346,7 @@ class QuantModelTrainer:
         baseline_metrics: Dict[str, Any],
         champion_metrics: Dict[str, Any],
         champion_model: Any,
+        promote_champion: bool = True,
     ) -> Dict[str, Any]:
         """Log experiments and register champion model to MLflow (M2-12)."""
         if not MLFLOW_AVAILABLE:
@@ -350,9 +374,11 @@ class QuantModelTrainer:
                     "degradation_pct": champion_metrics.get("degradation_pct", 0.0),
                 })
 
-                # Tag as production (Rubric M2-12)
-                mlflow.set_tag("stage", "production")
-                mlflow.set_tag("candidate_role", "champion")
+                # Direct training promotes a champion. Drift retraining stays a candidate.
+                stage = "production" if promote_champion else "staging"
+                role = "champion" if promote_champion else "candidate"
+                mlflow.set_tag("stage", stage)
+                mlflow.set_tag("candidate_role", role)
                 mlflow.set_tag("train_split", "IS")
                 mlflow.set_tag("eval_split", "OOS")
                 mlflow.set_tag("walk_forward_verified", "true")
@@ -367,23 +393,29 @@ class QuantModelTrainer:
                     "status": "LOGGED",
                     "tracking_uri": self.mlflow_uri,
                     "run_id": run_id,
-                    "tags": {"stage": "production", "candidate_role": "champion"},
+                    "tags": {"stage": stage, "candidate_role": role},
                 }
         except Exception as e:
             logger.warning(f"Could not connect to MLflow server at {self.mlflow_uri} ({e}). Logging locally.")
             return {"status": "LOCAL_FALLBACK", "error": str(e)}
 
 
+def model_artifact_name(promote_champion: bool) -> str:
+    """Champion training and drift retraining write different joblib files."""
+    return "champion_model.joblib" if promote_champion else "candidate_model.joblib"
+
+
 def run_training_pipeline(
     out_file: str = "evidence/phase4/mlflow_model_summary.json",
     features_path: Optional[str] = None,
     labels_path: Optional[str] = None,
+    candidate_only: bool = False,
 ) -> Dict[str, Any]:
     """Execute complete training lifecycle and save evidence."""
     trainer = QuantModelTrainer(features_path=features_path, labels_path=labels_path)
     df = trainer.load_and_prepare_dataset()
     df_train, df_val, df_test = trainer.temporal_walk_forward_split(df)
-    results = trainer.train_models(df_train, df_val, df_test)
+    results = trainer.train_models(df_train, df_val, df_test, promote_champion=not candidate_only)
 
     summary = {
         "pipeline": "ML_TRAINING_AND_EVALUATION",
@@ -396,16 +428,18 @@ def run_training_pipeline(
         "model_version": trainer.model_version,
         "dataset_id": trainer.dataset_id,
         "feature_source": trainer.feature_source,
+        "candidate_role": "candidate" if candidate_only else "champion",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
-    # Also sync model_card.json directly to evidence/phase4/model_card.json if requested or standard
-    ev_card = Path("evidence/phase4/model_card.json")
-    ev_card.parent.mkdir(parents=True, exist_ok=True)
-    src_card = Path(results["artifacts"]["model_card_path"])
-    if src_card.exists():
-        import shutil
-        shutil.copyfile(src_card, ev_card)
+    # A candidate run must not replace the champion model card.
+    if not candidate_only:
+        ev_card = Path("evidence/phase4/model_card.json")
+        ev_card.parent.mkdir(parents=True, exist_ok=True)
+        src_card = Path(results["artifacts"]["model_card_path"])
+        if src_card.exists():
+            import shutil
+            shutil.copyfile(src_card, ev_card)
 
     out_p = Path(out_file)
     out_p.parent.mkdir(parents=True, exist_ok=True)

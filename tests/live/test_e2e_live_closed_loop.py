@@ -54,12 +54,14 @@ class MockClickHouseServer:
             self.tables[table] = pd.concat([self.tables[table], df.copy()], ignore_index=True)
         return len(df)
 
-    def query_count(self, table: str, dataset_id: str = None, final: bool = False) -> int:
+    def query_count(self, table: str, dataset_id: str = None, final: bool = False, split_id: str = None) -> int:
         if table not in self.tables:
             return 0
         df = self.tables[table]
         if dataset_id:
             df = df[df["dataset_id"] == dataset_id]
+        if split_id and "split_id" in df.columns:
+            df = df[df["split_id"].astype(str) == str(split_id)]
         if final:
             key_cols = ch.TABLE_SCHEMAS[table]["key"]
             sort_col = "version" if "version" in df.columns else key_cols[-1]
@@ -137,6 +139,18 @@ def test_full_pipeline_e2e_closed_loop(tmp_path: Path, monkeypatch):
     flink_vol = float(flink_bars["volume"].sum())
     assert spark_vol == flink_vol, f"Volume mismatch: Spark={spark_vol}, Flink={flink_vol}"
 
+    replay_bar = gold_1m_df.iloc[[0]].copy()
+    replay_bar["split_id"] = "TRADING"
+    replay_bar["trade_date"] = "2026-05-04"
+    for column in ("window_start", "bar_timestamp", "event_timestamp"):
+        if column in replay_bar.columns:
+            replay_bar[column] = "2026-05-04T13:30:00Z"
+    if "window_end" in replay_bar.columns:
+        replay_bar["window_end"] = "2026-05-04T13:31:00Z"
+    replay_dir = gold_1m_dir / "trade_date=2026-05-04"
+    replay_dir.mkdir(parents=True, exist_ok=True)
+    replay_bar.drop(columns=["trade_date"], errors="ignore").to_parquet(replay_dir / "part.parquet", index=False)
+
     # -------------------------------------------------------------------------
     # Step 4: Orchestration Context Check
     # -------------------------------------------------------------------------
@@ -166,8 +180,11 @@ def test_full_pipeline_e2e_closed_loop(tmp_path: Path, monkeypatch):
         mode="smoke",
     )
     assert sync_res["status"] in ("SUCCESS", "PASSED_SIMULATED")
-    # Verify Gate 1 Correctness: row count matches Gold 1:1
-    assert mock_ch.query_count("market_intraday_bars", dataset_id=dataset_id, final=True) == len(gold_1m_df)
+    loaded = mock_ch.tables["market_intraday_bars"]
+    assert set(loaded["split_id"].astype(str)) == {"TRADING"}
+    assert mock_ch.query_count(
+        "market_intraday_bars", dataset_id=dataset_id, final=True, split_id="TRADING"
+    ) == 1
 
     # -------------------------------------------------------------------------
     # Step 6: ML Point-in-Time Features & Model Provenance

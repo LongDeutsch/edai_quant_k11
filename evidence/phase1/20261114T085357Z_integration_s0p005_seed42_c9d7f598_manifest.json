@@ -1,0 +1,56 @@
+{
+  "dataset_id": "20261114T085357Z_integration_s0p005_seed42_c9d7f598",
+  "seed": 42,
+  "mode": "integration",
+  "scale": 0.005,
+  "created_at": "2026-11-14T08:53:57.997284+00:00",
+  "total_files": 9,
+  "total_bytes": 71481,
+  "files": [
+    {
+      "path": "dim_companies/dim_companies.parquet",
+      "size_bytes": 6908,
+      "sha256": "23fb8fec97bd80009d56c64c85275720c231afc962f0367e6f4e683f5e5e10f2"
+    },
+    {
+      "path": "label_ticker_daily_return/labels.parquet",
+      "size_bytes": 5229,
+      "sha256": "971bdc2c531d51a5509267a0b2fac1d729e7f16004a162505975d692f436f832"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2026-05-04/73111848c15b4ec08af588099e03579d-0.parquet",
+      "size_bytes": 6207,
+      "sha256": "2496f7df48e4651f4295de3fac6154610d96db0ff018f5d93d662aa0cadbe54b"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2026-05-05/73111848c15b4ec08af588099e03579d-0.parquet",
+      "size_bytes": 6164,
+      "sha256": "350046d8ed0567311517081be2767793b18ffc6579c78807148be0c1bb49c35a"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2026-05-04/cd7435b7fa134886ad79320bb4d32588-0.parquet",
+      "size_bytes": 9644,
+      "sha256": "913056727a37a6fbf40b3aafe09f7b93265758417f53a73bbc8b91bef113fc27"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2026-05-05/cd7435b7fa134886ad79320bb4d32588-0.parquet",
+      "size_bytes": 9631,
+      "sha256": "b992287cb4b84290d528f0232223f6c37d20a21d7ae4abfea0a04a3cf8e72d33"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2026-05-04/0544aea10ed547c6a9220489422816f2-0.parquet",
+      "size_bytes": 12583,
+      "sha256": "a4b52c280bc12df5d4149702bfe4d909516cb43ebc34be4ab47ed1fff99d5ab6"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2026-05-05/0544aea10ed547c6a9220489422816f2-0.parquet",
+      "size_bytes": 12418,
+      "sha256": "386af7c1c39bf996a83d5fb5467d40442f797adede08f106383a6180541847f9"
+    },
+    {
+      "path": "split_manifest.json",
+      "size_bytes": 2697,
+      "sha256": "9c06461b825e36469e8a4b819fb51547051fc08029a676b5ca8f87308749b1f9"
+    }
+  ]
+}

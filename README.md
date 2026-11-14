@@ -57,7 +57,7 @@ flowchart TD
         Spark["PySpark Batch Cluster<br>• Dedup Job (trade_id window)<br>• Skew Mitigation (Salting + AQE)<br>• Resample Job (1m & Daily)"]
         Silver["Silver Zone (Apache Iceberg)<br>stg_market_ticks, stg_news"]
         Gold["Gold Zone (Apache Iceberg Star Schema)<br>gold_market_bars_1m, gold_market_bars_daily,<br>dim_companies (SCD2), feat_technical_indicators"]
-        Flink["Apache Flink Streaming<br>RocksDB Dedup | Watermarks 10m"]
+        Flink["Apache Flink Streaming<br>RocksDB Dedup | Watermarks 10m<br>1m Tumbling & 5m Sliding Windows"]
         
         DG -->|"1a. Bulk Raw Parquet"| MinIO_Raw --> Bronze
         DG -->|"1b. Real-Time Streaming Ticks"| Kafka
@@ -68,24 +68,25 @@ flowchart TD
 
     %% STACK 2: ANALYTICAL OLAP SERVING
     subgraph STACK2["2. ANALYTICAL OLAP SERVING STACK"]
-        CH["ClickHouse OLAP Database (quant_dw)<br><b>Engine: ReplacingMergeTree</b><br>• market_intraday_bars (1m Bars)<br>• market_daily_ohlcv (Daily Bars)<br>• feat_technical_indicators (ASOF Features)"]
-        CH_Sync["ClickHouse Sync Manager<br><i>clickhouse_sync.py</i>"]
-        Gold -->|"3. Vectorized Gold Ingest"| CH_Sync --> CH
+        CH["ClickHouse OLAP Database (quant_dw)<br><b>Engine: ReplacingMergeTree</b><br>• market_intraday_bars (TRADING 1m Bars)<br>• market_daily_ohlcv (Daily Bars)<br>• feat_technical_indicators (ASOF Features)"]
+        CH_Sync["ClickHouse Sync Manager (DP4)<br><i>clickhouse_sync.py</i>"]
+        Gold -->|"3. Vectorized Gold Ingest (Daily + TRADING 1m)"| CH_Sync --> CH
     end
 
     %% STACK 3: MLOPS & FEATURE STORE
     subgraph STACK3["3. MLOPS & FEATURE STORE PLATFORM STACK"]
         FeastOffline["Feast Offline Catalog<br>(Iceberg Gold Features)"]
-        Redis["Redis Cluster<br>(Feast Online Store: Sub-10ms Feature Cache)"]
-        Airflow["Apache Airflow Orchestrator<br>DP1 Ingest | DP2 Staging | DP3 Gold | DP4 Sync"]
+        Redis["Redis Online Feature Store<br>• Feast Online Store (Sub-10ms)<br>• Flink 5m Sliding Features Sink"]
+        Airflow["Apache Airflow Orchestrator<br>DP1 Ingest -> DP2 Gold (Strict GX) -> DP3 Feat (Strict GX) -> DP4 Sync"]
         KFP["Kubeflow Pipelines (KFP)<br>Walk-Forward Split | Train LightGBM vs LR"]
         MLflow["MLflow Model Registry<br>Champion Model Tagged 'production'"]
         KServe["KServe v2 Model Serving<br>Canary 80/20 Traffic Split"]
         DriftAPI["FastAPI Drift Detection API<br>KS-Statistic & PSI Monitoring"]
         
         Gold --> FeastOffline -->|"4a. Materialize Daily"| Redis
-        Gold -->|"4b. Historical Train/Val Set"| KFP --> MLflow --> KServe
-        Redis -->|"4c. Real-Time Features"| DriftAPI -.->|"4d. Retrain Alert"| Airflow
+        Flink -->|"4b. Direct 5m Sink (sink_features_to_redis)"| Redis
+        Gold -->|"4c. Historical Train/Val Set"| KFP --> MLflow --> KServe
+        Redis -->|"4d. Real-Time Features"| DriftAPI -.->|"4e. Retrain Alert"| Airflow
     end
 
     %% STACK 4: QUANT ALPHA RESEARCH
@@ -93,7 +94,7 @@ flowchart TD
         Catalog["Alpha Catalog (10 Quantitative Alphas)<br><i>alpha_catalog.py</i> (score_strategy_strict)"]
         Registry["Alpha Registry & Lifecycle Engine<br>RESEARCH -> CANDIDATE -> PAPER -> PROMOTED -> RETIRED"]
         Backtest["Walk-Forward Backtester<br><i>backtester.py</i> (IC, Rank IC, Sharpe, MDD vs SPY)"]
-        SigServer["AlphaSignalServer (alpha_serving.py)<br>Equal-Average (1/K sum Z_i) | Regime Adaptation"]
+        SigServer["AlphaSignalServer (alpha_serving.py)<br>PM Normalized Weights (w'_i) | Regime Adaptation"]
         PMControls["PMControlService (pm_controls.py)<br>Drawdown Circuit Breakers & Risk Governance"]
         
         Gold --> Backtest --> Registry
@@ -105,11 +106,11 @@ flowchart TD
     %% STACK 5: EVENT-DRIVEN PAPER TRADING
     subgraph STACK5["5. EVENT-DRIVEN PAPER TRADING & REPLAY STACK"]
         ReplayCtrl["ReplayController (dashboard_service.py)<br>Daemon Thread | Pacing 1x-50x | Step Execution"]
-        TradingEngine["PaperTradingEngine (paper_trading.py)<br>• Unified on_bar() Execution<br>• Institutional Slippage (5 bps) & Commission (1 bps)<br>• Stop-Loss (-12 bps) & Take-Profit (+20 bps)<br>• Daily Loss Circuit Breaker (-2.0%)<br>• EOD Flatting (15:55 America/New_York)"]
+        TradingEngine["PaperTradingEngine (paper_trading.py)<br>• Dual Mode: Replay (Vectorized On-The-Fly) vs Live (Redis/Feast)<br>• Institutional Slippage (5 bps) & Commission (1 bps)<br>• Stop-Loss (-12 bps) & Take-Profit (+20 bps)<br>• Daily Loss Circuit Breaker (-2.0%)<br>• EOD Flatting (15:55 America/New_York)"]
         
         CH -->|"5a. Streaming TRADING Split Bars"| ReplayCtrl
-        CH -->|"5b. Lagged T-1 ASOF Features"| ReplayCtrl
-        ReplayCtrl -->|"5c. MarketBar Instance"| TradingEngine
+        Redis -->|"5b. Live Features (<10ms SLA)"| TradingEngine
+        ReplayCtrl -->|"5c. MarketBar + Causal Indicators (1m/5m/10m/15m)"| TradingEngine
         SigServer -->|"5d. TradeSignal Evaluation"| TradingEngine
     end
 
@@ -134,7 +135,7 @@ flowchart TD
     subgraph STACK7["7. INTERACTIVE QUANT TERMINAL STACK (STREAMLIT)"]
         P1["Page 1: Market Candlestick Charts<br><i>1_Market_Charts.py</i>"]
         P2["Page 2: Alpha Factor Research & Quality Gates<br><i>2_Alpha_Research.py</i>"]
-        P3["Page 3: Real-Time Trading Simulation Terminal<br><i>3_Real_Time_Trading.py</i><br><b>Dual-Panel Synchronized Plotly Charts</b><br>• Panel 1: Portfolio Equity Curve (Auto-Scaled)<br>• Panel 2: PnL Performance (Zero Baseline)"]
+        P3["Page 3: Real-Time Trading Simulation Terminal<br><i>3_Real_Time_Trading.py</i><br><b>Dual-Panel Synchronized Plotly Charts</b><br>• Panel 1: Portfolio Equity Curve (Auto-Scaled)<br>• Panel 2: PnL Performance (Zero Baseline)<br>• Vectorized Causal Indicators (1m, 5m, 10m, 15m)"]
         P4["Page 4: Historical EDA & OLAP Benchmark<br><i>4_Historical_EDA_and_Engineering.py</i>"]
         
         CH --> P1
@@ -172,26 +173,30 @@ flowchart TD
 * **Nhiệm vụ (Mission & Responsibilities)**:
   * Thu nạp dữ liệu thị trường nguyên tử theo triết lý **Tick-First**: chỉ sinh và thu nạp `raw_market_ticks` ở mức giao dịch thấp nhất, tuyệt đối không tạo sẵn nến OHLCV giả lập ở tầng đầu vào.
   * Khử trùng lặp giao dịch (loại bỏ 2.0% duplicate ticks) qua cửa sổ thời gian `ROW_NUMBER()`.
-  * Xử lý độ lệch phân phối dữ liệu (80% Volume Skew tập trung vào 7 cổ phiếu Mega-Cap) bằng kỹ thuật **Key Salting** và **Adaptive Query Execution (AQE)** trên Spark.
+  * Xử lý độ lệch phân phối dữ liệu (80% Volume Skew tập trung vào 7 cổ phiếu Mega-Cap) bằng kỹ thuật **Key Salting (K=16)** và **Adaptive Query Execution (AQE)** trên Spark.
   * Tiếp nhận luồng streaming với xử lý trễ (5-10 phút) bằng **Event-time Watermarks** và trạng thái nhớ **RocksDB** trên Flink.
   * Resample thành các nến 1 phút và nến ngày bảo toàn 100% Khối lượng, Số lượng lệnh và Biên độ Giá (Conservation Law).
   * Quản lý chiều dữ liệu thay đổi chậm theo thời gian với bảng **SCD Type 2** (`dim_companies`).
+  * Điều phối tự động qua chuỗi Airflow DAGs: `DP1` (Bronze Ingestion & GX) $\to$ `DP2` (Silver Dedup, Gold Resample, SCD2, Compaction & Strict Gold GX) $\to$ `DP3` (Feature Calculation & Strict GX) $\to$ `DP4` (ClickHouse Sync).
+  * **Strict Quality Gate**: Cổng kiểm định chất lượng Gold ở DP2 kiểm tra nghiêm ngặt cả nến ngày (`gold_market_bars_daily` qua Great Expectations suite) và nến 1m (`gold_market_bars_1m` kiểm tra số dòng $> 0$ và có cột `split_id`). Triệt tiêu hoàn toàn cơ chế fallback âm thầm về Silver hay Bronze; upstream hỏng lập tức kích hoạt fail-fast.
 * **Thành phần (Components)**:
   * `data_generator.py` & `faults_injector.py`: Bộ sinh dữ liệu thị trường và tiêm lỗi có kiểm soát.
   * `dedup_job.py`: PySpark job làm sạch, khử trùng lặp và chuẩn hóa tiến hóa schema (`2024-06-01`).
   * `resample_job.py`: PySpark job resample ticks thành nến 1m (`gold_market_bars_1m`) và nến ngày (`gold_market_bars_daily`).
   * `iceberg_compaction.py`: Job dọn dẹp và gộp các file Parquet nhỏ (bin-packing).
   * `scd2_builder.py`: Job xây dựng bảng chiều công ty SCD Type 2 với cờ `is_current`.
+  * `streaming_job.py`: Flink streaming job tính cửa sổ Tumbling 1m và Sliding 5m, hỗ trợ `sink_features_to_redis()`.
 * **Công nghệ sử dụng (Technologies)**:
-  * Apache Spark 3.5.0, Apache Flink 1.19, MinIO S3 Object Storage, Apache Iceberg REST Catalog, Apache Kafka, fastavro, PyArrow.
+  * Apache Spark 3.5.0, Apache Flink 1.19, MinIO S3 Object Storage, Apache Iceberg REST Catalog, Apache Kafka, fastavro, PyArrow, Apache Airflow 2.8+.
 * **Cách liên kết với các Stack khác (Inter-Stack Integration)**:
-  * Ghi nến Gold và bảng chỉ báo vào MinIO/Iceberg; kích hoạt Airflow DAG đồng bộ sang ClickHouse (Stack 2) và làm giàu Feature Store Feast (Stack 3).
+  * Ghi nến Gold và bảng chỉ báo vào MinIO/Iceberg; kích hoạt Airflow DAG DP4 đồng bộ sang ClickHouse (Stack 2) và làm giàu Feature Store Feast / Redis (Stack 3).
 
 ---
 
 ### Stack 2: Analytical OLAP Serving Stack (ClickHouse)
 * **Nhiệm vụ (Mission & Responsibilities)**:
   * Lưu trữ và phục vụ truy vấn tốc độ cao (Sub-50ms) cho hàng chục triệu bản ghi nến 1 phút và nến ngày.
+  * Tự động đồng bộ cả nến ngày và nến 1 phút phân vùng `split_id = 'TRADING'` qua pipeline DP4 (`clickhouse_sync.py`), đảm bảo bất kỳ `dataset_id` mới nào cũng có sẵn nến intraday phục vụ Replay.
   * Cung cấp dữ liệu nến phân vùng `split_id = 'TRADING'` cho bộ máy Replay Engine mô phỏng giao dịch trực tiếp.
   * Thực hiện phép kết hợp dữ liệu điểm-thời-gian (Point-in-Time As-Of Join) với chỉ báo kỹ thuật có độ trễ $T-1$, triệt tiêu 100% rò rỉ thông tin tương lai (Zero Look-Ahead Bias).
   * Đạt tốc độ truy vấn vượt trội **gấp 7.1 lần** so với việc quét trực tiếp file Parquet trên ổ đĩa.
@@ -199,7 +204,7 @@ flowchart TD
   * Bảng `quant_dw.market_intraday_bars`: Nến 1 phút phục vụ Replay và biểu đồ thời gian thực (M1-19).
   * Bảng `quant_dw.market_daily_ohlcv`: Nến ngày phục vụ nghiên cứu nhân tố dài hạn.
   * Bảng `quant_dw.feat_technical_indicators`: Bảng 10 chỉ báo kỹ thuật số (RSI, MACD, SMA, Volatility,...).
-  * `clickhouse_sync.py`: Engine đồng bộ dữ liệu vi mô từ Gold Lakehouse sang ClickHouse.
+  * `clickhouse_sync.py`: Engine đồng bộ dữ liệu vi mô từ Gold Lakehouse sang ClickHouse (hỗ trợ cả Daily OHLCV và TRADING Intraday Bars).
 * **Công nghệ sử dụng (Technologies)**:
   * ClickHouse OLAP Server, bảng động cơ `ReplacingMergeTree`, định dạng Vectorized SIMD, kết nối HTTP API.
 * **Cách liên kết với các Stack khác (Inter-Stack Integration)**:
@@ -211,12 +216,14 @@ flowchart TD
 * **Nhiệm vụ (Mission & Responsibilities)**:
   * Lưu trữ và quản lý tập trung các đặc trưng kỹ thuật số với tính đúng đắn điểm-thời-gian (Point-in-Time Correctness).
   * Phục vụ truy xuất đặc trưng thời gian thực dưới 10ms (Sub-10ms Feature Fetch) cho các mô hình suy luận.
+  * Hỗ trợ nạp trực tiếp feature streaming trượt 5 phút từ Flink vào Redis (`sink_features_to_redis()`) cho kịch bản Live Streaming Trading.
   * Điều phối tự động chu trình huấn luyện mô hình qua pipeline 4 bước (Load $\to$ Split $\to$ Train $\to$ Evaluate) trên Kubeflow Pipelines.
   * Đăng ký và quản lý phiên bản mô hình trên MLflow, tự động gán nhãn `production` cho mô hình quán quân (Champion Model).
   * Triển khai phục vụ mô hình dạng Canary A/B Testing (80% lưu lượng cho Champion, 20% cho Challenger) trên KServe v2.
   * Giám sát độ trôi phân phối dữ liệu (Data Drift) bằng chỉ số KS-statistic và PSI trong thời gian thực, tự động cảnh báo kích hoạt huấn luyện lại.
 * **Thành phần (Components)**:
   * `feast_manager.py`: Quản lý kho đặc trưng offline (Iceberg) và online (Redis).
+  * `streaming_job.py` (`sink_features_to_redis`): Ghi trực tiếp feature 5 phút vào Redis online key.
   * `kfp/pipeline.py`: Định nghĩa Kubeflow Pipeline 4 bước.
   * `trainer.py`: Huấn luyện đối soát LightGBM Classifier vs. Logistic Regression.
   * `drift_api.py`: Dịch vụ FastAPI giám sát độ trôi dữ liệu và đẩy metrics về Prometheus.
@@ -234,13 +241,15 @@ flowchart TD
   * Kiểm soát vòng đời mô hình định lượng qua 5 trạng thái quản trị: `RESEARCH` $\to$ `CANDIDATE` $\to$ `PAPER_TRIAL` $\to$ `PROMOTED_ACTIVE` $\to$ `APPROVED_FROZEN` $\to$ `RETIRED`.
   * Đánh giá chất lượng Alpha qua Quality Gates (IC Mean $\ge 0.05$, Sharpe $\ge 1.50$, Max Drawdown $\ge -20\%$).
   * Kiểm định Out-of-Sample Walk-Forward trên 3 phân vùng thời gian độc lập (**IS**, **OOS**, **TRADING**).
-  * Tổng hợp tín hiệu đa chiến lược bằng mô hình bình quân bằng nhau (Equal-Average Ensemble: $Z_{\text{combined}} = \frac{1}{K}\sum Z_i$).
+  * **Portfolio Manager Normalized Ensemble**: Trọng số do Portfolio Manager phân bổ được chuẩn hóa theo chuẩn $L_1$:
+    $$w'_i = \frac{w_i}{\sum_{j} |w_j|}$$
+    Tín hiệu tổng hợp $Z_{\text{combined}} = \sum w'_i Z_i$ và ngưỡng mở/đóng vị thế co giãn thích ứng theo tỷ lệ vốn thực tế.
   * Tự động điều chỉnh trọng số chiến lược theo chế độ thị trường (Dynamic Regime Adaptation: Bull / Bear / Sideway).
   * Quản trị rủi ro danh mục (PM Controls) với cơ chế ngắt mạch khẩn cấp và lưu vết kiểm toán `pm_governance_audit`.
 * **Thành phần (Components)**:
   * `alpha_catalog.py`: Khai báo 10 chiến lược Alpha và logic chấm điểm chặt chẽ `score_strategy_strict()`.
   * `alpha_registry.py`: Engine đăng ký, thăng cấp và đóng băng cấu hình Ensemble.
-  * `alpha_serving.py` (`AlphaSignalServer`): Tính toán tín hiệu Intraday và Daily, cache Redis 60s.
+  * `alpha_serving.py` (`AlphaSignalServer`): Tính toán tín hiệu Intraday và Daily, áp dụng trọng số PM chuẩn hóa $w'_i$, cache Redis 60s.
   * `alpha_split_evaluation.py`: Phân tích hiệu năng Out-of-sample và cơ chế đóng băng session `freeze_replay_session()`.
   * `pm_controls.py`: Dịch vụ kiểm soát rủi ro của Portfolio Manager.
 * **Công nghệ sử dụng (Technologies)**:
@@ -253,6 +262,14 @@ flowchart TD
 ### Stack 5: Event-Driven Paper Trading & Real-Time Replay Engine Stack
 * **Nhiệm vụ (Mission & Responsibilities)**:
   * Thực thi mô phỏng khớp lệnh thời gian thực theo sự kiện từng nến 1 phút (`on_bar()`) với độ trễ xử lý micro-giây.
+  * **Tách Biệt 2 Kịch Bản Vận Hành Thực Tế**:
+    1. **Chế độ Replay Lịch sử (Historical Replay Mode - Page 3)**:
+       - Không dùng as-of nến ngày cũ: tính toán chỉ báo kỹ thuật trực tiếp trên chuỗi nến 1 phút đang nạp vào.
+       - **Vectorized On-the-Fly Calculation**: Tính toán causal rolling Wilder's RSI 14, SMA 20/50, MACD causal (line, signal, hist) và return volatility trên các khung thời gian 1m, 5m, 10m, 15m.
+       - **Zero Look-Ahead Bias**: Toàn bộ chỉ báo chỉ sử dụng dữ liệu từ nến $t$ trở về trước, biến thiên liên tục theo từng phút của phiên giao dịch.
+    2. **Chế độ Live Streaming Trading (Kết nối Flink & Redis)**:
+       - Flink ghi feature trượt 5 phút thẳng vào Redis Online Store qua `sink_features_to_redis()`.
+       - `PaperTradingEngine` truy xuất Feast/Redis online features với độ trễ $<10\text{ms}$.
   * Tái lập chi phí giao dịch thực tế qua mô hình ma sát thể chế (Parametric Institutional Friction Model): Trượt giá cố định `5.0 bps` ($0.05\%$) và Phí giao dịch `1.0 bps` ($0.01\%$).
   * Thực thi nghiêm ngặt các chốt chặn an toàn vốn:
     * Chốt lời tự động: `+20.0 bps` ($+0.20\%$).
@@ -264,12 +281,12 @@ flowchart TD
   * Hỗ trợ 2 chế độ mô phỏng độc lập: **Approved Ensemble Mode** (5 alphas đóng băng) và **Single Alpha Studio Mode** (kiểm thử 1 alpha đơn lẻ).
 * **Thành phần (Components)**:
   * `paper_trading.py` (`PaperTradingEngine`): Hạt nhân khớp lệnh, tính giá Fill, cập nhật PnL và kiểm tra Stop-Loss/Take-Profit.
-  * `dashboard_service.py` (`ReplayController` & `ReplayState`): Bộ điều khiển phát lại nến từ ClickHouse, quản lý tiến trình thread-safe.
+  * `dashboard_service.py` (`ReplayController`, `compute_intraday_candle_indicators`, `ReplayState`): Bộ điều khiển phát lại nến từ ClickHouse, tính toán vectorized indicators on-the-fly, quản lý tiến trình thread-safe.
   * `market_replay.py`: Runner chế độ streaming Kafka (`market.bars.1m`).
 * **Công nghệ sử dụng (Technologies)**:
-  * Python `threading`, `dataclasses`, `collections.deque`, ZoneInfo (`America/New_York`).
+  * Python `threading`, `dataclasses`, `collections.deque`, ZoneInfo (`America/New_York`), NumPy, Pandas.
 * **Cách liên kết với các Stack khác (Inter-Stack Integration)**:
-  * Đọc nến 1m từ ClickHouse (Stack 2); nhận tín hiệu từ AlphaSignalServer (Stack 4); ghi nhận lệnh và vị thế vào Sổ cái ACID (Stack 6); gửi dữ liệu vẽ biểu đồ lên Streamlit (Stack 7).
+  * Đọc nến 1m từ ClickHouse (Stack 2); nhận tín hiệu từ AlphaSignalServer (Stack 4); nhận online features từ Redis/Feast (Stack 3); ghi nhận lệnh và vị thế vào Sổ cái ACID (Stack 6); gửi dữ liệu vẽ biểu đồ lên Streamlit (Stack 7).
 
 ---
 
@@ -488,9 +505,16 @@ Sau khi khởi chạy, truy cập trình duyệt tại địa chỉ `http://loca
 ## 8. Kiểm Thử & Chỉ Mục Tài Liệu Kỹ Thuật
 
 ### Độ Phủ Kiểm Thử Tự Động (>90% Pytest Coverage)
-Hệ thống đi kèm bộ kiểm thử tự động toàn diện:
+Hệ thống đi kèm bộ 72 kiểm thử tự động toàn diện bao quát toàn bộ pipeline:
+- **Strict Quality Gates**: Kiểm tra cổng chất lượng nghiêm ngặt của DP2 và DP3, đảm bảo fail-fast khi thiếu Gold, ngăn ngừa fallback ngược nguy hại sang Silver/Bronze (`tests/unit/test_strict_gold_quality_gates.py`).
+- **Vectorized Intraday Indicators & Flink Redis Sink**: Kiểm tra tính toán chỉ báo nội nhật không rò rỉ tương lai và cơ chế Flink sink trực tiếp vào Redis (`tests/unit/test_intraday_vectorized_and_flink_redis.py`).
+- **Quant & Paper Trading Engine**: Kiểm định bảo toàn dòng tiền, trượt giá, phí, cắt lỗ/chốt lời và ngắt mạch (`tests/unit/test_paper_trading.py`, `tests/unit/test_replay_simulation_modes.py`).
+- **Alpha Catalog & Scoring**: Kiểm tra 10 alpha và tính điểm nghiêm ngặt (`tests/unit/test_alpha_catalog.py`).
+
 ```bash
-# Chạy toàn bộ 42 test suites cốt lõi cho Paper Trading, Alpha Catalog, Replay Engine và Metrics
+# Chạy bộ test suite cốt lõi (72 tests)
+.venv/bin/pytest tests/unit/test_strict_gold_quality_gates.py tests/unit/test_intraday_vectorized_and_flink_redis.py tests/unit/test_chart_signals.py tests/unit/test_replay_simulation_modes.py tests/unit/test_paper_trading.py tests/unit/test_alpha_catalog.py
+# Hoặc chạy nhanh qua make
 make test-quant
 ```
 

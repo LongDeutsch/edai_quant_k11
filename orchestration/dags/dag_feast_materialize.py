@@ -1,17 +1,15 @@
 """DAG: Feast Feature Store Materialization Pipeline.
 
-Materializes daily Lakehouse feature snapshots (feat_ticker_technical_indicators)
-into Redis online store for sub-10ms real-time inference serving.
+Materializes the Gold feature file of the requested dataset into Redis.
+The master DAG triggers this after DP3 and does not wait for it.
 Satisfies Rubric M2-09.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-import json
 import logging
 import os
-from pathlib import Path
 
 logger = logging.getLogger("FeastMaterializeDAG")
 
@@ -25,21 +23,41 @@ default_args = {
 }
 
 
+def dag_run_conf(context: dict) -> dict:
+    dag_run = context.get("dag_run")
+    conf = getattr(dag_run, "conf", None) or {}
+    return conf if isinstance(conf, dict) else {}
+
+
+def feast_materialize_kwargs(conf: dict | None) -> dict:
+    """Dataset id from the DAG conf wins over the current-run pointer."""
+    from quant_edai.common.dataset_paths import gold_feature_parquet
+
+    conf = conf or {}
+    dataset_id = str(conf.get("DATASET_ID") or "").strip() or os.environ.get("DATASET_ID") or None
+    out_dir = conf.get("OUT_DIR") or os.environ.get("OUT_DIR", "/tmp/lakehouse_source")
+    kwargs = {"out_dir": out_dir}
+    if dataset_id:
+        kwargs["dataset_id"] = dataset_id
+        kwargs["source_parquet"] = str(gold_feature_parquet(out_dir, dataset_id))
+    return kwargs
+
+
 def task_apply_feast_schema(**kwargs) -> dict:
     """Apply Feast schema, entities, and feature views."""
     from quant_edai.ml.feast.feast_manager import FeastFeatureStoreManager
-    manager = FeastFeatureStoreManager()
+    manager = FeastFeatureStoreManager(**feast_materialize_kwargs(dag_run_conf(kwargs)))
     res = manager.apply_definitions()
-    logger.info(f"Feast definitions applied: {res}")
+    logger.info("Feast definitions applied: %s", res)
     return res
 
 
 def task_materialize_to_redis(**kwargs) -> dict:
-    """Incrementally materialize latest features to Redis."""
+    """Materialize the latest feature row of each ticker for this dataset."""
     from quant_edai.ml.feast.feast_manager import FeastFeatureStoreManager
-    manager = FeastFeatureStoreManager()
+    manager = FeastFeatureStoreManager(**feast_materialize_kwargs(dag_run_conf(kwargs)))
     stats = manager.materialize(out_file="evidence/phase4/feast_materialize_metrics.json")
-    logger.info(f"Materialized {stats.get('materialized_tickers_count')} tickers to online store.")
+    logger.info("Materialized %s tickers to online store.", stats.get("materialized_tickers_count"))
     return stats
 
 

@@ -11,6 +11,8 @@ Execution contract (P1.2):
   never a bare SUCCESS.
 * Sources resolve through ``resolve_dataset_root(source_dir, dataset_id)`` (Gold, then Silver;
   Bronze is smoke-only). Frames are aligned to ``sql/clickhouse/schema_quant.sql`` before insert.
+* ``market_intraday_bars`` keeps ``split_id='TRADING'`` only. An empty TRADING set fails
+  the sync. A missing ``version`` is written as 1 and is never incremented.
 * ``.head(N)`` row caps exist only behind ``smoke_cap=True`` (and never in integration|full).
 * Evidence carries ``dataset_id``, ``execution_mode`` and a live query-back count per table.
 """
@@ -167,12 +169,22 @@ class ClickHouseSyncManager:
             inserted += len(chunk)
         return inserted
 
-    def query_count(self, table: str, dataset_id: Optional[str] = None, final: bool = False) -> int:
-        """Row count (optionally restricted to a dataset_id, optionally deduplicated via FINAL)."""
-        where = ""
+    def query_count(
+        self,
+        table: str,
+        dataset_id: Optional[str] = None,
+        final: bool = False,
+        split_id: Optional[str] = None,
+    ) -> int:
+        """Row count, optionally restricted to one dataset and one split, deduplicated via FINAL."""
+        clauses: List[str] = []
         if dataset_id is not None:
             safe = dataset_id.replace("\\", "\\\\").replace("'", "\\'")
-            where = f" WHERE dataset_id = '{safe}'"
+            clauses.append(f"dataset_id = '{safe}'")
+        if split_id is not None:
+            safe_split = split_id.replace("\\", "\\\\").replace("'", "\\'")
+            clauses.append(f"split_id = '{safe_split}'")
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         query = f"SELECT count() FROM {self.database}.{table}{' FINAL' if final else ''}{where}"
         resp = self.execute_query(query)
         return int(resp.text.strip())
@@ -314,6 +326,22 @@ def align_to_schema(
     report["dropped"] = sorted(set(df.columns) - {c for c, _ in cols})
     out["dataset_id"] = dataset_id or ""
     return out, report
+
+
+class TradingBarsMissing(ValueError):
+    """Gold intraday parquet has no rows Page 3 can replay."""
+
+
+def keep_trading_intraday_bars(df: pd.DataFrame, report: Dict[str, Any]) -> pd.DataFrame:
+    """Keep split_id TRADING. Leave version untouched so a batch row cannot outrank Flink."""
+    trading = df[df["split_id"].astype(str) == "TRADING"].copy()
+    report["rows_excluded_non_trading"] = int(len(df) - len(trading))
+    if trading.empty:
+        raise TradingBarsMissing(
+            "market_intraday_bars source has no split_id='TRADING' rows. "
+            "IS and OOS bars are not loaded for replay."
+        )
+    return trading.reset_index(drop=True)
 
 
 def _unique_key_count(df: pd.DataFrame, table: str) -> int:
@@ -498,6 +526,8 @@ def sync_clickhouse_gold(
             df, report = align_to_schema(df_raw, table, resolved_dataset_id)
             if report["missing_required"]:
                 raise ValueError(f"missing required columns {report['missing_required']}")
+            if table == "market_intraday_bars":
+                df = keep_trading_intraday_bars(df, report)
             if cap_active:
                 cap = smoke_cap_rows * (2 if table == "market_intraday_bars" else 1)
                 df = df.head(cap)
@@ -515,7 +545,10 @@ def sync_clickhouse_gold(
                 before = manager.query_count(table)
                 manager.insert_dataframe(table, df)
                 after_total = manager.query_count(table)
-                dataset_rows = manager.query_count(table, resolved_dataset_id or "", final=True)
+                count_split = "TRADING" if table == "market_intraday_bars" else None
+                dataset_rows = manager.query_count(
+                    table, resolved_dataset_id or "", final=True, split_id=count_split
+                )
                 entry.update(
                     {
                         "rows": int(len(df)),
@@ -534,6 +567,9 @@ def sync_clickhouse_gold(
                     problems.append(f"{table}: query-back {dataset_rows} < expected {expected_unique}")
             results["synced_tables"][table] = entry
             logger.info(f"{table}: {entry['status']} rows={entry['rows']} ({zone}: {path})")
+        except TradingBarsMissing as e:
+            results["synced_tables"][table] = {"status": "FAILED", "source": str(path), "error": str(e)}
+            _fail(str(e))
         except Exception as e:
             if integration:
                 results["synced_tables"][table] = {"status": "FAILED", "source": str(path), "error": str(e)}

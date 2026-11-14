@@ -130,6 +130,7 @@ class PaperTradingEngine:
         # Dashboard replay sets these so serving uses the chosen alphas and as-of features.
         self.signal_alpha_ids: Optional[List[str]] = None
         self.signal_alpha_versions: Optional[Dict[str, str]] = None
+        self.signal_alpha_weights: Optional[Dict[str, float]] = None
         self.signal_strict: bool = False
         self.bar_features: Optional[Dict[str, Any]] = None
 
@@ -395,6 +396,13 @@ class PaperTradingEngine:
                 # Always refresh rolling buffers for catalog/Feast fallbacks
                 signal_val = self._update_signal(bar, vwap)
 
+                features_to_use = self.bar_features
+                if not features_to_use and self.alpha_source == "store" and hasattr(self.signal_server, "feast_manager") and self.signal_server.feast_manager is not None:
+                    try:
+                        features_to_use = self.signal_server.feast_manager.get_online_feature_record(ticker)
+                    except Exception:
+                        features_to_use = None
+
                 sig = self.signal_server.get_intraday_signal(
                     ticker=ticker,
                     bar_price=close,
@@ -408,10 +416,11 @@ class PaperTradingEngine:
                         "close": self.close_buffers,
                     },
                     alpha_ids=self.signal_alpha_ids,
-                    features=self.bar_features,
+                    features=features_to_use,
                     allow_default_composite=not self.signal_strict,
                     strict=self.signal_strict,
                     alpha_versions=self.signal_alpha_versions,
+                    alpha_weights=self.signal_alpha_weights,
                 )
                 self._last_alpha_id[ticker] = self._alpha_label(sig)
                 self._last_signal_notes[ticker] = str(getattr(sig, "notes", "") or "")

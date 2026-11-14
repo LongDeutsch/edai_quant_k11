@@ -4,8 +4,8 @@ Verifies end-to-end execution of:
 1. DP1: Ingestion to MinIO & Bronze Great Expectations quality gate
 2. DP2: PySpark Silver/Gold processing, Iceberg snapshots, compaction, Gold quality gate
 3. DP3: Offline feature generation, technical indicators, DataHub lineage
-4. DP4: ClickHouse Historical Sync (dim_companies, market_daily_ohlcv, feat_technical_indicators)
-   - Excludes market_intraday_bars to maintain Flink serving isolation
+4. DP4: ClickHouse Historical Sync (dim_companies, market_daily_ohlcv, feat_technical_indicators,
+   market_intraday_bars for split_id TRADING)
    - Rerun idempotency (no logical duplicate rows)
    - Cross-dataset isolation
 """
@@ -104,6 +104,8 @@ def test_live_airflow_e2e_pipeline_dp1_to_dp4() -> None:
         mode="integration",
         dataset_id=ds_id,
         out_dir=out_dir,
+        start_date="2026-05-04",
+        end_date="2026-05-06",
     )
     gen_stats = gen.run()
     assert gen_stats.get("dataset_id") == ds_id
@@ -153,9 +155,11 @@ def test_live_airflow_e2e_pipeline_dp1_to_dp4() -> None:
     assert dim_count > 0, f"Expected dim_companies > 0, got {dim_count}"
     assert daily_count == feats_count, f"Daily bars ({daily_count}) should match features ({feats_count})"
 
-    # 7. Strictly verify market_intraday_bars was NOT touched by historical sync
-    intraday_count = ch_mgr.query_count("market_intraday_bars", dataset_id=ds_id, final=True)
-    assert intraday_count == 0, f"DP4 historical sync must not populate market_intraday_bars, got {intraday_count}"
+    # 7. Replay bars are the TRADING split of this dataset.
+    intraday_count = ch_mgr.query_count(
+        "market_intraday_bars", dataset_id=ds_id, final=True, split_id="TRADING"
+    )
+    assert intraday_count > 0, f"DP4 must load TRADING market_intraday_bars, got {intraday_count}"
 
     # 8. Record Evidence
     evidence_dir = Path("evidence/live") / ds_id
@@ -202,7 +206,10 @@ def test_live_airflow_rerun_idempotency_and_cross_dataset_isolation() -> None:
     ds_a = f"ds_g5_idemp_a_{ts}"
     out_dir = "/tmp/lakehouse_source"
 
-    gen_a = QuantDataGenerator(seed=101, scale=0.01, mode="integration", dataset_id=ds_a, out_dir=out_dir)
+    gen_a = QuantDataGenerator(
+        seed=101, scale=0.01, mode="integration", dataset_id=ds_a, out_dir=out_dir,
+        start_date="2026-05-04", end_date="2026-05-06",
+    )
     gen_a.run()
 
     conf_a = {"DATASET_ID": ds_a, "MODE": "integration", "ENGINE": "spark", "OUT_DIR": out_dir}
@@ -226,7 +233,10 @@ def test_live_airflow_rerun_idempotency_and_cross_dataset_isolation() -> None:
 
     # Run ds_B -> must NOT mutate ds_A
     ds_b = f"ds_g5_idemp_b_{ts}"
-    gen_b = QuantDataGenerator(seed=202, scale=0.01, mode="integration", dataset_id=ds_b, out_dir=out_dir)
+    gen_b = QuantDataGenerator(
+        seed=202, scale=0.01, mode="integration", dataset_id=ds_b, out_dir=out_dir,
+        start_date="2026-05-04", end_date="2026-05-06",
+    )
     gen_b.run()
 
     conf_b = {"DATASET_ID": ds_b, "MODE": "integration", "ENGINE": "spark", "OUT_DIR": out_dir}
@@ -260,7 +270,10 @@ def test_live_airflow_master_dag_e2e_orchestration() -> None:
     out_dir = "/tmp/lakehouse_source"
 
     # 1. Generate Bronze ticks
-    gen = QuantDataGenerator(seed=777, scale=0.01, mode="integration", dataset_id=ds_master, out_dir=out_dir)
+    gen = QuantDataGenerator(
+        seed=777, scale=0.01, mode="integration", dataset_id=ds_master, out_dir=out_dir,
+        start_date="2026-05-04", end_date="2026-05-06",
+    )
     gen.run()
 
     # 2. Trigger Master DAG ONCE
@@ -283,9 +296,11 @@ def test_live_airflow_master_dag_e2e_orchestration() -> None:
     daily_count = ch_mgr.query_count("market_daily_ohlcv", dataset_id=ds_master, final=True)
     feats_count = ch_mgr.query_count("feat_technical_indicators", dataset_id=ds_master, final=True)
     dim_count = ch_mgr.query_count("dim_companies", dataset_id=ds_master, final=True)
-    intraday_count = ch_mgr.query_count("market_intraday_bars", dataset_id=ds_master, final=True)
+    intraday_count = ch_mgr.query_count(
+        "market_intraday_bars", dataset_id=ds_master, final=True, split_id="TRADING"
+    )
 
     assert daily_count > 0, f"Expected market_daily_ohlcv > 0, got {daily_count}"
     assert feats_count > 0, f"Expected feat_technical_indicators > 0, got {feats_count}"
     assert dim_count > 0, f"Expected dim_companies > 0, got {dim_count}"
-    assert intraday_count == 0, f"Realtime table must not be populated by master historical DAG, got {intraday_count}"
+    assert intraday_count > 0, f"Master DAG must load TRADING market_intraday_bars, got {intraday_count}"

@@ -249,6 +249,8 @@ class FlinkStreamingJob:
             group["rolling_volatility_5m"] = np.round(
                 group["return_1m"].rolling(window=5, min_periods=1).std().fillna(0.0) * np.sqrt(252 * 390), 4
             )
+            denom_vwap = np.maximum(1e-4, group["rolling_vwap_5m"])
+            group["intraday_vwap_spread"] = np.round((group["close_price"] - group["rolling_vwap_5m"]) / denom_vwap, 6)
 
             for _, row in group.iterrows():
                 sliding_metrics.append({
@@ -259,9 +261,102 @@ class FlinkStreamingJob:
                     "rolling_vwap_5m": row["rolling_vwap_5m"],
                     "rolling_volatility_5m": row["rolling_volatility_5m"],
                     "rolling_volume_5m": int(row["rolling_vol_5m"]),
+                    "intraday_vwap_spread": float(row["intraday_vwap_spread"]),
                 })
 
         return pd.DataFrame(sliding_metrics)
+
+    def sink_features_to_redis(
+        self,
+        df_sliding_5m: pd.DataFrame,
+        redis_host: Optional[str] = None,
+        redis_port: Optional[int] = None,
+        redis_client: Any = None,
+        dataset_id: Optional[str] = None,
+        feast_manager: Optional[Any] = None,
+    ) -> int:
+        """Sink 5-minute sliding window features directly into Redis Online Store.
+
+        Key schemas populated:
+        1. Feast entity key: fv_ticker_technical_indicators:{ticker}
+        2. Stream features key: market:features:5m:{ticker}
+        3. Dataset isolated key: fv_ticker_technical_indicators:{dataset_id}:{ticker}
+
+        Enables sub-10ms online feature retrieval by PaperTradingEngine and AlphaSignalServer.
+        """
+        if df_sliding_5m is None or df_sliding_5m.empty:
+            return 0
+
+        df = df_sliding_5m.copy()
+        if "window_start" in df.columns:
+            df["dt"] = pd.to_datetime(df["window_start"], utc=True)
+            latest_df = df.sort_values(by=["ticker_symbol", "dt"]).groupby("ticker_symbol").last().reset_index()
+        else:
+            latest_df = df.groupby("ticker_symbol").last().reset_index()
+
+        r = redis_client
+        if r is None:
+            redis_enabled = os.getenv("REDIS_ENABLED", "0") == "1" or os.getenv("REDIS_URL") is not None
+            if redis_enabled:
+                host = redis_host or os.getenv("REDIS_HOST", "localhost")
+                port = int(redis_port or os.getenv("REDIS_PORT", 6379))
+                try:
+                    import redis
+                    r = redis.Redis(host=host, port=port, decode_responses=True, socket_connect_timeout=0.05, socket_timeout=0.05)
+                    r.ping()
+                except Exception:
+                    r = None
+
+        count = 0
+        from quant_edai.ml.feast.feast_manager import FeastFeatureStoreManager
+        feast_mgr = feast_manager if feast_manager is not None else FeastFeatureStoreManager()
+
+        for _, row in latest_df.iterrows():
+            ticker = str(row["ticker_symbol"])
+            close_p = float(row.get("close_price", 0.0))
+            vwap_5m = float(row.get("rolling_vwap_5m", 0.0))
+            vol_5m = float(row.get("rolling_volatility_5m", 0.0))
+            spread = float(row.get("intraday_vwap_spread", 0.0))
+            if spread == 0.0 and vwap_5m > 0 and close_p > 0:
+                spread = (close_p - vwap_5m) / vwap_5m
+
+            feature_dict = {
+                "ticker_symbol": ticker,
+                "close_price": str(close_p),
+                "rolling_vwap_5m": str(vwap_5m),
+                "vwap": str(vwap_5m),
+                "rolling_volatility_5m": str(vol_5m),
+                "rolling_volatility_30d": str(vol_5m),
+                "intraday_vwap_spread": str(spread),
+                "rolling_volume_5m": str(row.get("rolling_volume_5m", 0)),
+                "window_start": str(row.get("window_start", "")),
+                "last_updated": datetime.now(timezone.utc).isoformat(),
+                "feature_source": "flink_streaming_sliding_5m",
+            }
+            if dataset_id:
+                feature_dict["dataset_id"] = str(dataset_id)
+
+            key_feast = f"fv_ticker_technical_indicators:{ticker}"
+            key_stream = f"market:features:5m:{ticker}"
+
+            if r is not None:
+                try:
+                    r.hset(key_feast, mapping=feature_dict)
+                    r.hset(key_stream, mapping=feature_dict)
+                    if dataset_id:
+                        r.hset(f"fv_ticker_technical_indicators:{dataset_id}:{ticker}", mapping=feature_dict)
+                except Exception:
+                    pass
+
+            parsed_cached = {k: float(v) if k in FeastFeatureStoreManager.FEATURE_COLUMNS else v for k, v in feature_dict.items()}
+            feast_mgr._local_cache[key_feast] = parsed_cached
+            feast_mgr._local_cache[key_stream] = parsed_cached
+            if dataset_id:
+                feast_mgr._local_cache[f"fv_ticker_technical_indicators:{dataset_id}:{ticker}"] = parsed_cached
+
+            count += 1
+
+        return count
 
     def publish_bars_and_dlq_to_kafka(self, df_bars: pd.DataFrame, df_dlq: pd.DataFrame) -> Dict[str, int]:
         """Publishes output bars to market.bars.1m and DLQ records to market.ticks.dlq."""
@@ -366,6 +461,10 @@ class FlinkStreamingJob:
         # Sliding 5m window
         df_sliding_5m = self.run_sliding_window_5m(df_bars_1m)
         print(f"[Flink Sliding 5m]: Generated {len(df_sliding_5m)} sliding feature bars.")
+
+        # Sink 5m sliding features directly to Redis Online Store (<10ms retrieval for PaperTradingEngine)
+        redis_sink_count = self.sink_features_to_redis(df_sliding_5m)
+        print(f"[Flink Redis Sink]: Materialized {redis_sink_count} tickers into Redis Online Store.")
 
         # Sinks: local Parquet files
         out_path = Path(out_dir)

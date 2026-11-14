@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
-from quant_edai.common.dataset_paths import resolve_dataset_root
+from quant_edai.common.dataset_paths import gold_feature_parquet, resolve_dataset_root
 from quant_edai.common.execution_status import assert_integration_ready, is_integration_mode
 from quant_edai.common.ml_provenance import dataset_id_from_path, resolve_dataset_id
 
@@ -41,6 +41,9 @@ class FeastFeatureStoreManager:
         "macd_histogram",
         "rolling_volatility_30d",
         "intraday_return_1d",
+        "rolling_vwap_5m",
+        "rolling_volatility_5m",
+        "intraday_vwap_spread",
     ]
 
     def __init__(
@@ -50,14 +53,18 @@ class FeastFeatureStoreManager:
         redis_port: int = 6379,
         source_parquet: Optional[str] = None,
         features_path: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+        out_dir: Optional[str] = None,
     ) -> None:
         self.repo_path = Path(repo_path)
         self.redis_host = redis_host
         self.redis_port = redis_port
+        self.out_dir = out_dir or os.getenv("OUT_DIR", "/tmp/lakehouse_source")
+        self._requested_dataset_id = dataset_id
         self.source_parquet = source_parquet or features_path or self._find_source_parquet()
         self._redis_client = None
         self._local_cache: Dict[str, Dict[str, Any]] = {}
-        self.dataset_id = dataset_id_from_path(self.source_parquet) or resolve_dataset_id()
+        self.dataset_id = dataset_id or dataset_id_from_path(self.source_parquet) or resolve_dataset_id()
         if not is_integration_mode():
             # Hard-coded demo features are smoke-only; integration|full serves only materialized Gold rows.
             self._seed_local_cache()
@@ -85,23 +92,19 @@ class FeastFeatureStoreManager:
             self._local_cache[k] = data
 
     def _find_source_parquet(self) -> str:
-        out_dir = os.getenv("OUT_DIR", "/tmp/lakehouse_source")
+        if self._requested_dataset_id:
+            return str(gold_feature_parquet(self.out_dir, self._requested_dataset_id))
         try:
-            ds_root = str(resolve_dataset_root(out_dir))  # OUT_DIR/runs/{dataset_id}
+            ds_root = str(resolve_dataset_root(self.out_dir))
         except FileNotFoundError:
-            ds_root = out_dir
+            ds_root = self.out_dir
         candidates = [
             os.path.join(ds_root, "gold_features", "feat_ticker_technical_indicators.parquet"),
-            os.path.join(out_dir, "gold_features", "feat_ticker_technical_indicators.parquet"),
+            os.path.join(self.out_dir, "gold_features", "feat_ticker_technical_indicators.parquet"),
         ]
-        if not is_integration_mode():
-            candidates += [
-                "evidence/phase3/feat_ticker_technical_indicators.parquet",
-                os.path.join(ds_root, "raw_market_ohlcv"),
-            ]
-        for c in candidates:
-            if os.path.exists(c):
-                return c
+        for candidate in candidates:
+            if os.path.exists(candidate):
+                return candidate
         return candidates[0]
 
     def get_redis_client(self):
@@ -109,13 +112,18 @@ class FeastFeatureStoreManager:
         if hasattr(self, "_redis_checked") and self._redis_checked:
             return self._redis_client
         self._redis_checked = True
+        redis_enabled = os.getenv("REDIS_ENABLED", "0") == "1" or os.getenv("REDIS_URL") is not None
+        if not redis_enabled:
+            self._redis_client = None
+            return None
         try:
             import redis
             client = redis.Redis(
                 host=self.redis_host,
                 port=self.redis_port,
                 decode_responses=True,
-                socket_connect_timeout=0.1,
+                socket_connect_timeout=0.05,
+                socket_timeout=0.05,
             )
             if client.ping():
                 self._redis_client = client
@@ -167,32 +175,27 @@ class FeastFeatureStoreManager:
         Key pattern: 'fv_ticker_technical_indicators:{ticker_symbol}'
         """
         p_path = Path(self.source_parquet)
-        synthesized = False
         assert_integration_ready(
             condition=p_path.exists(),
             message=f"Gold feature parquet {p_path} missing; Feast materialization requires real Gold features.",
         )
         if not p_path.exists():
-            synthesized = True
-            # If not yet generated, synthesize sample data for smoke testing (SIMULATED)
-            logger.warning(f"Parquet source {p_path} not found. Synthesizing initial feature rows...")
-            df = pd.DataFrame({
-                "ticker_symbol": ["AAPL", "NVDA", "MSFT", "AMZN", "GOOGL"],
-                "event_timestamp": [pd.Timestamp.now()] * 5,
-                "created": [pd.Timestamp.now()] * 5,
-                "close_price": [185.0, 130.0, 420.0, 180.0, 175.0],
-                "sma_20": [182.0, 125.0, 415.0, 178.0, 170.0],
-                "sma_50": [178.0, 120.0, 405.0, 172.0, 165.0],
-                "sma_ratio_20_50": [1.022, 1.041, 1.024, 1.034, 1.030],
-                "rsi_14d": [58.4, 64.2, 55.1, 60.8, 52.3],
-                "macd_12_26": [1.45, 2.10, 3.20, 1.15, 0.95],
-                "macd_signal_9": [1.20, 1.80, 2.90, 1.00, 0.85],
-                "macd_histogram": [0.25, 0.30, 0.30, 0.15, 0.10],
-                "rolling_volatility_30d": [0.22, 0.35, 0.19, 0.24, 0.20],
-                "intraday_return_1d": [0.008, 0.015, -0.004, 0.006, 0.002],
-            })
-        else:
-            df = pd.read_parquet(p_path)
+            stats = {
+                "status": "PASSED_SIMULATED",
+                "execution_mode": "SIMULATED",
+                "dataset_id": self.dataset_id,
+                "feature_source": str(p_path),
+                "mode": "LOCAL_SIMULATION",
+                "materialized_tickers_count": 0,
+                "tickers": [],
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+            out_p = Path(out_file)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_p, "w") as handle:
+                json.dump(stats, handle, indent=2)
+            return stats
+        df = pd.read_parquet(p_path)
 
         logger.info(f"Loaded {len(df)} rows from {p_path} for Feast materialization.")
         if "ticker_symbol" not in df.columns:
@@ -222,8 +225,8 @@ class FeastFeatureStoreManager:
             feature_data["ticker_symbol"] = ticker
             feature_data["last_updated"] = datetime.now(timezone.utc).isoformat()
             # Lineage travels with the online record so served signals can cite it
-            feature_data["dataset_id"] = "synthetic" if synthesized else str(self.dataset_id or "")
-            feature_data["feature_source"] = "synthetic_panel" if synthesized else str(p_path)
+            feature_data["dataset_id"] = str(self.dataset_id or "")
+            feature_data["feature_source"] = str(p_path)
 
             key = f"fv_ticker_technical_indicators:{ticker}"
             mapping_dict = {k: str(v) for k, v in feature_data.items()}
@@ -251,10 +254,10 @@ class FeastFeatureStoreManager:
                 f.write(f"fv_ticker_technical_indicators:{t}\n")
 
         stats = {
-            "status": "PASSED_SIMULATED" if synthesized else "SUCCESS",
-            "execution_mode": "LIVE" if redis_client and not synthesized else "SIMULATED",
-            "dataset_id": None if synthesized else self.dataset_id,
-            "feature_source": "synthetic_panel" if synthesized else str(p_path),
+            "status": "SUCCESS",
+            "execution_mode": "LIVE" if redis_client else "SIMULATED",
+            "dataset_id": self.dataset_id,
+            "feature_source": str(p_path),
             "mode": "REDIS_ONLINE" if redis_client else "LOCAL_SIMULATION",
             "materialized_tickers_count": len(materialized_tickers),
             "tickers": materialized_tickers[:20],
@@ -320,6 +323,18 @@ class FeastFeatureStoreManager:
             "sub_10ms_sla_met": retrieval_latency_ms < 10.0,
             "records": records,
         }
+
+    def get_online_feature_record(
+        self,
+        ticker: str,
+        dataset_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Fetch online feature record for a single ticker with sub-10ms SLA."""
+        res = self.get_online_features([{"ticker_symbol": ticker}], dataset_id=dataset_id)
+        records = res.get("records") or []
+        if records and records[0].get("status") != "NOT_FOUND":
+            return records[0]
+        return {}
 
     def get_historical_features(
         self,

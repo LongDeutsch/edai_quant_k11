@@ -1,0 +1,71 @@
+{
+  "dataset_id": "20261114T085443Z_integration_s0p005_seed42_e02a41ca",
+  "seed": 42,
+  "mode": "integration",
+  "scale": 0.005,
+  "created_at": "2026-11-14T08:54:43.425383+00:00",
+  "total_files": 12,
+  "total_bytes": 96139,
+  "files": [
+    {
+      "path": "dim_companies/dim_companies.parquet",
+      "size_bytes": 6908,
+      "sha256": "23fb8fec97bd80009d56c64c85275720c231afc962f0367e6f4e683f5e5e10f2"
+    },
+    {
+      "path": "label_ticker_daily_return/labels.parquet",
+      "size_bytes": 5605,
+      "sha256": "2bd3e601f9888283c8e2dd708633542a30556ededdb9945c44ef6f463496bf4c"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2024-01-02/23efd3cde0184617832e3b80b8e55ff7-0.parquet",
+      "size_bytes": 6199,
+      "sha256": "17b4accd506f4f14ee852d4ca15bd1b5fb44e2d73e32596abea6eca15af07c28"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2024-01-03/23efd3cde0184617832e3b80b8e55ff7-0.parquet",
+      "size_bytes": 6333,
+      "sha256": "af868a277c7bd74c7cc5fd3d59c5b4fb15591488d55420e2c1c84875b2d09e92"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2024-01-04/23efd3cde0184617832e3b80b8e55ff7-0.parquet",
+      "size_bytes": 6160,
+      "sha256": "288e7431888197fffe35736868e6479babdb26a95dac76cc66681ed56e7f6379"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2024-01-02/9fbb5a4de016471db4affe21d0c8a640-0.parquet",
+      "size_bytes": 9590,
+      "sha256": "ee176a662fddd6e76fad7cbb8f3020f279edb71dd4c46fcf62e242f1033dbfcd"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2024-01-03/9fbb5a4de016471db4affe21d0c8a640-0.parquet",
+      "size_bytes": 9618,
+      "sha256": "b8143f008cc0869674f3f2ecdef8c269a8dddd38567a9aa545ae7bd1604ce398"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2024-01-04/9fbb5a4de016471db4affe21d0c8a640-0.parquet",
+      "size_bytes": 9621,
+      "sha256": "b1d596c5f493e9b2f2e33b14e68d3106d2cd7b3732f18e854082c811d59396c8"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2024-01-02/bbc22c2c392b4cc6a1da707a96bd3301-0.parquet",
+      "size_bytes": 11293,
+      "sha256": "292eaf26ca9c5e895d56288128337e2ee3c54f58c5b1fa3d694ac325a64f2854"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2024-01-03/bbc22c2c392b4cc6a1da707a96bd3301-0.parquet",
+      "size_bytes": 11124,
+      "sha256": "71fcd630c290b413247225ba32a746d0df592a6a84580b886b65d93d113ba6b6"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2024-01-04/bbc22c2c392b4cc6a1da707a96bd3301-0.parquet",
+      "size_bytes": 10991,
+      "sha256": "ecb69b65c7f3bbeb52182eade16045178cf9a9497dceb1a0d9ff5abbd19e03ce"
+    },
+    {
+      "path": "split_manifest.json",
+      "size_bytes": 2697,
+      "sha256": "735e43d2a53cbd1a29b35ff6a6c6f68a28e1f381b13a47462cab37feccf14182"
+    }
+  ]
+}

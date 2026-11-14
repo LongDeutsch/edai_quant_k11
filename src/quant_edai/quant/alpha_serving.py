@@ -290,6 +290,7 @@ class AlphaSignalServer:
         allow_default_composite: bool = True,
         strict: bool = False,
         alpha_versions: Optional[Dict[str, str]] = None,
+        alpha_weights: Optional[Dict[str, float]] = None,
     ) -> TradeSignal:
         """Generate combined intraday signal using K active alphas.
 
@@ -370,6 +371,7 @@ class AlphaSignalServer:
         alpha_score_rows: List[Dict[str, Any]] = []
         entry_thresholds: List[float] = []
         exit_thresholds: List[float] = []
+        weights: List[float] = []
 
         # 2. Score each active alpha (strategy dispatch via alpha_catalog)
         for a in active_alphas:
@@ -386,6 +388,15 @@ class AlphaSignalServer:
             cfg = cfg or {}
             entry_thresholds.append(float(cfg.get("entry_z", DEFAULT_ENTRY_Z)))
             exit_thresholds.append(float(cfg.get("exit_z", DEFAULT_EXIT_Z)))
+
+            w = 1.0
+            if alpha_weights and alpha_id in alpha_weights:
+                w = float(alpha_weights[alpha_id])
+            elif "weight" in a and a["weight"] is not None:
+                w = float(a["weight"])
+            elif isinstance(cfg, dict) and "weight" in cfg and cfg["weight"] is not None:
+                w = float(cfg["weight"])
+            weights.append(max(0.0, w))
 
             z_score, conf = self._compute_single_intraday_alpha(
                 ticker=ticker,
@@ -410,14 +421,23 @@ class AlphaSignalServer:
                 "version": version,
                 "z_score": round(float(z_score), 4),
                 "action": alpha_action,
+                "weight": round(w, 4),
             })
 
-        # 3. Rule 5: Multi-alpha Equal Average Combination
+        # 3. Rule 5: Multi-alpha Combination (Weighted Average if weights vary; otherwise Equal Average)
         k = len(individual_z_scores)
-        z_combined = float(np.mean(individual_z_scores)) if k > 0 else 0.0
-        conf_combined = float(np.mean(individual_confidences)) if k > 0 else 0.0
-        entry_z = float(np.mean(entry_thresholds)) if entry_thresholds else float(self.z_threshold)
-        exit_z = float(np.mean(exit_thresholds)) if exit_thresholds else DEFAULT_EXIT_Z
+        total_w = sum(weights) if weights else 0.0
+        if k > 0 and total_w > 0 and any(abs(w - weights[0]) > 1e-6 for w in weights):
+            norm_w = [w / total_w for w in weights]
+            z_combined = float(sum(w * z for w, z in zip(norm_w, individual_z_scores)))
+            conf_combined = float(sum(w * c for w, c in zip(norm_w, individual_confidences)))
+            entry_z = float(sum(w * ez for w, ez in zip(norm_w, entry_thresholds))) if entry_thresholds else float(self.z_threshold)
+            exit_z = float(sum(w * xz for w, xz in zip(norm_w, exit_thresholds))) if exit_thresholds else DEFAULT_EXIT_Z
+        else:
+            z_combined = float(np.mean(individual_z_scores)) if k > 0 else 0.0
+            conf_combined = float(np.mean(individual_confidences)) if k > 0 else 0.0
+            entry_z = float(np.mean(entry_thresholds)) if entry_thresholds else float(self.z_threshold)
+            exit_z = float(np.mean(exit_thresholds)) if exit_thresholds else DEFAULT_EXIT_Z
 
         # 4. Map combined score to action (entry_z / exit_z band)
         if z_combined >= entry_z:

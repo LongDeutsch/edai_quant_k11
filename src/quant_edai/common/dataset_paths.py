@@ -71,6 +71,11 @@ def lakehouse_uri(dataset_id: str, zone: str = "bronze") -> str:
     return f"s3a://lakehouse/{zone}/runs/{dataset_id}"
 
 
+def gold_feature_parquet(out_dir: str | Path, dataset_id: str) -> Path:
+    """DP3 feature file for one dataset. Feast and drift read this path and no other."""
+    return Path(out_dir) / "runs" / dataset_id / "gold_features" / "feat_ticker_technical_indicators.parquet"
+
+
 def write_current_pointer(out_dir: str | Path, dataset_id: str) -> Path:
     """Point CURRENT_DATASET at the active immutable run (does not delete prior runs)."""
     root = Path(out_dir)

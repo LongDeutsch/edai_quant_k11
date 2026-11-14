@@ -239,10 +239,20 @@ def score_strategy_strict(
     z_mom = _zscore(ctx.mom_buf or []) if ctx.mom_buf and len(ctx.mom_buf) >= 5 else None
     if z_mom is None:
         ret = _finite(feats.get("intraday_return_1d"))
+        if ret is None:
+            ret = _finite(feats.get("return_1m"))
         if ret is not None:
             z_mom = ret * 50.0
 
     z_vwap = _zscore(ctx.vwap_buf or []) if ctx.vwap_buf and len(ctx.vwap_buf) >= 5 else None
+    if z_vwap is None:
+        vwap_spread = _finite(feats.get("intraday_vwap_spread"))
+        if vwap_spread is None:
+            rvwap = _finite(feats.get("rolling_vwap_5m")) or _finite(feats.get("vwap"))
+            if rvwap is not None and rvwap > 0 and ctx.price > 0:
+                vwap_spread = (ctx.price - rvwap) / rvwap
+        if vwap_spread is not None:
+            z_vwap = float(np.clip(vwap_spread * 100.0, -3.0, 3.0))
 
     z_ml = None
     if ctx.p_ml is not None and _finite(ctx.p_ml) is not None:
@@ -252,6 +262,8 @@ def score_strategy_strict(
             z_ml = float((float(ctx.p_ml) - 0.5) * 4.0)
 
     rsi = _finite(feats.get("rsi_14d"))
+    if rsi is None:
+        rsi = _finite(feats.get("rsi_14"))
     z_rsi = float(-(rsi - 50.0) / 10.0) if rsi is not None else None
 
     macd = _finite(feats.get("macd_histogram"))
@@ -260,6 +272,11 @@ def score_strategy_strict(
         z_macd = float(macd * 5.0) if abs(macd) < 2 else 0.0
 
     sma_ratio = _finite(feats.get("sma_ratio_20_50"))
+    if sma_ratio is None:
+        s20 = _finite(feats.get("sma_20"))
+        s50 = _finite(feats.get("sma_50"))
+        if s20 is not None and s50 is not None and s50 > 0:
+            sma_ratio = s20 / s50
     z_sma = float((sma_ratio - 1.0) * 50.0) if sma_ratio is not None else None
 
     z_break = None

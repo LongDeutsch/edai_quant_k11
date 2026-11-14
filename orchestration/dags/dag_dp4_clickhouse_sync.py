@@ -5,7 +5,8 @@ Executes:
    - market_daily_ohlcv (daily OHLCV from Gold bars)
    - feat_technical_indicators (computed offline features)
    - dim_companies (SCD2 dimension table)
-   Strictly excludes market_intraday_bars to maintain Flink real-time serving isolation.
+   - market_intraday_bars, split_id TRADING only, for historical replay
+     Batch rows keep their source version and do not outrank a newer Flink bar.
 2. Serving Parity & Dataset Isolation Verification:
    - Query-back from ClickHouse with FINAL deduplication
    - Reconciliation of row counts against Gold sources
@@ -56,11 +57,16 @@ def _dataset_root(kwargs: dict | None = None) -> str:
         return out
 
 
-HISTORICAL_TABLES = ["dim_companies", "market_daily_ohlcv", "feat_technical_indicators"]
+HISTORICAL_TABLES = [
+    "dim_companies",
+    "market_daily_ohlcv",
+    "feat_technical_indicators",
+    "market_intraday_bars",
+]
 
 
 def task_sync_clickhouse_historical(**kwargs) -> Dict[str, Any]:
-    """Sync Gold tables to ClickHouse, excluding realtime intraday bars."""
+    """Sync Gold tables to ClickHouse, including TRADING 1-minute bars for replay."""
     source_dir = _dataset_root(kwargs)
     dataset_id = get_dag_param(kwargs, "DATASET_ID")
     mode = get_dag_param(kwargs, "MODE", "integration")
@@ -94,10 +100,11 @@ def task_sync_clickhouse_historical(**kwargs) -> Dict[str, Any]:
         out_file=evidence_file,
     )
 
-    # Strictly assert market_intraday_bars was never synced
-    if "market_intraday_bars" in metrics.get("synced_tables", {}):
-        raise RuntimeError("Architecture Violation: DP4 historical sync must NEVER sync market_intraday_bars.")
-
+    intraday = (metrics.get("synced_tables") or {}).get("market_intraday_bars") or {}
+    if int(intraday.get("rows") or 0) <= 0:
+        raise RuntimeError(
+            f"DP4 loaded no TRADING rows into market_intraday_bars for dataset '{dataset_id}'."
+        )
     return metrics
 
 
@@ -130,10 +137,11 @@ def task_verify_historical_serving(**kwargs) -> Dict[str, Any]:
         "timestamp": datetime.utcnow().isoformat(),
     }
 
-    # Verify each historical table
+    # Verify each historical table. Intraday success is the TRADING split of this dataset only.
     for tbl in HISTORICAL_TABLES:
-        cnt_final = manager.query_count(tbl, dataset_id=dataset_id, final=True)
-        cnt_raw = manager.query_count(tbl, dataset_id=dataset_id, final=False)
+        split = "TRADING" if tbl == "market_intraday_bars" else None
+        cnt_final = manager.query_count(tbl, dataset_id=dataset_id, final=True, split_id=split)
+        cnt_raw = manager.query_count(tbl, dataset_id=dataset_id, final=False, split_id=split)
         verification_results["tables"][tbl] = {
             "rows_final": cnt_final,
             "rows_raw": cnt_raw,

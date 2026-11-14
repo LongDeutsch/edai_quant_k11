@@ -1,5 +1,7 @@
 """Replay mode, bar quality, and book reconciliation. SQLite only."""
 
+from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
@@ -15,6 +17,7 @@ from quant_edai.serving.dashboard.dashboard_service import (
     build_replay_equity_figure,
     duplicate_bar_error,
     lookup_asof_features,
+    new_replay_session_id,
     session_restart_block_reason,
     single_alpha_block_reason,
     ticker_selection_reason,
@@ -244,6 +247,18 @@ def test_existing_session_and_ticker_selection_block_a_restart(tmp_path):
     })
     assert db.session_has_activity("sess_old") is True
     assert "new session id" in session_restart_block_reason(True, "sess_old")
+
+
+def test_each_start_receives_a_new_session_id():
+    moment = datetime(2026, 11, 14, 10, 52, 0, tzinfo=timezone.utc)
+    first = new_replay_session_id(moment)
+    second = new_replay_session_id(moment)
+    assert first.startswith("replay_20261114T105200Z_")
+    assert len(first.rsplit("_", 1)[-1]) == 6
+    assert first != second
+    page = Path("src/quant_edai/serving/dashboard/pages/3_Real_Time_Trading.py").read_text(encoding="utf-8")
+    assert "Session ID" not in page
+    assert "new_replay_session_id()" in page
     assert ticker_selection_reason(["AAPL"], [])
     assert ticker_selection_reason([], ["AAPL"])
     assert ticker_selection_reason(["ZZZ"], ["AAPL"])

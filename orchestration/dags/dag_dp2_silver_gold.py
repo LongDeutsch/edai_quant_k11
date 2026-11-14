@@ -14,10 +14,10 @@ import json
 import logging
 import os
 from pathlib import Path
+from typing import Any
+import pandas as pd
 
 from quant_paths import repo_path, repo_root
-
-from typing import Any
 
 logger = logging.getLogger("DP2_Silver_Gold")
 
@@ -136,20 +136,53 @@ def task_iceberg_compaction(**kwargs) -> dict:
 
 
 def task_quality_gate_gold(**kwargs) -> dict:
-    """Run Great Expectations quality gate for Gold market data (prefer Gold bars)."""
+    """Run Quality Gate for Gold market data: strictly validates both 1m bars and Daily bars."""
     source_dir = _dataset_root(kwargs)
-    data_path = Path(source_dir) / "gold_market_bars_daily"
-    if not data_path.exists():
-        data_path = Path(source_dir) / "stg_market_ohlcv"
-    if not data_path.exists():
-        data_path = Path(source_dir) / "raw_market_ohlcv"
+    gold_daily_path = Path(source_dir) / "gold_market_bars_daily"
+    gold_1m_path = Path(source_dir) / "gold_market_bars_1m"
+
+    # Strictly require both Gold datasets to exist - NO fallback to Silver or Bronze
+    if not gold_daily_path.exists():
+        raise FileNotFoundError(
+            f"Gold Quality Gate FAILED: missing gold_market_bars_daily at {gold_daily_path}. "
+            "DP2 Resample must produce gold_market_bars_daily."
+        )
+    if not gold_1m_path.exists():
+        raise FileNotFoundError(
+            f"Gold Quality Gate FAILED: missing gold_market_bars_1m at {gold_1m_path}. "
+            "DP2 Resample must produce gold_market_bars_1m."
+        )
+
+    # 1. Validate 1-minute Gold bars: rows > 0 and column split_id exists
+    try:
+        df_1m = pd.read_parquet(gold_1m_path)
+    except Exception as exc:
+        raise RuntimeError(f"Gold Quality Gate FAILED: unable to read gold_market_bars_1m: {exc}") from exc
+
+    if len(df_1m) == 0:
+        raise ValueError(f"Gold Quality Gate FAILED: gold_market_bars_1m at {gold_1m_path} is empty (0 rows).")
+    if "split_id" not in df_1m.columns:
+        raise ValueError(f"Gold Quality Gate FAILED: gold_market_bars_1m missing required column 'split_id'.")
+
+    # 2. Validate Daily Gold bars: rows > 0 and run Great Expectations suite (trade_date, exchange, close_price, etc.)
+    try:
+        df_daily = pd.read_parquet(gold_daily_path)
+    except Exception as exc:
+        raise RuntimeError(f"Gold Quality Gate FAILED: unable to read gold_market_bars_daily: {exc}") from exc
+
+    if len(df_daily) == 0:
+        raise ValueError(f"Gold Quality Gate FAILED: gold_market_bars_daily at {gold_daily_path} is empty (0 rows).")
 
     suite_path = repo_path("configs", "quality", "suite_gold_market_data.json")
     doc_out = repo_path("evidence", "phase3", "dp2_gx_report.md")
 
     from quant_edai.quality.gx_runner import run_gx_checkpoint
-    logger.info(f"Running Gold Quality Gate against {suite_path} (repo={repo_root()})")
-    results = run_gx_checkpoint(data_path=str(data_path), suite_path=suite_path, doc_out_path=doc_out)
+    logger.info(f"Running Gold Quality Gate on daily bars against {suite_path} (repo={repo_root()})")
+    results = run_gx_checkpoint(data_path=str(gold_daily_path), suite_path=suite_path, doc_out_path=doc_out)
+
+    results["gold_1m_bars_count"] = len(df_1m)
+    results["gold_1m_has_split_id"] = True
+    results["gold_daily_bars_count"] = len(df_daily)
 
     # Save consolidated metrics
     evidence_dir = Path(repo_path("evidence", "phase3"))
@@ -158,7 +191,7 @@ def task_quality_gate_gold(**kwargs) -> dict:
         json.dump(results, f, indent=2)
 
     if not results.get("success", False):
-        raise ValueError(f"Gold Quality Gate failed: {results.get('unsuccessful_expectations')} failed expectations")
+        raise ValueError(f"Gold Quality Gate failed on daily bars: {results.get('unsuccessful_expectations')} failed expectations")
     return results
 
 

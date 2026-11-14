@@ -53,23 +53,15 @@ def _dataset_root(kwargs: dict | None = None) -> str:
 
 
 def task_calculate_features(**kwargs) -> dict:
-    """Compute offline technical indicators from Gold daily bars or Silver stg table."""
+    """Compute offline technical indicators strictly from Gold daily bars."""
     source_dir = Path(_dataset_root(kwargs))
     gold_daily_path = source_dir / "gold_market_bars_daily"
-    silver_path = source_dir / "stg_market_ohlcv"
-    bronze_path = source_dir / "raw_market_ohlcv"
 
-    if gold_daily_path.exists():
-        data_path = gold_daily_path
-        source_zone = "gold_daily"
-    elif silver_path.exists():
-        data_path = silver_path
-        source_zone = "silver"
-    else:
-        data_path = bronze_path
-        source_zone = "bronze_fallback"
-        logger.warning(
-            "Gold daily and Silver stg missing; DP3 falling back to bronze raw_market_ohlcv."
+    # Strictly require Gold daily bars - NO fallback to Silver or Bronze
+    if not gold_daily_path.exists():
+        raise FileNotFoundError(
+            f"DP3 Feature Calculation FAILED: missing gold_market_bars_daily at {gold_daily_path}. "
+            "DP2 must complete successfully and produce Gold daily bars."
         )
 
     out_dir = Path(repo_path("evidence", "phase3"))
@@ -79,20 +71,19 @@ def task_calculate_features(**kwargs) -> dict:
     from quant_edai.processing.features.feature_calculator import run_feature_calculation
     engine = get_dag_param(kwargs, "SPARK_ENGINE") or get_dag_param(kwargs, "ENGINE", "auto")
     logger.info(
-        "Computing technical indicators from %s (%s, engine=%s) -> %s",
-        data_path,
-        source_zone,
+        "Computing technical indicators from %s (gold_daily, engine=%s) -> %s",
+        gold_daily_path,
         engine,
         target_path,
     )
     metrics = run_feature_calculation(
-        source_path=str(data_path),
+        source_path=str(gold_daily_path),
         target_path=str(target_path),
         engine=engine,
         out_file=repo_path("evidence", "phase3", "feature_computation_metrics.json"),
     )
-    metrics["source_zone"] = source_zone
-    metrics["source_path"] = str(data_path)
+    metrics["source_zone"] = "gold_daily"
+    metrics["source_path"] = str(gold_daily_path)
     return metrics
 
 
@@ -101,7 +92,10 @@ def task_quality_gate_features(**kwargs) -> dict:
     source_dir = _dataset_root(kwargs)
     data_path = Path(source_dir) / "gold_features" / "feat_ticker_technical_indicators.parquet"
     if not data_path.exists():
-        data_path = Path(repo_path("evidence", "phase3", "feat_ticker_technical_indicators.parquet"))
+        raise FileNotFoundError(
+            f"Features Quality Gate FAILED: missing features file at {data_path}. "
+            "Feature calculation must succeed before running Quality Gate."
+        )
 
     suite_path = repo_path("configs", "quality", "suite_features.json")
     doc_out = repo_path("evidence", "phase3", "dp3_gx_report.md")
@@ -129,18 +123,6 @@ def task_emit_datahub_lineage(**kwargs) -> dict:
         out_md=repo_path("evidence", "phase3", "lineage_proof.md"),
     )
     return lineage
-
-
-def task_sync_clickhouse(**kwargs) -> dict:
-    """Synchronize Gold datasets to ClickHouse serving layer."""
-    source_dir = os.environ.get("OUT_DIR", "/tmp/lakehouse_source")
-    from quant_edai.serving.clickhouse_sync import sync_clickhouse_gold
-    logger.info(f"Synchronizing Gold datasets from {source_dir} to ClickHouse...")
-    metrics = sync_clickhouse_gold(
-        source_dir=source_dir,
-        engine=os.environ.get("ENGINE", "auto"),
-    )
-    return metrics
 
 
 try:

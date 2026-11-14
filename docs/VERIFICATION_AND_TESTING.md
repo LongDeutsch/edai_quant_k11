@@ -50,11 +50,11 @@ All containerized microservices (Data Generator, Web APIs, MCP Tools) use multi-
 
 ```mermaid
 flowchart LR
-    subgraph TestSuites["Automated Test Suites (tests/unit/*)"]
+    subgraph TestSuites["Automated Test Suites (tests/unit/*) - 72 Core Tests"]
         T1["Alpha Research & Catalog<br>(test_alpha_catalog.py, test_alpha_lifecycle.py)"]
         T2["Event-Driven Trading Engine<br>(test_paper_trading.py, test_replay_simulation_modes.py)"]
-        T3["Data Processing & Resampling<br>(test_tick_resample_and_silver.py, test_spark_salting.py)"]
-        T4["Serving & Analytics<br>(test_chart_signals.py, test_phase3_quality_and_serving.py)"]
+        T3["Data Processing & Strict Gates<br>(test_strict_gold_quality_gates.py, test_spark_salting.py)"]
+        T4["Intraday Indicators & Streaming<br>(test_intraday_vectorized_and_flink_redis.py, test_chart_signals.py)"]
     end
 
     subgraph CI["CI/CD Validation Pipeline"]
@@ -69,6 +69,13 @@ flowchart LR
 ```
 
 - **Coverage Requirement**: Maintained at **>90%** across core modules (`src/quant_edai/generator/`, `src/quant_edai/processing/`, `src/quant_edai/quant/`, `src/quant_edai/serving/`, `src/quant_edai/ml/`).
+- **Core Test Suites (72 Passing Tests)**:
+  1. `test_strict_gold_quality_gates.py`: Validates fail-fast enforcement in DP2/DP3 quality gates, verifying that missing Gold tables abort immediately rather than falling back to Silver or Bronze.
+  2. `test_intraday_vectorized_and_flink_redis.py`: Verifies zero look-ahead bias on intraday vectorized indicators (Wilder's RSI, SMA 20/50, MACD, volatility) across 1m, 5m, 10m, 15m timeframes, and verifies Flink's direct sink to Redis (`sink_features_to_redis`).
+  3. `test_chart_signals.py`: Verifies market chart data formatting, marker alignments, and indicator bindings.
+  4. `test_replay_simulation_modes.py`: Verifies Single Alpha Mode vs Approved Ensemble Mode isolation and session freezing.
+  5. `test_paper_trading.py`: Verifies execution logic, slippage, commission, Stop-Loss, Take-Profit, and Circuit Breakers.
+  6. `test_alpha_catalog.py`: Verifies all 10 alpha strategies and strict scoring logic.
 - **Equivalence Partitioning (EP) & Boundary Value Analysis (BVA)** applied to:
   - Technical indicator calculations (RSI boundaries: 0, 30, 70, 100; SMA division by zero).
   - Time-series walk-forward date splits (leap years, market holidays, weekend gaps).
@@ -77,7 +84,7 @@ flowchart LR
 
 ---
 
-## 4. Data Quality Validation (Great Expectations)
+## 4. Data Quality Validation (Great Expectations & Strict Quality Gates)
 
 Integrated as automated gates within Airflow DAGs (`DP1`, `DP2`, `DP3`):
 
@@ -97,6 +104,11 @@ expectations = [
     {"type": "expect_column_values_to_be_in_set", "kwargs": {"column": "exchange", "value_set": ["NASDAQ", "NYSE", "BATS"]}}
 ]
 ```
+
+### Strict Gold Quality Gate in DP2 (`task_quality_gate_gold`)
+- **Daily Suite**: Runs Great Expectations checkpoint against `gold_market_bars_daily`.
+- **Intraday Suite**: Validates that `gold_market_bars_1m` exists, contains row count $> 0$, and includes the required `split_id` column.
+- **Fail-Fast Rule**: If either condition is not met, the task fails immediately. Silent fallback from Gold to Silver (`stg_market_ohlcv`) or Bronze (`raw_market_ohlcv`) is strictly prohibited. Airflow DAG marks the step as `FAILED`, preventing bad data from entering DP3.
 If any expectation fails, the Airflow task aborts downstream execution and reports the failure event to DataHub.
 
 ---

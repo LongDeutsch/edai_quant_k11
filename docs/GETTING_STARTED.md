@@ -39,7 +39,7 @@ flowchart TD
     ChoosePath -- "Xem nhanh Trading & Giao diện" --> FastPath
     ChoosePath -- "Triển khai đầy đủ cụm Big Data" --> FullPath
 
-    FastPath --> TestVerify["Bước Kiểm thử: make test-quant (42 Tests Cốt lõi)"]
+    FastPath --> TestVerify["Bước Kiểm thử: make test-quant (72 Tests Cốt lõi)"]
     FullPath --> TestVerify
     TestVerify --> Success(["Hoàn tất Khởi chạy & Sẵn sàng"])
 ```
@@ -107,7 +107,7 @@ Mở một tab terminal mới và chạy:
 ```bash
 make test-quant
 ```
-*Kết quả*: 42 bài kiểm thử toán học (bảo toàn nến, zero look-ahead bias, tính toán PnL, cơ chế Thread Concurrency) sẽ vượt qua 100% trong ~3 giây.
+*Kết quả*: Toàn bộ 72 bài kiểm thử toán học (Strict Gold quality gates, bảo toàn nến, zero look-ahead bias trên chỉ báo nội nhật 1m/5m/10m/15m, Flink Redis sink, tính toán PnL, cơ chế Thread Concurrency) sẽ vượt qua 100% trong ~5 giây.
 
 ---
 
@@ -148,7 +148,7 @@ make phase2
 
 ### Bước 4: Đồng bộ Dữ liệu sang ClickHouse OLAP & Feast Redis
 ```bash
-# Đồng bộ nến Gold sang ClickHouse quant_dw.market_intraday_bars
+# Đồng bộ cả nến Gold Daily và nến 1m TRADING sang ClickHouse quant_dw
 make clickhouse-sync
 
 # Khởi tạo schema Feast và materialize feature snapshot vào Redis
@@ -177,14 +177,28 @@ make dashboard
 
 Streamlit Dashboard được chia thành 4 trang chức năng chuyên biệt tại menu bên trái:
 
-### 5.1. Trang 1: `3_Real_Time_Trading.py` (Live Trading Monitor & Replay)
-Đây là màn hình điều khiển chính của Paper Trading Engine.
+### 5.1. Trang 1: `1_Market_Charts.py` (Market Candlestick Charts)
+- Tải dữ liệu nến trực tiếp từ **ClickHouse OLAP** (`quant_dw.market_intraday_bars`) với thời gian phản hồi sub-30ms.
+- Hiển thị biểu đồ nến Nhật OHLCV, đường trung bình động SMA, khối lượng và các điểm đánh dấu (Markers) mua/bán thực tế do Engine khớp lệnh.
+
+### 5.2. Trang 2: `2_Alpha_Research.py` (Alpha Factor Research & Quality Gates)
+- Phân tích hiệu năng của **10 Alpha Strategies**:
+  - Biểu đồ mạng nhện (Radar Chart) so sánh IC, Sharpe, Win Rate giữa các Alpha.
+  - Phân phối Information Coefficient (IC Distribution) chứng minh tính nhất quán toán học.
+  - Ma trận tương quan giữa các Alpha và phê duyệt cấu hình Ensemble đóng băng (`APPROVED_FROZEN`).
+  - Đường cong lợi nhuận tích lũy (Cumulative Returns) so sánh chiến lược với chỉ số Benchmark S&P 500 ETF (SPY).
+
+### 5.3. Trang 3: `3_Real_Time_Trading.py` (Live Trading Monitor & Replay Terminal)
+Đây là màn hình điều khiển chính của Paper Trading Engine, hỗ trợ 2 kịch bản vận hành thực tế:
+1. **Historical Replay Mode**: Tính toán chỉ báo kỹ thuật nội nhật Vectorized On-The-Fly (Wilder's RSI, SMA 20/50, MACD causal, volatility) trên chuỗi nến 1m, 5m, 10m, 15m với **Zero Look-Ahead Bias**.
+2. **Live Streaming Mode**: Tiếp nhận đặc trưng 5m từ Flink ghi trực tiếp vào Redis qua `sink_features_to_redis()`, Engine truy xuất với độ trễ $<10\text{ms}$.
+3. **Portfolio Manager Normalized Weights**: Trọng số do PM phân bổ được chuẩn hóa $w'_i = \frac{w_i}{\sum |w_j|}$ trực tiếp điều khiển tín hiệu $Z_{\text{combined}}$ và các ngưỡng mở/đóng lệnh.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
 │ Simulation configuration                                               │
 │ [Market dataset: 3. Trading Replay] [Tickers: AMZN, NVDA, AAPL]        │
-│ [Alpha mode: Single alpha / Approved ensemble] [Timeframe: 1m]         │
+│ [Alpha mode: Single alpha / Approved ensemble] [Timeframe: 1m/5m/15m]  │
 │ [Session ID: sess_demo_01]                                             │
 ├────────────────────────────────────────────────────────────────────────┤
 │ Replay controls: [Start] [Pause] [Step] [Stop]                         │
@@ -208,7 +222,7 @@ Streamlit Dashboard được chia thành 4 trang chức năng chuyên biệt t�
    - **Market dataset**: Chọn `3. Trading Replay (2026-05 to 2026-10)` để dùng đúng split `TRADING`.
    - **Alpha mode**:
      - `Single alpha`: Kiểm tra độc lập từng chiến lược (ví dụ `alpha_rsi_mr_intraday`).
-     - `Approved ensemble`: Chạy kết hợp danh mục ensemble đã được phê duyệt `APPROVED_FROZEN`.
+     - `Approved ensemble`: Chạy kết hợp danh mục ensemble đã được phê duyệt `APPROVED_FROZEN` với trọng số chuẩn hóa $w'_i$.
    - **Session ID**: Điền mã phiên duy nhất (ví dụ `sess_demo_01`).
      > [!WARNING]
      > Một `Session ID` sau khi đã chốt cấu hình sẽ bị **khóa cứng (frozen)** trong cơ sở dữ liệu. Nếu bạn chuyển từ `Approved ensemble` sang `Single alpha`, bạn **phải đổi Session ID mới** (ví dụ `sess_demo_02`) để tránh xung đột dữ liệu.
@@ -226,17 +240,7 @@ Streamlit Dashboard được chia thành 4 trang chức năng chuyên biệt t�
 
 ---
 
-### 5.2. Trang 2: `1_Intraday_Candlesticks.py` (Intraday Candlestick Charts)
-- Tải dữ liệu nến trực tiếp từ **ClickHouse OLAP** (`quant_dw.market_intraday_bars`) với thời gian phản hồi sub-30ms.
-- Hiển thị biểu đồ nến Nhật OHLCV kèm các điểm đánh dấu (Markers) mua/bán thực tế do Engine khớp lệnh.
-
-### 5.3. Trang 3: `2_Alpha_Analytics.py` (Alpha Quality Analytics)
-- Phân tích hiệu năng của **10 Alpha Factors**:
-  - Biểu đồ mạng nhện (Radar Chart) so sánh IC, Sharpe, Win Rate giữa các Alpha.
-  - Phân phối Information Coefficient (IC Distribution) chứng minh tính nhất quán toán học.
-  - Đường cong lợi nhuận tích lũy (Cumulative Returns) so sánh chiến lược với chỉ số Benchmark S&P 500 ETF (SPY).
-
-### 5.4. Trang 4: `4_Historical_EDA.py` (Historical EDA & Live OLAP Benchmark)
+### 5.4. Trang 4: `4_Historical_EDA_and_Engineering.py` (Historical EDA & Live OLAP Benchmark)
 - Tab **Market Distribution EDA**: Phân tích thống kê phân phối lợi nhuận, hiện tượng đuôi béo (Fat-tailed kurtosis) và biến động thị trường.
 - Tab **Live OLAP Benchmark (ClickHouse vs. Parquet)**:
   - Cho phép người dùng nhấn nút **"Execute Live Benchmark"** để đo đạc trực tiếp độ trễ truy vấn giữa ClickHouse (Vectorized SIMD ReplacingMergeTree) và PyArrow Parquet File Scan.

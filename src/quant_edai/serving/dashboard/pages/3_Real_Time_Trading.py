@@ -18,6 +18,7 @@ from quant_edai.serving.dashboard.dashboard_service import (
     ReplayController,
     build_replay_equity_figure,
     get_postgres_connection,
+    new_replay_session_id,
     single_alpha_block_reason,
 )
 
@@ -31,7 +32,10 @@ st.set_page_config(
 )
 
 st.title("Real-Time Trading Simulation")
-st.caption("Paper replay through the existing engine. Speed and this page's refresh do not change fills.")
+st.caption(
+    "Replay reads ClickHouse. Live reads Flink 1-minute bars from Kafka topic market.bars.1m. "
+    "Speed and this page's refresh do not change fills."
+)
 
 
 def _alpha_options() -> list[dict]:
@@ -63,6 +67,20 @@ def _alpha_options() -> list[dict]:
 
 st.subheader("Simulation configuration")
 state = ReplayController.get_state()
+feed_label = st.radio(
+    "Data source",
+    ["Replay", "Live"],
+    horizontal=True,
+    key="replay_feed_mode",
+    help="Replay uses ClickHouse TRADING bars. Live uses 1-minute bars Flink has already published on Kafka topic market.bars.1m.",
+)
+if feed_label == "Live":
+    st.caption(
+        "Live trades the selected tickers from Kafka topic `market.bars.1m`. "
+        "Each bar keeps the dataset_id Flink published. The catalog dataset above selects the ensemble."
+    )
+else:
+    st.caption("Replay reads TRADING bars from ClickHouse for the selected dataset.")
 config_left, config_right = st.columns(2)
 with config_left:
     adv_mode = st.checkbox("Advanced dataset list", value=False, key="replay_advanced_datasets")
@@ -123,6 +141,8 @@ with config_right:
         placeholder="Select TRADING tickers",
     )
     timeframe = st.selectbox("Timeframe", ["1m", "5m", "10m", "15m"], key="replay_timeframe")
+    if st.session_state.get("replay_feed_mode") == "Live" and timeframe != "1m":
+        st.warning("Live mode only consumes 1-minute Kafka bars. Switch the timeframe to 1m, or switch the data source back to Replay.")
     end_policy = st.selectbox(
         "End of replay",
         ["MARK_TO_MARKET", "FORCE_CLOSE"],
@@ -130,8 +150,6 @@ with config_right:
         help="MARK_TO_MARKET leaves positions open. FORCE_CLOSE flattens them at the last mark.",
     )
     speed = st.selectbox("Replay speed", [1, 5, 10, 25, 50], index=2, key="replay_speed")
-    session_id = st.text_input("Session ID", key="replay_session_id", placeholder="sess_new_01")
-    st.caption("A session that already has trades cannot be started again. Use a new session id.")
 
 
 @st.fragment(run_every=timedelta(seconds=1))
@@ -152,14 +170,28 @@ def _live_replay_panel() -> None:
         status = "COMPLETED"
     else:
         status = "IDLE"
-    progress = (live["processed_bars"] / max(1, live["total_bars"])) if live.get("total_bars") else 0.0
+    session_active = bool(live.get("is_running") or live.get("completed") or live.get("processed_bars"))
+    if session_active:
+        feed = live.get("feed_mode") or "replay"
+        shown_tf = live.get("timeframe") or st.session_state.get("replay_timeframe")
+        shown_alpha = live.get("alpha_mode") or "ensemble"
+    else:
+        feed = "live" if st.session_state.get("replay_feed_mode") == "Live" else "replay"
+        shown_tf = st.session_state.get("replay_timeframe") or "1m"
+        shown_alpha = "single" if st.session_state.get("replay_alpha_mode") == "Single alpha" else "ensemble"
+    if feed == "live":
+        progress = 1.0 if live.get("processed_bars") else 0.0
+        count_label = f"{live.get('processed_bars', 0)} live bars"
+    else:
+        progress = (live["processed_bars"] / max(1, live["total_bars"])) if live.get("total_bars") else 0.0
+        count_label = f"{live.get('processed_bars', 0)}/{live.get('total_bars', 0)} bars"
     st.progress(
         min(1.0, progress),
         text=(
-            f"{status} | {live.get('processed_bars', 0)}/{live.get('total_bars', 0)} bars"
+            f"{status} | {count_label}"
             f" | {live.get('current_time') or 'no bar yet'}"
-            f" | {live.get('timeframe') or st.session_state.get('replay_timeframe')} "
-            f"{live.get('alpha_mode') or 'ensemble'}"
+            f" | {shown_tf} {shown_alpha}"
+            + (f" | {live.get('session_id')}" if live.get("session_id") else "")
         ),
     )
     if live.get("last_error"):
@@ -177,8 +209,9 @@ def _live_replay_panel() -> None:
                 ),
                 {},
             )
-            ReplayController.start_replay(
-                session_id=(st.session_state.get("replay_session_id") or "").strip(),
+            session_id = new_replay_session_id()
+            started = ReplayController.start_replay(
+                session_id=session_id,
                 dataset_id=MarketDataService.resolve_dataset_id(st.session_state.get("replay_dataset_preset")),
                 speed=int(st.session_state.get("replay_speed") or 10),
                 tickers=list(st.session_state.get("replay_tickers") or []),
@@ -187,7 +220,10 @@ def _live_replay_panel() -> None:
                 single_alpha_id=(choice or {}).get("alpha_id"),
                 single_alpha_version=(choice or {}).get("version"),
                 end_policy=st.session_state.get("replay_end_policy") or "MARK_TO_MARKET",
+                feed_mode="live" if st.session_state.get("replay_feed_mode") == "Live" else "replay",
             )
+            if started:
+                st.session_state["replay_session_id"] = session_id
             st.rerun(scope="fragment")
     with pause_col:
         if live.get("is_running") and not live.get("is_paused"):
@@ -309,7 +345,11 @@ _live_replay_panel()
 
 st.subheader("Ledger audit")
 st.caption("This block reads PostgreSQL only when you ask it to. It is not the live KPI source.")
-audit_session = (st.session_state.get("replay_session_id") or "").strip()
+audit_session = str(
+    ReplayController.get_state().get("session_id")
+    or st.session_state.get("replay_session_id")
+    or ""
+).strip()
 if st.button("Load ledger", key="replay_load_ledger", disabled=not audit_session):
     try:
         conn = get_postgres_connection()

@@ -49,7 +49,7 @@ def lake(tmp_path):
     pd.DataFrame(
         {
             "ticker_symbol": ["AAPL"] * 2,
-            "event_timestamp": ["2024-01-02T14:30:00Z", "2024-01-02T14:31:00Z"],
+            "event_timestamp": ["2026-05-01T14:30:00Z", "2026-05-01T14:31:00Z"],
             "open_price": 1.0, "high_price": 2.0, "low_price": 0.5, "close_price": 1.5, "volume": 10,
         }
     ).to_parquet(root / "gold_market_bars_1m" / "part.parquet", index=False)
@@ -75,8 +75,15 @@ class FakeCH:
         FakeCH.inserted.setdefault(table, []).append(df.copy())
         return len(df)
 
-    def query_count(self, table, dataset_id=None, final=False):
-        return sum(len(d) for d in FakeCH.inserted.get(table, []))
+    def query_count(self, table, dataset_id=None, final=False, split_id=None):
+        frames = FakeCH.inserted.get(table, [])
+        total = 0
+        for frame in frames:
+            view = frame
+            if split_id is not None and "split_id" in view.columns:
+                view = view[view["split_id"].astype(str) == str(split_id)]
+            total += len(view)
+        return total
 
 
 @pytest.mark.p1
