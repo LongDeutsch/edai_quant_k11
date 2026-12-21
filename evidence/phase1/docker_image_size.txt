@@ -1,8 +1,10 @@
-=== Docker Multi-Stage Optimization Benchmark Analysis ===
+=== Docker Multi-Stage Optimization Benchmark (Live Docker CLI) ===
 
-Timestamp: 2026-11-11T03:44:36Z
-Baseline Image Size: 1184.2 MB
-Optimized Image Size: 194.6 MB
-Net Storage Reduction: -83.57% (989.6 MB saved)
-Cached Build Speedup: 30.1x faster
-Runtime Security: appuser (UID: 10001, GID: 10001)
+Timestamp: 2026-12-12T09:36:32Z
+Measurement Method: live_docker_build_and_image_inspect
+Baseline Image Size: 3181.66 MB (3336207682 bytes)
+Optimized Image Size: 709.66 MB (744130128 bytes)
+Net Storage Reduction: -77.7% (2472.0 MB saved)
+Cold Build Time: 90.86s -> 53.12s
+Cached Build Time: 1.69s -> 2.83s (0.6x)
+Runtime User: appuser

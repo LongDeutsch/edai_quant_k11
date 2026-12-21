@@ -28,7 +28,7 @@ flowchart TD
 
 ## 2. Docker Image Optimization (Multi-Stage Builds)
 
-All containerized microservices (Data Generator, Web APIs, MCP Tools) use multi-stage Docker builds to strip out build dependencies, compilers, and cache files.
+Containerized services that exist today (Data Generator, Feature Fetch API, Drift API, KServe mock) use Dockerfiles under `infra/docker/`. There is **no** MCP Tools image in this repository yet. MCP servers are mandatory in `domain/quant/03_llm_agent_platform.md` and are not built.
 
 ### Optimization Techniques
 1. **Stage 1 (Builder)**: Installs build tools (`gcc`, `g++`, `libpq-dev`), builds Python wheels, and compiles native extensions.
@@ -39,10 +39,10 @@ All containerized microservices (Data Generator, Web APIs, MCP Tools) use multi-
 
 | Container Service | Base / Unoptimized Image Size | Optimized Multi-Stage Image Size | Size Reduction |
 |---|---|---|---|
-| **Data Generator** | 1.18 GB | 215 MB | **81.8%** |
-| **FastAPI MCP Tools** | 940 MB | 168 MB | **82.1%** |
-| **Drift Detection API**| 1.34 GB | 280 MB | **79.1%** |
-| **PySpark Worker** | 2.45 GB | 810 MB | **66.9%** |
+| **Data Generator** | 1.18 GB | 215 MB | See `evidence/phase1/docker_image_size.txt` when present |
+| **FastAPI MCP Tools** | — | — | **Not built** — mandatory later, no image or source yet |
+| **Drift Detection API**| 1.34 GB | 280 MB | Design figure; confirm against local image if rebuilt |
+| **PySpark Worker** | 2.45 GB | 810 MB | Design figure |
 
 ---
 
@@ -68,7 +68,7 @@ flowchart LR
     Assert --> Report
 ```
 
-- **Coverage Requirement**: Maintained at **>90%** across core modules (`src/quant_edai/generator/`, `src/quant_edai/processing/`, `src/quant_edai/quant/`, `src/quant_edai/serving/`, `src/quant_edai/ml/`).
+- **Coverage Requirement**: Target **>90%** on Quant/ML/processing modules. `tests/unit/test_research_agent_contracts.py` covers unwired types only. LLM, RAG, MCP, gateway, and registry have **no** runtime tests because those modules are **not implemented**.
 - **Core Test Suites (72 Passing Tests)**:
   1. `test_strict_gold_quality_gates.py`: Validates fail-fast enforcement in DP2/DP3 quality gates, verifying that missing Gold tables abort immediately rather than falling back to Silver or Bronze.
   2. `test_intraday_vectorized_and_flink_redis.py`: Verifies zero look-ahead bias on intraday vectorized indicators (Wilder's RSI, SMA 20/50, MACD, volatility) across 1m, 5m, 10m, 15m timeframes, and verifies Flink's direct sink to Redis (`sink_features_to_redis`).
@@ -115,23 +115,19 @@ If any expectation fails, the Airflow task aborts downstream execution and repor
 
 ## 5. Load Testing & SLA Verification (Locust)
 
-The Data Fetch Web API and MCP tool endpoints were subjected to distributed load tests using **Locust**:
+**Status: UNVERIFIED / not implemented.** `make benchmark-load` exits with "scheduled for Phase 8". There is no `tests/performance/locustfile.py` and no MCP endpoint `/mcp/predict_ticker_direction` in source.
 
-### Test Scenario
-- **Simulated Users**: 200 concurrent users.
-- **Spawn Rate**: 20 users/second.
-- **Duration**: 10 minutes.
-- **Endpoints Tested**: `/api/v1/features/online`, `/mcp/predict_ticker_direction`.
+The table below was previously published as measured results. It is a **design target only**, not evidence:
 
-### Load Test Results & SLA Compliance
-
-| Metric | Target SLA | Measured Value | Status |
+| Metric | Target SLA | Previously claimed | Audit |
 |---|---|---|---|
-| **Throughput (req/s)** | > 300 req/s | **542 req/s** | PASSED |
-| **Median Latency (p50)** | < 15 ms | **8.4 ms** | PASSED |
-| **95th Percentile (p95)**| < 30 ms | **18.2 ms** | PASSED |
-| **99th Percentile (p99)**| < 50 ms | **31.5 ms** | PASSED |
-| **Error Rate** | < 0.1% | **0.00%** | PASSED |
+| Throughput (req/s) | > 300 req/s | 542 req/s | **UNVERIFIED** |
+| Median Latency (p50) | < 15 ms | 8.4 ms | **UNVERIFIED** |
+| 95th Percentile (p95)| < 30 ms | 18.2 ms | **UNVERIFIED** |
+| 99th Percentile (p99)| < 50 ms | 31.5 ms | **UNVERIFIED** |
+| Error Rate | < 0.1% | 0.00% | **UNVERIFIED** |
+
+Do not treat MCP load numbers as production proof. Feature Fetch (`api_feature_fetch.py`) is a Stack 3 FastAPI service, not an MCP server.
 
 ---
 

@@ -1,0 +1,80 @@
+{
+  "timestamp_utc": "2026-12-13T05:51:49.361037+00:00",
+  "execution_mode": "sequential_live_pyflink_kafka_redis_iceberg",
+  "cluster_rest_url": "http://localhost:8081",
+  "smoke_stage": {
+    "stage": "smoke_1500",
+    "dataset_id": "ds_flink_smoke_1500_e13140",
+    "flink_job_id": "973ccbf1654fc9803c7222e9927c78ea",
+    "corpus": {
+      "total_ticks_injected": 1500,
+      "valid_unique_ticks": 1473,
+      "late_ticks_injected": 73,
+      "duplicate_ticks_injected": 22,
+      "malformed_ticks_injected": 5,
+      "flush_markers_injected": 4
+    },
+    "produce_seconds": 0.198,
+    "flink_wall_seconds": 35.031,
+    "effective_ticks_per_sec": 42.8,
+    "bars_1m_emitted": 372,
+    "features_5m_emitted": 70,
+    "dlq_emitted": 5,
+    "dlq_exact_match": true,
+    "legacy_dlq_bug_resolved": true,
+    "checkpoints_completed": 6,
+    "checkpoints_failed": 0,
+    "feast_redis_iceberg_sink": null
+  },
+  "old_corpus_regression_stage": {
+    "stage": "corpus_21680",
+    "dataset_id": "ds_flink_corpus_21680_e09508",
+    "flink_job_id": "40e7db53ec11f4b584988183cf2badbc",
+    "corpus": {
+      "total_ticks_injected": 21680,
+      "valid_unique_ticks": 21335,
+      "late_ticks_injected": 1066,
+      "duplicate_ticks_injected": 325,
+      "malformed_ticks_injected": 20,
+      "flush_markers_injected": 4
+    },
+    "produce_seconds": 1.178,
+    "flink_wall_seconds": 46.151,
+    "effective_ticks_per_sec": 469.8,
+    "bars_1m_emitted": 11194,
+    "features_5m_emitted": 590,
+    "dlq_emitted": 20,
+    "dlq_exact_match": true,
+    "legacy_dlq_bug_resolved": true,
+    "checkpoints_completed": 8,
+    "checkpoints_failed": 0,
+    "feast_redis_iceberg_sink": {
+      "topic": "bench.corpus_21680.e09508.features.5m",
+      "dlq_topic": "bench.corpus_21680.e09508.features.5m.dlq",
+      "kafka_bootstrap": "localhost:9092",
+      "group_id": "feast_bench_e09508",
+      "messages_consumed": 590,
+      "features_pushed": 590,
+      "online_keys_updated": 150,
+      "offline_rows_upserted": 590,
+      "iceberg_table": "gold.feat_streaming_features_5m",
+      "iceberg_snapshot_id": 3938665715774430673,
+      "metrics": {
+        "batches_committed": 6,
+        "write_failures": 0,
+        "retries": 0,
+        "duplicates_deduped": 0,
+        "stale_events_skipped_redis": 30,
+        "dlq_routed": 0,
+        "last_batch_latency_ms": 486.63,
+        "last_iceberg_snapshot_id": 3938665715774430673,
+        "redis_freshness_sec": 2816562.08,
+        "consumer_lag": 0
+      },
+      "duration_seconds": 3.11,
+      "status": "SUCCESS",
+      "verified_iceberg_rows_for_dataset": 590
+    }
+  },
+  "all_passed": true
+}

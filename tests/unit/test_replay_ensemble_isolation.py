@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import psycopg2
 
+from quant_edai.common.secrets import get_env_secret
 from quant_edai.quant.alpha_serving import AlphaSignalServer
 from quant_edai.quant.paper_db import PaperDatabase
 
 
+def _pg_dsn() -> str:
+    user = get_env_secret("POSTGRES_USER", default="quant")
+    pwd = get_env_secret("POSTGRES_PASSWORD", required=True)
+    host = get_env_secret("POSTGRES_HOST", default="localhost")
+    port = get_env_secret("POSTGRES_PORT", default="5432")
+    db = get_env_secret("POSTGRES_DB", default="quant_db")
+    return f"postgresql://{user}:{pwd}@{host}:{port}/{db}"
+
+
 def test_explicit_sqlite_path_does_not_change_production_ensemble(tmp_path):
     conn = psycopg2.connect(
-        "postgresql://quant:quant_password@localhost:5432/quant_db",
+        _pg_dsn(),
         connect_timeout=3,
     )
     cur = conn.cursor()
@@ -38,7 +48,7 @@ def test_explicit_sqlite_path_does_not_change_production_ensemble(tmp_path):
     })
 
     conn = psycopg2.connect(
-        "postgresql://quant:quant_password@localhost:5432/quant_db",
+        _pg_dsn(),
         connect_timeout=3,
     )
     cur = conn.cursor()

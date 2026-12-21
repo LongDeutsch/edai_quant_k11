@@ -1,0 +1,24 @@
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata:
+  name: agentgateway-qwen-7b
+  namespace: quant-system
+  labels:
+    app.kubernetes.io/name: kagent
+    app.kubernetes.io/component: model-config
+    app.kubernetes.io/part-of: quant-edai
+    quant-edai.io/stack: stack-b
+    quant-edai.io/phase: b2.2
+spec:
+  # Provider type: OpenAI driver for all OpenAI-compatible gateways
+  provider: OpenAI
+  # Pinned verified model ID matching Ollama and AgentGateway routes
+  model: "qwen2.5:7b"
+  # Kubernetes Secret reference containing the Bearer token for AgentGateway data plane
+  apiKeySecret: agentgateway-credentials
+  apiKeySecretKey: api-key
+  # OpenAI driver extension configuration
+  openAI:
+    # Standard in-cluster Kubernetes DNS resolving to the AgentGateway Service.
+    # Decouples kagent from the underlying runtime (ClusterIP inside K8s or ExternalName bridge to host Docker).
+    baseUrl: "http://agentgateway.quant-system.svc.cluster.local:3000/v1"

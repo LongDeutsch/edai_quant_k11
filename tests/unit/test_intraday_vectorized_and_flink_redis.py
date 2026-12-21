@@ -143,7 +143,7 @@ def test_ensemble_weights_govern_signal_execution():
 def test_flink_sliding_window_sinks_to_redis_and_feast():
     """Verify Flink streaming features sink to Redis Online Store and are retrievable via FeastManager."""
     flink = FlinkStreamingJob()
-    feast = FeastFeatureStoreManager()
+    feast = FeastFeatureStoreManager(allow_local_fallback=True)
 
     # Create 5m sliding window features for NVDA and AAPL
     df_sliding_5m = pd.DataFrame([

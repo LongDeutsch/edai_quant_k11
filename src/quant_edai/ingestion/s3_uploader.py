@@ -18,6 +18,7 @@ import urllib.request
 
 from quant_edai.common.dataset_paths import lakehouse_uri, read_current_dataset_id, resolve_dataset_root
 from quant_edai.common.execution_status import build_status, is_integration_mode, normalize_mode
+from quant_edai.common.secrets import get_minio_credentials
 
 
 class S3SourceUploader:
@@ -26,16 +27,17 @@ class S3SourceUploader:
     def __init__(
         self,
         endpoint_url: str = "http://localhost:9000",
-        access_key: str = "minioadmin",
-        secret_key: str = "minioadmin",
+        access_key: str | None = None,
+        secret_key: str | None = None,
         bucket_name: str = "external-source",
         source_dir: str = "/tmp/lakehouse_source",
         dataset_id: str | None = None,
         mode: str | None = None,
     ):
+        env_access, env_secret = get_minio_credentials(required=False)
         self.endpoint_url = endpoint_url
-        self.access_key = access_key
-        self.secret_key = secret_key
+        self.access_key = access_key if access_key is not None else (env_access or "")
+        self.secret_key = secret_key if secret_key is not None else (env_secret or "")
         self.bucket_name = bucket_name
         self.base_out_dir = Path(source_dir)
         self.mode = normalize_mode(mode)

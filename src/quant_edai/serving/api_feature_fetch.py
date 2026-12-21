@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from datetime import datetime, timezone
+import hmac
 import json
 import logging
 import os
@@ -17,7 +18,8 @@ from pathlib import Path
 import time
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 import uvicorn
 
@@ -35,10 +37,41 @@ app = FastAPI(
 # Global manager instance
 manager = FeastFeatureStoreManager()
 
+# Health probes must always remain accessible for Docker HEALTHCHECK & K8s probes
+HEALTH_EXEMPT_PATHS = frozenset({"/health", "/health/ready", "/health/live"})
+
+
+@app.middleware("http")
+async def enforce_feature_api_key(request: Request, call_next):
+    """Enforce X-API-Key or Bearer token when FEATURE_API_KEY is configured.
+
+    Health probe paths (/health, /health/ready, /health/live) are always exempt
+    so container healthchecks and Kubernetes probes continue to function.
+    """
+    expected_key = os.getenv("FEATURE_API_KEY", "").strip()
+    if not expected_key or request.url.path in HEALTH_EXEMPT_PATHS:
+        return await call_next(request)
+
+    provided = request.headers.get("x-api-key", "").strip()
+    if not provided:
+        auth_header = request.headers.get("authorization", "").strip()
+        if auth_header.lower().startswith("bearer "):
+            provided = auth_header[7:].strip()
+
+    if not provided or not hmac.compare_digest(provided, expected_key):
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"detail": "Invalid or missing API key"},
+        )
+
+    return await call_next(request)
+
 
 # --- [ Pydantic Schemas (M2-14) ] ---
 
 class FeatureRecord(BaseModel):
+    """Online technical and streaming feature snapshot for a single equity ticker."""
+
     ticker_symbol: str = Field(..., description="Stock ticker symbol (e.g. AAPL)")
     close_price: Optional[float] = Field(None, description="Latest close price")
     sma_20: Optional[float] = Field(None, description="20-day Simple Moving Average")
@@ -50,10 +83,15 @@ class FeatureRecord(BaseModel):
     macd_histogram: Optional[float] = Field(None, description="MACD histogram")
     rolling_volatility_30d: Optional[float] = Field(None, description="30-day realized volatility")
     intraday_return_1d: Optional[float] = Field(None, description="1-day return")
+    rolling_vwap_5m: Optional[float] = Field(None, description="5-minute sliding window VWAP")
+    rolling_volatility_5m: Optional[float] = Field(None, description="5-minute sliding window volatility")
+    intraday_vwap_spread: Optional[float] = Field(None, description="Intraday close vs 5m VWAP spread")
     last_updated: Optional[str] = Field(None, description="ISO timestamp of feature snapshot")
 
 
 class FeatureResponse(BaseModel):
+    """Single-ticker feature retrieval API response envelope."""
+
     status: str
     ticker_symbol: str
     latency_ms: float
@@ -61,10 +99,14 @@ class FeatureResponse(BaseModel):
 
 
 class BatchFeatureRequest(BaseModel):
+    """Batch feature retrieval request payload (1–50 tickers)."""
+
     tickers: List[str] = Field(..., min_length=1, max_length=50, description="List of ticker symbols")
 
 
 class BatchFeatureResponse(BaseModel):
+    """Batch feature retrieval API response with end-to-end latency telemetry."""
+
     status: str
     total_requested: int
     found_count: int
@@ -73,6 +115,8 @@ class BatchFeatureResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
+    """Readiness healthcheck response reporting live Redis connectivity."""
+
     status: str
     service: str
     redis_connected: bool
@@ -81,17 +125,34 @@ class HealthResponse(BaseModel):
 
 # --- [ API Endpoints ] ---
 
+@app.get("/health/live", tags=["Health"])
+async def liveness_check() -> Dict[str, str]:
+    """Liveness probe verifying the FastAPI process is responsive."""
+    return {
+        "status": "ALIVE",
+        "service": "FeatureFetchAPI",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 @app.get("/health", response_model=HealthResponse, tags=["Health"])
-async def health_check() -> HealthResponse:
-    """Service health check endpoint verifying Redis connectivity."""
-    client = manager.get_redis_client()
-    is_connected = client is not None
-    return HealthResponse(
+@app.get("/health/ready", response_model=HealthResponse, tags=["Health"])
+async def health_check():
+    """Readiness & health check verifying live Redis connectivity (HTTP 503 when DEGRADED)."""
+    loop = asyncio.get_running_loop()
+    is_connected = await loop.run_in_executor(None, manager.ping_redis, True)
+    payload = HealthResponse(
         status="HEALTHY" if is_connected else "DEGRADED",
         service="FeatureFetchAPI",
         redis_connected=is_connected,
         timestamp=datetime.now(timezone.utc).isoformat(),
     )
+    if not is_connected:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=payload.model_dump(),
+        )
+    return payload
 
 
 @app.get("/v1/features/{ticker_symbol}", response_model=FeatureResponse, tags=["Features"])
@@ -101,8 +162,17 @@ async def get_ticker_features(ticker_symbol: str) -> FeatureResponse:
     symbol = ticker_symbol.upper()
 
     # Async execute via thread pool to ensure non-blocking I/O (M2-15)
-    loop = asyncio.get_event_loop()
-    res = await loop.run_in_executor(None, manager.get_online_features, [{"ticker_symbol": symbol}])
+    loop = asyncio.get_running_loop()
+    try:
+        res = await loop.run_in_executor(
+            None,
+            lambda: manager.get_online_features([{"ticker_symbol": symbol}], require_redis=True),
+        )
+    except ConnectionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Online feature store unavailable: {exc}",
+        ) from exc
     latency_ms = (time.perf_counter() - t0) * 1000.0
 
     records = res.get("records", [])
@@ -128,8 +198,17 @@ async def get_batch_features(request: BatchFeatureRequest) -> BatchFeatureRespon
     symbols = [t.upper() for t in request.tickers]
     keys = [{"ticker_symbol": s} for s in symbols]
 
-    loop = asyncio.get_event_loop()
-    res = await loop.run_in_executor(None, manager.get_online_features, keys)
+    loop = asyncio.get_running_loop()
+    try:
+        res = await loop.run_in_executor(
+            None,
+            lambda: manager.get_online_features(keys, require_redis=True),
+        )
+    except ConnectionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Online feature store unavailable: {exc}",
+        ) from exc
     batch_latency_ms = (time.perf_counter() - t0) * 1000.0
 
     raw_records = res.get("records", [])

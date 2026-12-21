@@ -72,6 +72,7 @@ try:
         schedule_interval="@daily",
         start_date=datetime(2026, 1, 1),
         catchup=False,
+        max_active_runs=1,
         tags=["phase4", "mlops", "feast", "redis"],
     ) as dag:
         apply_task = PythonOperator(

@@ -1,0 +1,31 @@
+{
+  "health": {
+    "status": "HEALTHY",
+    "service": "FeatureFetchAPI",
+    "redis_connected": true,
+    "timestamp": "2026-12-17T16:09:30.912687+00:00"
+  },
+  "feature_sample": {
+    "status": "SUCCESS",
+    "ticker_symbol": "AAPL",
+    "latency_ms": 2.26,
+    "features": {
+      "ticker_symbol": "AAPL",
+      "close_price": 133.28,
+      "sma_20": 132.0855,
+      "sma_50": 130.8322,
+      "sma_ratio_20_50": 1.0095794460385135,
+      "rsi_14d": 66.38115631691655,
+      "macd_12_26": 0.6455189875795213,
+      "macd_signal_9": 0.5693964857104209,
+      "macd_histogram": 0.07612250186910041,
+      "rolling_volatility_30d": 0.04261389243400757,
+      "intraday_return_1d": 7.503564192984846e-05,
+      "rolling_vwap_5m": null,
+      "rolling_volatility_5m": null,
+      "intraday_vwap_spread": null,
+      "last_updated": "2026-12-17T15:02:59.187811+00:00"
+    }
+  },
+  "live_verified": true
+}

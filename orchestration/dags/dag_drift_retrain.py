@@ -121,6 +121,7 @@ try:
         schedule_interval=None,
         start_date=datetime(2026, 1, 1),
         catchup=False,
+        max_active_runs=1,
         tags=["phase4", "mlops", "drift", "mlflow"],
     ) as dag:
         eval_drift = PythonOperator(

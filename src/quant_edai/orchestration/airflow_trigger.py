@@ -35,20 +35,27 @@ def _ensure_dags_on_path() -> None:
 
 
 class AirflowDAGTrigger:
+    """REST API client for triggering and polling Apache Airflow DAG runs."""
+
     def __init__(
         self,
         base_url: str = "http://localhost:8080/api/v1",
-        user: str = "admin",
-        password: str = "admin",
+        user: Optional[str] = None,
+        password: Optional[str] = None,
         poll_interval: float = 3.0,
         timeout_sec: float = 600.0,
     ) -> None:
+        from quant_edai.common.secrets import get_env_secret
+
         self.base_url = base_url.rstrip("/")
-        self.auth = (user, password)
+        resolved_user = user or get_env_secret("AIRFLOW_ADMIN_USER", default="admin") or "admin"
+        resolved_pass = password or get_env_secret("AIRFLOW_ADMIN_PASSWORD", default="") or ""
+        self.auth = (resolved_user, resolved_pass)
         self.poll_interval = poll_interval
         self.timeout_sec = timeout_sec
 
     def trigger_dag(self, dag_id: str, conf: Dict[str, Any] | None = None) -> Dict[str, Any]:
+        """Trigger a new Airflow DAG run with bounded retries and return API status."""
         url = f"{self.base_url}/dags/{dag_id}/dagRuns"
         payload = {"conf": conf or {}}
         last_err = None
@@ -71,6 +78,7 @@ class AirflowDAGTrigger:
         return {"status": "OFFLINE_FALLBACK", "error": str(last_err)}
 
     def wait_for_dag_run(self, dag_id: str, dag_run_id: str) -> Dict[str, Any]:
+        """Poll Airflow REST API until ``dag_run_id`` reaches a terminal state or times out."""
         url = f"{self.base_url}/dags/{dag_id}/dagRuns/{dag_run_id}"
         deadline = time.time() + self.timeout_sec
         last_state = "queued"
@@ -111,6 +119,7 @@ class AirflowDAGTrigger:
         raise TimeoutError(f"Timed out waiting for {dag_id}/{dag_run_id} (last={last_state})")
 
     def trigger_and_wait(self, dag_id: str, conf: Dict[str, Any] | None = None) -> Dict[str, Any]:
+        """Trigger ``dag_id`` and block until completion, returning terminal state metadata."""
         triggered = self.trigger_dag(dag_id, conf=conf)
         if triggered.get("status") != "TRIGGERED":
             return triggered

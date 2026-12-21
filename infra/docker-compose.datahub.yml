@@ -1,0 +1,152 @@
+version: '3.8'
+
+services:
+  datahub-opensearch:
+    image: opensearchproject/opensearch:2.19.3
+    container_name: quant_datahub_opensearch
+    restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 1.5
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx768m"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS --fail 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s'"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+    ports:
+      - "9200:9200"
+    networks:
+      infra_default:
+        aliases:
+          - search
+          - datahub-opensearch
+
+  datahub-system-update:
+    image: acryldata/datahub-upgrade:v1.5.0.6
+    container_name: quant_datahub_system_update
+    command: ["-u", "SystemUpdate"]
+    depends_on:
+      datahub-opensearch:
+        condition: service_healthy
+    environment:
+      EBEAN_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/datahub"
+      EBEAN_DATASOURCE_DRIVER: "org.postgresql.Driver"
+      EBEAN_DATASOURCE_USERNAME: ${DATAHUB_DB_USER:-datahub}
+      EBEAN_DATASOURCE_PASSWORD: ${DATAHUB_DB_PASSWORD:?DATAHUB_DB_PASSWORD required in .env}
+      EBEAN_DATASOURCE_HOST: postgres:5432
+      ELASTICSEARCH_HOST: search
+      ELASTICSEARCH_PORT: 9200
+      ELASTICSEARCH_PROTOCOL: http
+      ELASTICSEARCH_USE_SSL: "false"
+      ELASTICSEARCH_IMPLEMENTATION: opensearch
+      ELASTICSEARCH_INDEX_BUILDER_MAPPINGS_REINDEX: "true"
+      ELASTICSEARCH_INDEX_BUILDER_SETTINGS_REINDEX: "true"
+      KAFKA_BOOTSTRAP_SERVER: kafka:29092
+      KAFKA_SCHEMAREGISTRY_URL: "http://schema-registry:8081"
+      SCHEMA_REGISTRY_TYPE: KAFKA
+      SCHEMA_REGISTRY_SYSTEM_UPDATE: "true"
+      SPRING_KAFKA_PROPERTIES_AUTO_REGISTER_SCHEMAS: "true"
+      SPRING_KAFKA_PROPERTIES_USE_LATEST_VERSION: "true"
+      USE_CONFLUENT_SCHEMA_REGISTRY: "true"
+      GRAPH_SERVICE_IMPL: elasticsearch
+      ENTITY_REGISTRY_CONFIG_PATH: /datahub/datahub-gms/resources/entity-registry.yml
+      DATAHUB_SQL_SETUP_ENABLED: "true"
+      DATAHUB_PRECREATE_TOPICS: "true"
+      METADATA_SERVICE_AUTH_ENABLED: "false"
+      DATAHUB_TOKEN_SERVICE_SIGNING_KEY: ${DATAHUB_TOKEN_SIGNING_KEY:?DATAHUB_TOKEN_SIGNING_KEY required in .env}
+      DATAHUB_TOKEN_SERVICE_SALT: ${DATAHUB_TOKEN_SALT:?DATAHUB_TOKEN_SALT required in .env}
+      PARTITIONS: "1"
+    networks:
+      - infra_default
+
+  datahub-gms:
+    image: acryldata/datahub-gms:v1.5.0.6
+    container_name: quant_datahub_gms
+    restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 1.5
+    depends_on:
+      datahub-system-update:
+        condition: service_completed_successfully
+    environment:
+      EBEAN_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/datahub"
+      EBEAN_DATASOURCE_DRIVER: "org.postgresql.Driver"
+      EBEAN_DATASOURCE_USERNAME: ${DATAHUB_DB_USER:-datahub}
+      EBEAN_DATASOURCE_PASSWORD: ${DATAHUB_DB_PASSWORD:?DATAHUB_DB_PASSWORD required in .env}
+      EBEAN_DATASOURCE_HOST: postgres:5432
+      ELASTICSEARCH_HOST: search
+      ELASTICSEARCH_PORT: 9200
+      ELASTICSEARCH_PROTOCOL: http
+      ELASTICSEARCH_USE_SSL: "false"
+      ELASTICSEARCH_IMPLEMENTATION: opensearch
+      ELASTICSEARCH_INDEX_BUILDER_MAPPINGS_REINDEX: "true"
+      ELASTICSEARCH_INDEX_BUILDER_SETTINGS_REINDEX: "true"
+      ES_BULK_REFRESH_POLICY: WAIT_UNTIL
+      KAFKA_BOOTSTRAP_SERVER: kafka:29092
+      KAFKA_SCHEMAREGISTRY_URL: "http://schema-registry:8081"
+      SCHEMA_REGISTRY_TYPE: KAFKA
+      SPRING_KAFKA_PROPERTIES_AUTO_REGISTER_SCHEMAS: "true"
+      SPRING_KAFKA_PROPERTIES_USE_LATEST_VERSION: "true"
+      USE_CONFLUENT_SCHEMA_REGISTRY: "true"
+      GRAPH_SERVICE_IMPL: elasticsearch
+      GRAPH_SERVICE_DIFF_MODE_ENABLED: "false"
+      ENTITY_REGISTRY_CONFIG_PATH: /datahub/datahub-gms/resources/entity-registry.yml
+      METADATA_SERVICE_AUTH_ENABLED: "false"
+      DATAHUB_TOKEN_SERVICE_SIGNING_KEY: ${DATAHUB_TOKEN_SIGNING_KEY:?DATAHUB_TOKEN_SIGNING_KEY required in .env}
+      DATAHUB_TOKEN_SERVICE_SALT: ${DATAHUB_TOKEN_SALT:?DATAHUB_TOKEN_SALT required in .env}
+      DATAHUB_UPGRADE_HISTORY_KAFKA_CONSUMER_GROUP_ID: generic-duhe-consumer-job-client-gms
+      MAE_CONSUMER_ENABLED: "true"
+      MCE_CONSUMER_ENABLED: "true"
+      PE_CONSUMER_ENABLED: "true"
+      ENTITY_SERVICE_ENABLE_RETENTION: "true"
+      UI_INGESTION_ENABLED: "true"
+      DATAHUB_TELEMETRY_ENABLED: "false"
+      JAVA_OPTS: "-Xms512m -Xmx1g"
+    ports:
+      - "8082:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS --fail http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 120s
+    networks:
+      infra_default:
+        aliases:
+          - datahub-gms
+
+  datahub-frontend:
+    image: acryldata/datahub-frontend-react:v1.5.0.6
+    container_name: quant_datahub_frontend
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+    depends_on:
+      datahub-gms:
+        condition: service_healthy
+    ports:
+      - "9002:9002"
+    environment:
+      DATAHUB_GMS_HOST: datahub-gms
+      DATAHUB_GMS_PORT: "8080"
+      DATAHUB_SECRET: ${DATAHUB_FRONTEND_SECRET:?DATAHUB_FRONTEND_SECRET required in .env}
+      DATAHUB_APP_VERSION: "v1.5.0.6"
+      DATAHUB_PLAY_MEM_BUFFER_SIZE: "10MB"
+      DATAHUB_TRACKING_TOPIC: DataHubUsageEvent_v1
+      KAFKA_BOOTSTRAP_SERVER: kafka:29092
+      ELASTIC_CLIENT_HOST: search
+      ELASTIC_CLIENT_PORT: "9200"
+      DATAHUB_BASE_PATH: /
+      DATAHUB_GMS_BASE_PATH: /
+      THEME_V2_DEFAULT: "true"
+    networks:
+      - infra_default
+
+networks:
+  infra_default:
+    external: true

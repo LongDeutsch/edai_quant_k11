@@ -1,0 +1,87 @@
+# Kubernetes Deployment & NodePort Service for FastAPI FeatureFetchAPI
+# Demonstrates live Kubernetes readinessProbe (/health/ready -> 503 when Redis down, 200 when restored)
+# and livenessProbe (/health/live) with explicit CPU/memory requests & limits.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quant-feature-fetch-api
+  namespace: kserve-inference
+  labels:
+    app: quant-feature-fetch-api
+    tier: serving
+    project: quant-edai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: quant-feature-fetch-api
+  template:
+    metadata:
+      labels:
+        app: quant-feature-fetch-api
+        tier: serving
+    spec:
+      containers:
+        - name: feature-api
+          image: quant-edai-kserve:v1
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "quant_edai.serving.api_feature_fetch"]
+          args: ["--host", "0.0.0.0", "--port", "8080"]
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: REDIS_ENABLED
+              value: "1"
+            - name: REDIS_HOST
+              value: "quant-redis"
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_SOCKET_TIMEOUT_SEC
+              value: "0.5"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 1
+            successThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-feature-fetch-api
+  namespace: kserve-inference
+spec:
+  type: NodePort
+  selector:
+    app: quant-feature-fetch-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      nodePort: 30890

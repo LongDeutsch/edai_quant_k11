@@ -1,0 +1,26 @@
+=== Quant EDAI Mutation Testing Summary (mutmut 3.8.1) ===
+Target Module: src/quant_edai/serving/api_feature_fetch.py
+Test Suite:    tests/unit/test_ep_bva.py
+Total Mutants: 107
+Killed:        91
+Survived:      16
+Mutation Score: 85.05% (Rubric Target: > 80.00%)
+Status:        PASSED
+
+--- Survived Mutants (all in CLI smoke_test helper) ---
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_1: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_2: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_3: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_4: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_17: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_42: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_44: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_46: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_48: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_77: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_78: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_79: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_86: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_89: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_91: survived
+quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_93: survived

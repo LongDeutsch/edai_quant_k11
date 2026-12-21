@@ -1,0 +1,44 @@
+# ==============================================================================
+# Quant EDAI — GCP Dynamic Inventory (Cách 1 — Khuyên Dùng, Batch A Hardened)
+# ==============================================================================
+# Tự động tìm Compute Engine VM do Terraform tạo thông qua GCP labels:
+#   - @quant_servers:     managed_by == 'ansible' AND project == 'quant-edai' AND role == 'quant-app'
+#   - @quant_llm_servers: managed_by == 'ansible' AND project == 'quant-edai' AND role == 'quant-llm'
+#
+# Lưu ý xác thực (chọn 1 trong 2 qua ANSIBLE_GCP_AUTH_KIND khi chạy render-gcp-inventory.sh):
+#   - application (Khuyên dùng trên máy dev): dùng ADC từ `gcloud auth application-default login`
+#     -> không cần lưu file JSON key dài hạn trên đĩa local.
+#   - serviceaccount (Dùng cho CI/CD): dùng SA key quyền tối thiểu roles/compute.viewer.
+# ==============================================================================
+
+plugin: google.cloud.gcp_compute
+
+projects:
+  - your-gcp-project-id
+
+zones:
+  - asia-southeast1-b
+
+# Đặt auth_kind: application (bỏ service_account_file) để dùng ADC không cần JSON key dài hạn
+auth_kind: serviceaccount
+service_account_file: /path/to/home/iac-secrets/quant-ansible-inv-sa.json
+scopes:
+  - https://www.googleapis.com/auth/compute.readonly
+
+filters:
+  - status = RUNNING
+  - labels.managed_by = ansible
+  - labels.project = quant-edai
+
+hostnames:
+  - name
+
+groups:
+  quant_servers: "labels.managed_by == 'ansible' and labels.project == 'quant-edai' and labels.role == 'quant-app'"
+  quant_llm_servers: "labels.managed_by == 'ansible' and labels.project == 'quant-edai' and labels.role == 'quant-llm'"
+
+compose:
+  ansible_host: networkInterfaces[0].accessConfigs[0].natIP
+  vm_internal_ip: networkInterfaces[0].networkIP
+  ansible_user: "'your-linux-username'"
+  ansible_ssh_private_key_file: "'/path/to/home/.ssh/id_ed25519'"

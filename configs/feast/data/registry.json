@@ -6,6 +6,13 @@
         "ticker_symbol"
       ],
       "description": "Stock ticker symbol for US Equities"
+    },
+    {
+      "entity": "chunk_id",
+      "join_keys": [
+        "chunk_id"
+      ],
+      "description": "Unique deterministic identifier for hierarchical SEC 10-K document chunk"
     }
   ],
   "feature_views": [
@@ -23,10 +30,39 @@
         "macd_signal_9",
         "macd_histogram",
         "rolling_volatility_30d",
-        "intraday_return_1d"
+        "intraday_return_1d",
+        "rolling_vwap_5m",
+        "rolling_volatility_5m",
+        "intraday_vwap_spread"
       ],
-      "source": "/tmp/lakehouse_source/runs/ds_g5_master_1794467581/gold_features/feat_ticker_technical_indicators.parquet",
+      "source": "/tmp/lakehouse_source/gold_features/feat_ticker_technical_indicators.parquet",
       "ttl_days": 365,
+      "online": true
+    },
+    {
+      "name": "fv_document_chunks",
+      "entity": "chunk_id",
+      "features": [
+        "document_id",
+        "ticker_symbol",
+        "form_type",
+        "section_key",
+        "section_title",
+        "subsection_index",
+        "subsection_title",
+        "chunk_index",
+        "chunk_text",
+        "embedding_input",
+        "embedding",
+        "embedding_model",
+        "embedding_dim",
+        "chunker_version",
+        "content_sha256",
+        "word_count",
+        "provenance_status"
+      ],
+      "source": "data/lakehouse/gold/feat_document_chunks.parquet",
+      "ttl_days": 1825,
       "online": true
     }
   ]

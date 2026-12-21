@@ -15,9 +15,10 @@ import logging
 import os
 from pathlib import Path
 
-from quant_paths import repo_path, repo_root
-
 from typing import Any
+
+from airflow_config import get_dag_param
+from quant_paths import repo_path, repo_root
 
 logger = logging.getLogger("DP3_Features")
 
@@ -30,14 +31,6 @@ default_args = {
     "retry_delay": timedelta(minutes=1),
     "execution_timeout": timedelta(minutes=15),
 }
-
-
-def get_dag_param(kwargs: dict, key: str, default: Any = None) -> Any:
-    """Extract runtime parameter prioritizing dag_run.conf over os.environ."""
-    dag_run = kwargs.get("dag_run")
-    if dag_run and getattr(dag_run, "conf", None) and key in dag_run.conf:
-        return dag_run.conf[key]
-    return os.environ.get(key, default)
 
 
 def _dataset_root(kwargs: dict | None = None) -> str:
@@ -136,11 +129,13 @@ try:
         schedule_interval="@daily",
         start_date=datetime(2026, 1, 1),
         catchup=False,
+        max_active_runs=1,
         tags=["phase3", "gold", "features", "lineage", "gx"],
     ) as dag:
         features_task = PythonOperator(
             task_id="calculate_technical_features",
             python_callable=task_calculate_features,
+            pool="spark_pool",
         )
 
         quality_task = PythonOperator(
@@ -151,6 +146,7 @@ try:
         lineage_task = PythonOperator(
             task_id="emit_datahub_lineage",
             python_callable=task_emit_datahub_lineage,
+            pool="serving_sync_pool",
         )
 
         features_task >> quality_task >> lineage_task

@@ -1,21 +1,24 @@
 {
-  "version": "1.0.0",
-  "emitted_at": "2026-11-14T01:15:25.592579+00:00",
+  "version": "2.0.0",
+  "emitted_at": "2026-12-16T01:00:11.194475+00:00",
   "platform": "iceberg",
   "environment": "PROD",
+  "gms_url": "http://quant_datahub_gms:8080",
   "pipeline_count": 3,
   "dataset_nodes": [
     {
-      "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,s3://external-source/market_ohlcv,PROD)",
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:s3,s3://external-source/market_ohlcv,PROD)",
       "name": "raw_external_source",
       "layer": "external",
-      "type": "S3_BUCKET"
+      "type": "S3_BUCKET",
+      "description": "MinIO external-source raw market ticks and OHLCV landing zone"
     },
     {
       "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.bronze.raw_market_ohlcv,PROD)",
       "name": "raw_market_ohlcv",
       "layer": "bronze",
       "type": "ICEBERG_TABLE",
+      "description": "Bronze raw market OHLCV / tick table validated by DP1 GX suite",
       "quality_assertions": {
         "suite": "suite_raw_market_data",
         "status": "PASSED"
@@ -25,19 +28,22 @@
       "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.silver.stg_market_ohlcv,PROD)",
       "name": "stg_market_ohlcv",
       "layer": "silver",
-      "type": "ICEBERG_TABLE"
+      "type": "ICEBERG_TABLE",
+      "description": "Silver deduplicated & schema-evolved market staging table (DP2)"
     },
     {
       "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.gold.dim_companies,PROD)",
       "name": "dim_companies",
       "layer": "gold",
-      "type": "ICEBERG_SCD2_DIM"
+      "type": "ICEBERG_SCD2_DIM",
+      "description": "Gold SCD Type 2 company dimension table (DP2)"
     },
     {
       "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.gold.fact_daily_ohlcv,PROD)",
       "name": "fact_daily_ohlcv",
       "layer": "gold",
       "type": "ICEBERG_FACT",
+      "description": "Gold daily OHLCV fact table validated by DP2 GX suite",
       "quality_assertions": {
         "suite": "suite_gold_market_data",
         "status": "PASSED"
@@ -48,6 +54,7 @@
       "name": "feat_ticker_technical_indicators",
       "layer": "gold_features",
       "type": "ICEBERG_FEATURE_TABLE",
+      "description": "Gold offline technical indicator features validated by DP3 GX suite",
       "quality_assertions": {
         "suite": "suite_features",
         "status": "PASSED"
@@ -57,7 +64,7 @@
   "lineage_edges": [
     {
       "pipeline": "DP1_RAW_INGESTION",
-      "source": "urn:li:dataset:(urn:li:dataPlatform:iceberg,s3://external-source/market_ohlcv,PROD)",
+      "source": "urn:li:dataset:(urn:li:dataPlatform:s3,s3://external-source/market_ohlcv,PROD)",
       "destination": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.bronze.raw_market_ohlcv,PROD)",
       "operation": "BATCH_INGEST_MINIO_TO_ICEBERG"
     },
@@ -86,5 +93,8 @@
       "operation": "OFFLINE_TECHNICAL_FEATURE_ENGINEERING"
     }
   ],
-  "status": "SUCCESS"
+  "gms_emitted": true,
+  "aspects_ingested": 11,
+  "status": "EMITTED_TO_GMS",
+  "aspects_expected": 11
 }

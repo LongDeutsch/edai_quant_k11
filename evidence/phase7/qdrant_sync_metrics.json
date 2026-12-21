@@ -1,0 +1,14 @@
+{
+  "collection_name": "financial_filings_en_v1",
+  "data_source_mode": "VERSIONED_PARQUET_EXPORT_VERIFIED_AGAINST_ICEBERG_REST",
+  "export_snapshot_id": "5192720081250031668",
+  "live_iceberg_snapshot_id": "5192720081250031668",
+  "snapshot_verified": true,
+  "source_parquet": "data/lakehouse/gold/feat_document_chunks.parquet",
+  "total_rows_read": 733,
+  "points_upserted": 733,
+  "qdrant_point_count": 733,
+  "duration_seconds": 0.307,
+  "timestamp": "2026-11-26T07:42:08.393219+00:00",
+  "status": "SUCCESS"
+}

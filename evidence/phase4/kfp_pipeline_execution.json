@@ -1,26 +1,34 @@
 {
-  "pipeline_name": "quant_equity_direction_kfp_pipeline",
+  "pipeline_name": "quant-equity-direction-training",
   "mode": "local",
+  "kfp_sdk_compiled": true,
+  "compiled_ir_yaml": "infra/k8s/kfp/quant_training_pipeline.yaml",
   "steps": [
     {
       "step_name": "step1_load_features_and_join",
-      "total_joined_records": 42480,
+      "total_joined_records": 1547728,
       "features_count": 10,
-      "duration_seconds": 0.152,
+      "artifact_path": "/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/quant_kfp_dexoe8g6/step1_joined_dataset.parquet",
+      "duration_seconds": 1.302,
       "status": "PASSED"
     },
     {
       "step_name": "step2_walk_forward_split",
-      "train_set_size": 33924,
-      "val_set_size": 4272,
-      "test_set_size": 4284,
+      "train_set_size": 1544384,
+      "val_set_size": 1664,
+      "test_set_size": 1680,
       "split_ratios": {
         "train": 0.8,
         "val": 0.1,
         "test": 0.1
       },
       "look_ahead_bias_eliminated": true,
-      "duration_seconds": 0.064,
+      "artifacts": {
+        "train": "/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/quant_kfp_dexoe8g6/step2_train.parquet",
+        "val": "/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/quant_kfp_dexoe8g6/step2_val.parquet",
+        "test": "/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/quant_kfp_dexoe8g6/step2_test.parquet"
+      },
+      "duration_seconds": 0.899,
       "status": "PASSED"
     },
     {
@@ -30,47 +38,73 @@
         "LightGBM_Classifier_Champion"
       ],
       "artifacts_saved": {
+        "model_card_path": "models/champion_model.meta.json",
         "baseline_path": "models/baseline_model.joblib",
         "champion_path": "models/champion_model.joblib",
         "scaler_path": "models/scaler.joblib"
       },
-      "duration_seconds": 1.994,
+      "duration_seconds": 8.935,
       "status": "PASSED"
     },
     {
       "step_name": "step4_evaluate_and_register",
       "baseline_metrics": {
         "model_name": "LogisticRegression_Baseline",
-        "auc_roc": 0.4448,
-        "log_loss": 0.706,
-        "accuracy": 0.4524,
-        "f1_score": 0.4227
+        "auc_roc": 0.5129,
+        "log_loss": 0.6991,
+        "accuracy": 0.494,
+        "f1_score": 0.0
       },
       "champion_metrics": {
         "model_name": "LightGBM_Classifier_Champion",
-        "auc_roc": 0.4454,
-        "log_loss": 0.7442,
-        "accuracy": 0.4435,
-        "f1_score": 0.3693
+        "auc_roc": 0.5069,
+        "log_loss": 0.6997,
+        "accuracy": 0.5006,
+        "f1_score": 0.1618,
+        "is_val_auc": 0.5224,
+        "is_val_accuracy": 0.5385,
+        "oos_auc": 0.5069,
+        "oos_accuracy": 0.5006,
+        "degradation_pct": 2.96
       },
-      "auc_lift": 0.0006,
+      "auc_lift": -0.006,
       "mlflow_registration": {
         "status": "LOGGED",
         "tracking_uri": "sqlite:///mlflow.db",
-        "run_id": "922e5ec05d224ceb8b912c90cfe036b2",
+        "run_id": "aff2f8d2aa574915929fa72ecb5b9553",
+        "registered_model_name": "quant_equity_direction_lgbm",
+        "registered_model_version": "1",
+        "model_uri": "models:/m-bb7ed3731d134f8ba3f65ac888c1c6d9",
+        "aliases": [
+          "production",
+          "champion"
+        ],
         "tags": {
           "stage": "production",
           "candidate_role": "champion"
+        },
+        "data_provenance": {
+          "dataset_id": "ds_canonical_4y_eval_s05",
+          "feature_source": "/tmp/lakehouse_source/runs/ds_canonical_4y_eval_s05/gold_features/feat_ticker_technical_indicators.parquet",
+          "training_data_sha256": "a8289423b1eb2559c17c7cf238d06f1bcb49c4d5e17edbac971e2943156dbd1d",
+          "iceberg_snapshot_id": 5991585558103984107,
+          "train_rows": 1544384,
+          "val_rows": 1664,
+          "oos_rows": 1680,
+          "train_date_min": "2022-11-01",
+          "train_date_max": "2026-01-09",
+          "oos_date_min": "2026-06-05",
+          "oos_date_max": "2026-10-29"
         }
       },
       "production_candidate": "LightGBM_Classifier_Champion",
-      "duration_seconds": 0.856,
+      "duration_seconds": 4.437,
       "status": "PASSED"
     }
   ],
   "total_steps": 4,
   "completed_steps": 4,
-  "total_duration_seconds": 3.068,
+  "total_duration_seconds": 15.63,
   "status": "SUCCESS",
-  "timestamp": "2026-11-09T01:45:10.675912+00:00"
+  "timestamp": "2026-12-12T09:41:06.744669+00:00"
 }

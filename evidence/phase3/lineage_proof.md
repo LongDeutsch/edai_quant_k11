@@ -1,5 +1,5 @@
 # DataHub Metadata & Lineage Proof
-> Emitted at `2026-11-14T01:15:25.592579+00:00` | Pipelines: **DP1, DP2, DP3**
+> Emitted at `2026-12-16T01:00:11.194475+00:00` | Pipelines: **DP1, DP2, DP3** | GMS Status: **LIVE DataHub GMS** (`11` aspects)
 
 ```mermaid
 flowchart LR

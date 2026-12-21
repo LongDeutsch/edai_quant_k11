@@ -104,10 +104,13 @@ class ClickHouseSyncManager:
         password: Optional[str] = None,
         database: str = "quant_dw",
     ) -> None:
+        from quant_edai.common.secrets import get_clickhouse_credentials
+
+        env_user, env_pass = get_clickhouse_credentials(required=False)
         self.host = resolve_clickhouse_host(host) or DEFAULT_CH_HOSTS[0]
         self.port = int(port or os.environ.get("CLICKHOUSE_PORT", 8123))
-        self.user = user if user is not None else os.environ.get("CLICKHOUSE_USER", "quant")
-        self.password = password if password is not None else os.environ.get("CLICKHOUSE_PASSWORD", "quant_password")
+        self.user = user if user is not None else env_user
+        self.password = password if password is not None else env_pass
         self.database = database
         self.url = f"http://{self.host}:{self.port}"
 

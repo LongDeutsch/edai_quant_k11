@@ -310,8 +310,49 @@ class QuantDataGenerator:
 
         df_ticks = pd.DataFrame(records)
 
-        # 1. Inject Volume & Row Skew (80% into Mega-Caps)
-        df_ticks = self.faults.inject_tick_skew(df_ticks, mega_caps=mega_caps, target_ratio=0.80)
+        # 1. Scale-invariant deterministic daily volume targets (with 80% Mega-Cap skew)
+        # Ensures raw_market_ohlcv.volume is invariant to SCALE (tick_budget) while
+        # preserving exact tick-to-OHLCV volume reconciliation (sum(tick.size) == daily volume).
+        vol_rng = np.random.default_rng(int(self.seed) + 99991)
+        unique_dates = sorted(df_ticks["trade_date"].unique().tolist())
+        unique_tickers = sorted(df_ticks["ticker_symbol"].unique().tolist())
+        mega_set = set(mega_caps)
+        raw_targets: Dict[tuple[str, str], int] = {}
+        mega_total = 0
+        other_total = 0
+        for d_str in unique_dates:
+            for tk in unique_tickers:
+                if tk in mega_set:
+                    v = int(vol_rng.integers(4_000_000, 8_000_000))
+                    mega_total += v
+                else:
+                    v = int(vol_rng.integers(800_000, 1_400_000))
+                    other_total += v
+                raw_targets[(d_str, tk)] = v
+
+        # Calibrate mega-cap share to exactly 80% independent of SCALE
+        if mega_total > 0 and other_total > 0:
+            mega_scale = (other_total * (0.80 / 0.20)) / mega_total
+            for key in list(raw_targets.keys()):
+                if key[1] in mega_set:
+                    raw_targets[key] = max(1000, int(round(raw_targets[key] * mega_scale)))
+
+        sizes_arr = df_ticks["size"].to_numpy(dtype=np.int64, copy=True)
+        for (d_str, tk), grp_idx in df_ticks.groupby(["trade_date", "ticker_symbol"]).groups.items():
+            idx = np.asarray(grp_idx)
+            target_vol = raw_targets[(str(d_str), str(tk))]
+            weights = sizes_arr[idx].astype(np.float64)
+            w_sum = float(weights.sum())
+            if w_sum <= 0:
+                weights = np.ones(len(idx), dtype=np.float64)
+                w_sum = float(len(idx))
+            alloc = np.maximum(1, np.floor(target_vol * (weights / w_sum)).astype(np.int64))
+            diff = target_vol - int(alloc.sum())
+            if diff != 0:
+                max_pos = int(np.argmax(alloc))
+                alloc[max_pos] = max(1, int(alloc[max_pos]) + diff)
+            sizes_arr[idx] = alloc
+        df_ticks["size"] = sizes_arr
 
         # 2. Inject Market Regime Drift (fixed coursework boundary: 2024-08-01)
         df_ticks = self.faults.inject_market_regime_drift(df_ticks, drift_date="2024-08-01")

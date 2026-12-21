@@ -13,12 +13,15 @@ SMOKE_MODES = frozenset({"smoke", "test", "local"})
 
 @dataclass
 class ExecutionResult:
+    """Structured execution outcome distinguishing LIVE vs SIMULATED runs."""
+
     status: str
     execution_mode: str
     detail: Optional[str] = None
     extras: Dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> Dict[str, Any]:
+        """Serialize the execution result and any extra telemetry fields to a dict."""
         out = {
             "status": self.status,
             "execution_mode": self.execution_mode,
@@ -30,14 +33,17 @@ class ExecutionResult:
 
 
 def normalize_mode(mode: Optional[str] = None) -> str:
+    """Normalize execution mode (defaulting to ``MODE`` env var or ``smoke``)."""
     return (mode or os.environ.get("MODE", "smoke")).strip().lower()
 
 
 def is_integration_mode(mode: Optional[str] = None) -> bool:
+    """Return True when running in live ``integration`` or ``full`` mode."""
     return normalize_mode(mode) in INTEGRATION_MODES
 
 
 def is_simulated_engine(engine: Optional[str] = None) -> bool:
+    """Return True when the configured compute engine is local simulation."""
     eng = (engine or os.environ.get("ENGINE", "sim")).strip().lower()
     return eng in {"sim", "auto", "simulation", ""}
 

@@ -1,0 +1,176 @@
+# ==============================================================================
+# Role: quant_stack_deploy — Deploy Quant Stack + Idempotent GCS -> Redis Sync
+# ==============================================================================
+# Batch A Hardening:
+#   - Full secret & project/tag assertions (blocks ALL placeholders & mutable unset tags)
+#   - Redis password mounted via 0600 redis.conf (hidden from `docker inspect` / `ps`)
+#   - URL-encoded REDIS_URL (safe for special chars @ : / #)
+#   - Enforces FEATURE_API_KEY and verifies both 401 (no header) & 200 (with X-API-Key)
+# ==============================================================================
+
+- name: Verify GCP project and immutable serving image tag are explicitly configured
+  ansible.builtin.assert:
+    that:
+      - quant_gcp_project is defined and (quant_gcp_project | trim | length) > 0
+      - quant_gcp_project != "your-gcp-project-id"
+      - quant_feature_api_tag is defined and (quant_feature_api_tag | trim | length) > 0
+      - quant_feature_api_tag != "UNSET_IMAGE_TAG"
+      - quant_feature_api_tag != "latest"
+    fail_msg: >-
+      Thiếu PROJECT_ID hoặc IAC_IMAGE_TAG (git SHA). Hãy nạp source infra/iac/00-env.sh
+      và chạy qua `make iac-deploy` (hoặc truyền -e quant_gcp_project=... -e quant_feature_api_tag=...).
+
+- name: Verify all required vault secrets are loaded and not placeholder values
+  ansible.builtin.assert:
+    that:
+      - vault_postgres_password is defined and (vault_postgres_password | length) > 0
+      - vault_postgres_password != "CHANGE_ME_STRONG_POSTGRES_PASS"
+      - vault_clickhouse_password is defined and (vault_clickhouse_password | length) > 0
+      - vault_clickhouse_password != "CHANGE_ME_STRONG_CLICKHOUSE_PASS"
+      - vault_redis_password is defined and (vault_redis_password | length) > 0
+      - vault_redis_password != "CHANGE_ME_STRONG_REDIS_PASS"
+      - vault_feature_api_key is defined and (vault_feature_api_key | length) > 0
+      - vault_feature_api_key != "CHANGE_ME_STRONG_FEATURE_API_KEY"
+    fail_msg: >-
+      Thiếu hoặc còn mật khẩu mẫu CHANGE_ME_* trong Ansible Vault (infra/ansible/group_vars/vault.yml).
+      Cần điền đủ vault_postgres_password, vault_clickhouse_password, vault_redis_password và vault_feature_api_key.
+  no_log: true
+
+- name: Create application and data directories on VM
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  loop:
+    - "{{ quant_app_dir }}"
+    - "{{ quant_app_dir }}/data"
+
+- name: Render .env file with strict permissions (0600)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ quant_app_dir }}/.env"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+
+- name: Render Redis config file (0600, owned by redis UID 999 — keeps requirepass off CLI)
+  ansible.builtin.template:
+    src: redis.conf.j2
+    dest: "{{ quant_app_dir }}/redis.conf"
+    owner: "999"
+    group: "999"
+    mode: "0600"
+  no_log: true
+
+- name: Render production-hardened docker-compose.vm.yml
+  ansible.builtin.template:
+    src: docker-compose.vm.yml.j2
+    dest: "{{ quant_app_dir }}/docker-compose.vm.yml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: Deploy Quant EDAI stack via community.docker.docker_compose_v2 (idempotent)
+  community.docker.docker_compose_v2:
+    project_src: "{{ quant_app_dir }}"
+    files:
+      - docker-compose.vm.yml
+    state: present
+    pull: policy
+    remove_orphans: true
+    wait: true
+    wait_timeout: 180
+
+- name: Inspect existing Kafka topics for idempotent topic initialization
+  ansible.builtin.command:
+    cmd: docker exec quant_kafka kafka-topics --bootstrap-server localhost:9092 --list
+  register: kafka_topics_cmd
+  changed_when: false
+
+- name: Provision Kafka streaming topics via one-shot kafka-init (only when missing)
+  ansible.builtin.command:
+    cmd: docker compose -f "{{ quant_app_dir }}/docker-compose.vm.yml" --profile init run --rm kafka-init
+  when: "'market.features.5m' not in kafka_topics_cmd.stdout"
+
+- name: Inspect current Redis key count (DBSIZE) for idempotent bootstrap check
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker exec quant_redis sh -c 'REDISCLI_AUTH="$(sed -n "s/^requirepass \"\\(.*\\)\"$/\\1/p" /usr/local/etc/redis/redis.conf)" redis-cli --raw DBSIZE'
+  args:
+    executable: /bin/bash
+  register: redis_dbsize_cmd
+  changed_when: false
+  no_log: true
+
+- name: Record whether GCS -> Redis feature bootstrap is required
+  ansible.builtin.set_fact:
+    quant_needs_bootstrap: "{{ (redis_dbsize_cmd.stdout | trim | int) == 0 or (force_bootstrap | bool) }}"
+
+- name: Download Gold Parquet features from GCS Lakehouse bucket (using VM SA objectViewer)
+  ansible.builtin.command:
+    cmd: >-
+      gcloud storage cp
+      "gs://{{ quant_lakehouse_bucket }}/{{ quant_gold_parquet_object }}"
+      "{{ quant_app_dir }}/data/feat_ticker_technical_indicators.parquet"
+  environment:
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+  when: quant_needs_bootstrap | bool
+
+- name: Materialize Gold Parquet features into Redis via one-shot serving container
+  ansible.builtin.command:
+    cmd: >-
+      docker run --rm
+      --network quant_edai_net
+      -v "{{ quant_app_dir }}/data:/data:ro"
+      -e REDIS_ENABLED=1
+      -e "REDIS_URL=redis://:{{ vault_redis_password | urlencode }}@redis:6379/0"
+      --entrypoint python
+      "{{ quant_feature_api_image }}"
+      -m quant_edai.ml.feast.feast_manager
+      --action materialize
+      --source /data/feat_ticker_technical_indicators.parquet
+      --out-file /tmp/feast_materialize_metrics.json
+  when: quant_needs_bootstrap | bool
+  no_log: true
+
+- name: Verify FastAPI /health returns 200 OK without API key (probe exempt)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ quant_feature_api_port }}/health"
+    method: GET
+    return_content: true
+    status_code: 200
+  register: api_health_resp
+  retries: 10
+  delay: 3
+  until: api_health_resp.status == 200 and (api_health_resp.json.redis_connected | default(false))
+  changed_when: false
+
+- name: Verify unauthenticated GET /v1/features/{{ quant_verify_ticker }} is rejected with 401
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ quant_feature_api_port }}/v1/features/{{ quant_verify_ticker }}"
+    method: GET
+    status_code: 401
+  changed_when: false
+
+- name: Verify authenticated GET /v1/features/{{ quant_verify_ticker }} returns real data (200 OK)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ quant_feature_api_port }}/v1/features/{{ quant_verify_ticker }}"
+    method: GET
+    headers:
+      X-API-Key: "{{ vault_feature_api_key }}"
+    return_content: true
+    status_code: 200
+  register: api_feature_resp
+  changed_when: false
+  no_log: true
+
+- name: Assert returned feature payload is non-empty
+  ansible.builtin.assert:
+    that:
+      - api_feature_resp.json.status == "SUCCESS"
+      - api_feature_resp.json.features is not none
+      - api_feature_resp.json.features.ticker_symbol == quant_verify_ticker
+    success_msg: "Verified authenticated live feature serving for {{ quant_verify_ticker }} (latency={{ api_feature_resp.json.latency_ms }}ms)"

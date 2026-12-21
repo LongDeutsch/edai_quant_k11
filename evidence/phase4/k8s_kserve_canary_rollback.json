@@ -1,0 +1,120 @@
+{
+  "timestamp_utc": "2026-12-13T06:15:19.849193+00:00",
+  "cluster": "kind-edai-cluster",
+  "ingress": "http://localhost:8088",
+  "host_header": "quant-direction-predictor-predictor.kserve-inference.127.0.0.1.sslip.io",
+  "stage_v1_baseline": {
+    "requests": 20,
+    "status_counts": {
+      "200": 20
+    },
+    "version_counts": {
+      "v1-champion": 20
+    },
+    "sample_response": {
+      "id": "9c003f79-d51b-45a4-b5c4-4e96f121f7e5",
+      "model_name": "quant-direction-predictor",
+      "model_version": "v1-champion",
+      "parameters": null,
+      "outputs": [
+        {
+          "name": "prediction",
+          "datatype": "INT64",
+          "shape": [
+            1
+          ],
+          "data": [
+            0
+          ]
+        },
+        {
+          "name": "probability",
+          "datatype": "FP64",
+          "shape": [
+            1
+          ],
+          "data": [
+            0.392
+          ]
+        }
+      ]
+    }
+  },
+  "stage_v2_canary_80_20": {
+    "requests": 100,
+    "status_counts": {
+      "200": 100
+    },
+    "version_counts": {
+      "v1-champion": 75,
+      "v2-challenger": 25
+    },
+    "sample_response": {
+      "id": "c4d9b34e-d32d-4f62-8579-65384a904662",
+      "model_name": "quant-direction-predictor",
+      "model_version": "v1-champion",
+      "parameters": null,
+      "outputs": [
+        {
+          "name": "prediction",
+          "datatype": "INT64",
+          "shape": [
+            1
+          ],
+          "data": [
+            0
+          ]
+        },
+        {
+          "name": "probability",
+          "datatype": "FP64",
+          "shape": [
+            1
+          ],
+          "data": [
+            0.392
+          ]
+        }
+      ]
+    }
+  },
+  "stage_v1_rollback": {
+    "requests": 20,
+    "status_counts": {
+      "200": 20
+    },
+    "version_counts": {
+      "v1-champion": 20
+    },
+    "sample_response": {
+      "id": "0e17aa55-b216-4edd-bd3e-474e14c709a4",
+      "model_name": "quant-direction-predictor",
+      "model_version": "v1-champion",
+      "parameters": null,
+      "outputs": [
+        {
+          "name": "prediction",
+          "datatype": "INT64",
+          "shape": [
+            1
+          ],
+          "data": [
+            0
+          ]
+        },
+        {
+          "name": "probability",
+          "datatype": "FP64",
+          "shape": [
+            1
+          ],
+          "data": [
+            0.392
+          ]
+        }
+      ]
+    }
+  },
+  "canary_split_verified": true,
+  "rollback_verified": true
+}

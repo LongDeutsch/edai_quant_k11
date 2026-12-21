@@ -17,6 +17,7 @@ Provides:
 from __future__ import annotations
 
 import argparse
+import asyncio
 from datetime import datetime, timezone
 import json
 import logging
@@ -31,7 +32,8 @@ import pandas as pd
 from scipy import stats
 
 try:
-    from fastapi import FastAPI, HTTPException
+    from fastapi import FastAPI, HTTPException, status
+    from fastapi.responses import JSONResponse
     from pydantic import BaseModel, Field
     FASTAPI_AVAILABLE = True
 except ImportError:
@@ -60,16 +62,17 @@ def calculate_psi(
     if len(expected) == 0 or len(actual) == 0:
         return 0.0
 
-    # Determine quantiles on expected distribution
+    # Determine interior quantiles on expected distribution and open outer tails to [-inf, +inf]
+    # so out-of-range shifted actual values are captured in the tail bins instead of dropped.
     percentiles = np.linspace(0, 100, num_bins + 1)
-    bin_edges = np.percentile(expected, percentiles)
-    bin_edges[0] -= 1e-6
-    bin_edges[-1] += 1e-6
-
-    # Ensure strictly monotonic bin edges
-    bin_edges = np.unique(bin_edges)
-    if len(bin_edges) < 2:
-        return 0.0
+    raw_edges = np.percentile(expected, percentiles)
+    interior_edges = np.unique(raw_edges[1:-1])
+    if len(interior_edges) == 0 or float(raw_edges[0]) == float(raw_edges[-1]):
+        # Degenerate constant expected distribution: split around the constant value
+        c_val = float(raw_edges[0])
+        bin_edges = np.array([-np.inf, c_val - 1e-6, c_val + 1e-6, np.inf], dtype=float)
+    else:
+        bin_edges = np.concatenate(([-np.inf], interior_edges, [np.inf]))
 
     expected_counts, _ = np.histogram(expected, bins=bin_edges)
     actual_counts, _ = np.histogram(actual, bins=bin_edges)
@@ -145,9 +148,19 @@ class FeatureDriftMonitor:
         self,
         current_data: pd.DataFrame,
         features: Optional[List[str]] = None,
-        allow_synthetic_reference: bool = True,
+        allow_synthetic_reference: bool = False,
     ) -> Dict[str, Any]:
-        """Compare current_data against reference dataset across features."""
+        """Compare current_data against reference dataset across features.
+
+        Fails closed when reference dataset is missing unless allow_synthetic_reference=True
+        is explicitly requested (never enabled by default in serving).
+        """
+        if self.df_ref is None and not allow_synthetic_reference:
+            raise RuntimeError(
+                f"Reference dataset not loaded (path={self.reference_path}); "
+                "refusing to compare production features against synthetic N(0, 1)."
+            )
+
         target_features = features or [c for c in self.FEATURE_COLS if c in current_data.columns]
         feature_metrics: Dict[str, Any] = {}
         drift_detected_count = 0
@@ -209,25 +222,58 @@ class FeatureDriftMonitor:
         }
 
 
+if FASTAPI_AVAILABLE:
+    class DriftEvalRequest(BaseModel):
+        """Request payload carrying current feature rows for statistical drift evaluation."""
+
+        features: List[Dict[str, float]]
+        features_to_check: Optional[List[str]] = None
+
+
 def create_drift_app(monitor: Optional[FeatureDriftMonitor] = None) -> FastAPI:
     """FastAPI service for real-time drift evaluation."""
     app = FastAPI(title="Quant EDAI Drift Detection API", version="1.0.0")
     mon = monitor or FeatureDriftMonitor()
 
-    class DriftEvalRequest(BaseModel):
-        features: List[Dict[str, float]]
-        features_to_check: Optional[List[str]] = None
+    @app.get("/health/live")
+    async def health_live():
+        return {"status": "ALIVE"}
 
     @app.get("/health")
-    def health():
-        return {"status": "HEALTHY", "reference_loaded": mon.df_ref is not None}
+    @app.get("/health/ready")
+    async def health():
+        loaded = mon.df_ref is not None and not mon.df_ref.empty
+        payload = {
+            "status": "HEALTHY" if loaded else "UNHEALTHY",
+            "reference_loaded": loaded,
+            "reference_rows": len(mon.df_ref) if loaded else 0,
+        }
+        if not loaded:
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content=payload,
+            )
+        return payload
 
     @app.post("/v1/drift/evaluate")
-    def evaluate(request: DriftEvalRequest):
+    async def evaluate(request: DriftEvalRequest):
+        if mon.df_ref is None or mon.df_ref.empty:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Reference dataset not loaded; drift evaluation service is not ready.",
+            )
         if not request.features:
             raise HTTPException(status_code=400, detail="Empty feature list")
         df_curr = pd.DataFrame(request.features)
-        return mon.evaluate_drift(df_curr, request.features_to_check)
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None,
+            lambda: mon.evaluate_drift(
+                df_curr,
+                request.features_to_check,
+                allow_synthetic_reference=False,
+            ),
+        )
 
     return app
 

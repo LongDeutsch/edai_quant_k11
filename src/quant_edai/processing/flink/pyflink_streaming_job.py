@@ -324,8 +324,10 @@ def run_pyflink_streaming(
             ticker_symbol STRING,
             window_start TIMESTAMP(3),
             window_end TIMESTAMP(3),
+            close_price DOUBLE,
             rolling_vwap DOUBLE,
             rolling_volatility DOUBLE,
+            intraday_vwap_spread DOUBLE,
             rolling_volume BIGINT,
             rolling_trade_count BIGINT
         ) WITH (
@@ -477,19 +479,34 @@ def run_pyflink_streaming(
     """
     statement_set.add_insert_sql(query_bars)
 
-    # Statement 2: 5-minute Sliding Features (Slide 1m, Window 5m) -> market.features.5m
+    # Statement 2: 5-minute Sliding Features (Window TVF: Slide 1m, Size 5m) -> market.features.5m
     query_features = """
         INSERT INTO kafka_features_5m
         SELECT
             dataset_id,
             ticker_symbol,
-            HOP_START(row_time, INTERVAL '1' MINUTE, INTERVAL '5' MINUTE) AS window_start,
-            HOP_END(row_time, INTERVAL '1' MINUTE, INTERVAL '5' MINUTE) AS window_end,
+            window_start,
+            window_end,
+            ROUND(AVG(price), 4) AS close_price,
             ROUND(SUM(price * `size`) / CAST(SUM(`size`) AS DOUBLE), 4) AS rolling_vwap,
             ROUND(STDDEV_POP(price), 4) AS rolling_volatility,
+            ROUND(
+                (AVG(price) - (SUM(price * `size`) / CAST(SUM(`size`) AS DOUBLE)))
+                / CASE WHEN (SUM(price * `size`) / CAST(SUM(`size`) AS DOUBLE)) > 0.0001
+                       THEN (SUM(price * `size`) / CAST(SUM(`size`) AS DOUBLE))
+                       ELSE 1.0 END,
+                6
+            ) AS intraday_vwap_spread,
             SUM(`size`) AS rolling_volume,
             COUNT(1) AS rolling_trade_count
-        FROM kafka_market_ticks
+        FROM TABLE(
+            HOP(
+                TABLE kafka_market_ticks,
+                DESCRIPTOR(row_time),
+                INTERVAL '1' MINUTE,
+                INTERVAL '5' MINUTE
+            )
+        )
         WHERE price > 0
           AND `size` > 0
           AND ticker_symbol IS NOT NULL
@@ -500,7 +517,8 @@ def run_pyflink_streaming(
           AND ticker_symbol <> 'CONTROL'
           AND trade_id NOT LIKE 'watermark_flush%'
         GROUP BY
-            HOP(row_time, INTERVAL '1' MINUTE, INTERVAL '5' MINUTE),
+            window_start,
+            window_end,
             dataset_id,
             ticker_symbol
     """

@@ -1,0 +1,19 @@
+# Gitleaks configuration for Quant EDAI Platform
+# Extends the default Gitleaks ruleset while ignoring virtualenvs and audit reports.
+
+title = "Quant EDAI Gitleaks Policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore local virtualenvs, redacted security audit outputs, and example template files"
+paths = [
+  '''^\.venv/''',
+  '''^evidence/security/gitleaks_history_report\.json$''',
+  '''^evidence/security/credential_rotation_audit\.json$''',
+  '''^\.env\.example$''',
+  '''^\.env\..*\.example$''',
+  '''^infra/ansible/group_vars/vault\.yml\.example$''',
+  '''^infra/terraform/environments/.*/terraform\.tfvars\.example$''',
+]

@@ -1,161 +1,149 @@
-# Quant Finance - LLM & Multi-Agent Platform Architecture & Design
+# Quant Finance — Multi-Agent Research Platform (Stack 8)
 
-## 1. Agent Use Case: Multi-Agent Quantitative Research Assistant
+**Canonical design** for Stack 8, synced at phase L0. This document is the mandatory target. It is **not implemented**: this repository has no LLM server, no agent gateway, no agent registry, no MCP server, and no vector index.
 
-### Problem Statement
-Institutional investment decisions require synthesizing both quantitative signals (technical indicators, order flow, machine learning price predictions) and qualitative information (breaking financial news, earnings call transcripts, analyst revisions).
+Prior Stack 8 write-ups that describe a single-agent chatbot, and that mark AgentGateway, A2A, or Agent Registry as optional or obsolete, are withdrawn. They were design notes. They are not an integration constraint.
 
-Instead of a single brittle monolithic LLM, this platform deploys an **Agent Fleet Architecture** coordinated via **Agent-to-Agent (A2A) Gateway** to deliver automated Investment Memorandums and real-time market intelligence.
+`src/quant_edai/research_agent/` is unwired contract code with unit tests. It is not a runtime. The deployed system does not have to route through `FinancialDataPort` or `NewsMetadataPort`. `Citation`, `Freshness`, and `ResearchError` may be reused when a tool payload needs them.
 
 ---
 
-## 2. Platform Architecture Overview
+## 1. Mandatory shape
 
-```mermaid
-flowchart TD
-    User["Portfolio Manager / Quant Analyst"] -->|"Prompt / Query"| Ingress["NGINX Ingress Controller (Auth + HTTPS)"]
-    Ingress -->|"Chat Traffic"| AgentUI["KAgent / OpenWebUI"]
-    AgentUI -->|"A2A Dispatch"| Gateway["AgentGateway (Auth, Rate Limit, A2A Router)"]
+Three kagent agents. One shared model. All model, tool, and agent traffic goes through agentgateway.
 
-    subgraph AgentFleet["Agent Fleet (Warm Up Mode + KEDA Autoscale)"]
-        CoordAgent["Coordinator Agent<br>(Langfuse Prompts)"]
-        TechAgent["Technical Quant Agent"]
-        NewsAgent["Sentiment & News Agent"]
-    end
+| Agent | Role | Tools, only via the MCP gateway |
+|---|---|---|
+| Agent features | Online technical features for one ticker | `fetch_ticker_quant_features` |
+| Agent research | Direction prediction and filing answers with citations | `predict_ticker_direction`, `search_filing_chunks` |
+| Coordinator | Plans one turn, calls the two agents over A2A, writes one multi-part memo | No MCP tools |
 
-    Gateway --> CoordAgent
-    CoordAgent -->|"A2A Call"| TechAgent
-    CoordAgent -->|"A2A Call"| NewsAgent
+| Control plane | Product | Rule |
+|---|---|---|
+| Orchestration | kagent | kagent is the only orchestrator. LangGraph is not deployed. |
+| Model serving | llm-d, vLLM backend | One model id for every agent. Qwen2.5-7B-Instruct with `--enable-auto-tool-choice` and `--tool-call-parser hermes`, unless a later measured run replaces that id behind the same gateway. |
+| Model config | one kagent `ModelConfig` | `provider: OpenAI`. `baseUrl` is the agentgateway LLM route, not a pod IP. |
+| LLM, MCP, A2A entry | agentgateway | Auth, rate limit, and per-caller tool policy live here. |
+| Registry | aregistry | Helm release, exposed Service, working Web UI, then published agent and prompt tags. |
+| Warm standby | kagent Agent Substrate | WorkerPool stays up. Idle actors snapshot. Model server `minReplicas: 1`. |
 
-    subgraph MCPTools["MCP Tools (FastAPI on Kubernetes via Helm --atomic)"]
-        Tool1["Tool 1: fetch_ticker_quant_features<br>(Feast Online Redis)"]
-        Tool2["Tool 2: predict_ticker_direction<br>(KServe ML v2 Service)"]
-        Tool3["Tool 3: search_market_news_rag<br>(Qdrant / pgvector)"]
-    end
+A2A policy is one-way: the coordinator may call the two workers. Workers do not call each other and do not call the coordinator.
 
-    TechAgent --> Tool1
-    TechAgent --> Tool2
-    NewsAgent --> Tool3
+Chat sessions do not write `paper_*` tables. Filing retrieval does not use the OHLCV IS/OOS/TRADING split.
 
-    subgraph LLMInfra["LLM Inference Platform"]
-        vLLM["vLLM / LiteLLM Model Server<br>(Qwen 2.5 / Llama 3.3)"]
-        Registry["Agent Registry & Langfuse Traces"]
-    end
+---
 
-    CoordAgent -.-> vLLM
-    TechAgent -.-> vLLM
-    NewsAgent -.-> vLLM
+## 2. Corpus
+
+The RAG corpus is filing section text with a real `filed_at`. The seed text is the five 10-K files (`AAPL`, `NVDA`, `MSFT`, `AMZN`, `GOOGL`) held outside this repo: 638 chunks, keys `ticker`, `form`, `business`, `risk_factors`, `mda`. Those files have no filing timestamp. A manifest must supply timezone-aware `filed_at`, `source_uri`, and `content_sha256` before any embed job runs. The year printed inside the prose is not `filed_at`.
+
+Synthetic `raw_financial_news` and `fact_market_news` are a lakehouse fixture for the existing sentiment feature. They are not the LLM corpus. The LLM layer does not read them, does not embed them, and does not need them. Dropping or keeping those tables is a data-platform decision, separate from Stack 8.
+
+New tables, and only these, hold filing text:
+
+| Object | Grain | Who queries it |
+|---|---|---|
+| `lakehouse.bronze.raw_sec_filing_sections` | One section of one filing | Airflow ingest |
+| `lakehouse.silver.stg_filing_sections` | Validated section | Airflow |
+| `lakehouse.gold.feat_document_chunks` | One chunk. `event_timestamp` = `filed_at`. `created` = embed time | Feast offline store |
+| `quant_dw.doc_chunk_catalog` | Same chunk, ClickHouse, `ORDER BY (ticker_symbol, chunk_id)` | MCP search |
+
+Chunking stays section-aware: 200 words, overlap 20, prefix `Ticker | Section | Content`. The chunker version and embedding model id are columns on the feature row.
+
+---
+
+## 3. Retrieval: three different operations
+
+Feast online Redis is a key-value store. `get_online_features` loads rows by entity key (`chunk_id`). It has no `WHERE ticker_symbol = 'AAPL'` and no vector similarity. Feast does not build a secondary index or a Redis Query Engine index on that key layout. Search must not call `get_online_features`, and it must not scan Redis.
+
+### 3.1 Write path (rubric: embeddings go into Feast)
+
+Airflow writes `feat_document_chunks` to Iceberg and registers it as a Feast feature view whose entity is `chunk_id`. That is the system of record and the lineage DataHub records. Materializing the view to Redis only fills point lookups. The materialize step is not the search index.
+
+### 3.2 Candidate list and similarity (the search path)
+
+The same DAG, after the Feast apply succeeds, syncs the chunk rows into ClickHouse:
+
+```sql
+CREATE TABLE IF NOT EXISTS quant_dw.doc_chunk_catalog (
+    chunk_id String,
+    ticker_symbol LowCardinality(String),
+    section_key LowCardinality(String),
+    chunk_index UInt32,
+    document_id String,
+    chunk_text String,
+    embedding Array(Float32),
+    embedding_model LowCardinality(String),
+    embedding_dim UInt16,
+    event_timestamp DateTime64(3, 'UTC'),
+    created DateTime64(3, 'UTC')
+) ENGINE = ReplacingMergeTree(created)
+ORDER BY (ticker_symbol, chunk_id);
 ```
 
----
+`search_filing_chunks` does only this:
 
-## 3. RAG Data Pipeline (Airflow + Qdrant / pgvector)
+1. Reject a call that has no ticker. The coordinator resolves the ticker before it calls the tool.
+2. Read the candidate list with a filter the store can execute:
 
-### Pipeline Stages (`dag_rag_financial_news`)
-1. **Extraction**: Ingests new articles from Lakehouse Bronze `raw_financial_news`.
-2. **Chunking**: Chunks text using hierarchical recursive character splitting (target: 512 tokens with 64-token overlap), preserving corporate metadata (ticker symbol, publication timestamp, source author).
-3. **Embedding**: Generates dense vector representations using `BAAI/bge-large-en-v1.5` or `text-embedding-3`.
-4. **Indexing**: Loads embeddings and metadata payloads into **Qdrant** (or **PostgreSQL pgvector**), linked with Feast feature schemas for cross-system data governance.
-5. **Governance**: Lineage and execution assertions captured automatically in **DataHub**.
-
----
-
-## 4. MCP Tools Specification (FastAPI Deployments)
-
-The tools are packaged as standalone Docker containers and deployed to Kubernetes using Helm charts with rolling updates and atomic fallback (`helm upgrade --atomic`):
-
-### Tool 1: `fetch_ticker_quant_features`
-- **Purpose**: Retrieves sub-second technical and order flow features from Feast online store (Redis).
-- **Input Schema**:
-  ```json
-  { "ticker_symbol": "NVDA", "feature_list": ["rsi_14d", "intraday_vwap_spread", "order_flow_imbalance_15m"] }
-  ```
-- **Output**: JSON payload containing the latest point-in-time values and timestamp.
-
-### Tool 2: `predict_ticker_direction`
-- **Purpose**: Queries the active KServe InferenceService to obtain the LightGBM model's directional forecast.
-- **Input Schema**:
-  ```json
-  { "ticker_symbol": "NVDA" }
-  ```
-- **Output**:
-  ```json
-  {
-    "ticker_symbol": "NVDA",
-    "probability_up": 0.684,
-    "predicted_direction": "UP",
-    "model_version": "v1.2-champion"
-  }
-  ```
-
-### Tool 3: `search_market_news_rag`
-- **Purpose**: Semantic vector search retrieving relevant news articles, filings, and sentiment context.
-- **Input Schema**:
-  ```json
-  { "ticker_symbol": "NVDA", "query": "Q3 GPU revenue growth and Blackwell supply", "top_k": 3 }
-  ```
-- **Output**: Ranked news chunks with similarity scores, published dates, and sentiment flags.
-
----
-
-## 5. Multi-Agent Fleet Hierarchy & Interaction Flow
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor PM as Portfolio Manager / Quant
-    participant Gateway as AgentGateway (JWT & Router)
-    participant Coord as Coordinator Agent (Orchestrator)
-    participant Tech as Technical Quant Agent
-    participant News as Sentiment & News Agent
-    participant MCP as FastAPI MCP Tools (K8s)
-    participant LLM as vLLM / LiteLLM
-
-    PM->>Gateway: POST /v1/agents/chat ("NVDA Investment Brief")
-    Gateway->>Coord: Dispatch Task Plan
-    Coord->>LLM: Decompose Query into Sub-Tasks
-    LLM-->>Coord: Execution Plan (Tech + News)
-
-    par Parallel Evidence Gathering
-        Coord->>Tech: A2A Request: Technical & ML Direction
-        Tech->>MCP: fetch_ticker_quant_features(NVDA)
-        MCP-->>Tech: {rsi_14d: 68.2, vwap_spread: +0.8%, iv_skew: 1.12}
-        Tech->>MCP: predict_ticker_direction(NVDA)
-        MCP-->>Tech: {probability_up: 0.684, model_version: "v1.2-champion"}
-        Tech->>LLM: Formulate Technical Stance
-        LLM-->>Tech: Technical summary & risk triggers
-        Tech-->>Coord: Technical Stance: BULLISH (Conf: 68.4%)
-    and
-        Coord->>News: A2A Request: News Sentiment & Headwinds
-        News->>MCP: search_market_news_rag(NVDA, query="GPU demand")
-        MCP-->>News: Top-3 relevant filings & news chunks
-        News->>LLM: Synthesize Corporate News Tone
-        LLM-->>News: Positive sentiment score + Macro risk warning
-        News-->>Coord: Sentiment Stance: NEUTRAL-POSITIVE (+0.42)
-    end
-
-    Coord->>LLM: Synthesize Memoranda (Weighting Tech + Sentiment + Risk)
-    LLM-->>Coord: Institutional Investment Memorandum
-    Coord-->>Gateway: Return Structured Response & Citations
-    Gateway-->>PM: Streamlit / WebUI Display
+```sql
+SELECT chunk_id, embedding, embedding_model, chunk_text,
+       document_id, section_key, event_timestamp, created
+FROM quant_dw.doc_chunk_catalog
+WHERE ticker_symbol = {ticker:String}
 ```
 
-### Agent Roles & Responsibilities
-1. **Coordinator Agent**:
-   - Acts as the orchestrator. It receives user prompts (e.g. *"Provide an investment brief for NVDA following today's market close"*).
-   - Generates an execution plan, delegating analytical tasks to Sub-Agent 1 and Sub-Agent 2 in parallel.
-   - Synthesizes findings into a structured **Investment Memorandum** (Technical Stance, Sentiment Backdrop, ML Confidence, Key Risks).
-2. **Technical Quant Sub-Agent**:
-   - Invocates `fetch_ticker_quant_features` and `predict_ticker_direction`.
-   - Analyzes RSI oversold conditions, VWAP deviation, and model confidence scores.
-3. **Sentiment & News Sub-Agent**:
-   - Invocates `search_market_news_rag`.
-   - Analyzes corporate developments, macro headwinds, and assigns an aggregate news tone score.
+3. If the result is empty, return `NOT_FOUND`. Do not search another ticker.
+4. Embed the query with the `embedding_model` stored on those rows.
+5. Score cosine inside the MCP process against that list only. Return the top k rows from this same result. The response carries `chunk_id`, snippet, and freshness (`published_at` = `event_timestamp`, `ingested_at` = `created`).
+
+The ClickHouse query is how the service obtains `chunk_id`s. A test must show the SQL result before scoring, and must show that `get_online_features` was not called.
+
+This is exact search over one ticker partition. With the seed corpus that partition is about 100 to 160 chunks. It stays correct while the partition fits in one query. An approximate index is a later projection, fed by this catalog, and it still returns `chunk_id`s. It does not replace Feast as the system of record and it does not run inside Feast Redis.
+
+### 3.3 Point read (the only Feast online call)
+
+`get_chunk(chunk_id)` calls `get_online_features` with that one entity key. The caller already knows the id. This path cannot discover neighbors and cannot filter by ticker.
 
 ---
 
-## 6. Deployment, Governance & Warm Up Mode
+## 4. Registry
 
-- **Agent Registry**: Registered in KAgent and tracked via Langfuse, storing system prompt versions, token consumption, and invocation traces.
-- **Agent Fleet Warm Up Mode**: Deployed with a pre-warmed container worker pool (Substrate pattern), minimizing cold-start latencies (<200ms) while auto-scaling horizontally with KEDA based on concurrency.
-- **Security & Gateway**: All agent-to-agent and external communications pass through AgentGateway with JWT authentication, policy enforcement, and per-user rate limiting.
+aregistry is mandatory, and deploying it is its own step, before any agent is published.
+
+1. Install with Helm into namespace `agentregistry`:
+
+```bash
+helm install agentregistry \
+  oci://ghcr.io/agentregistry-dev/agentregistry/charts/agentregistry \
+  --namespace agentregistry --create-namespace
+```
+
+2. Expose the chart Service. The UI listens on port 12121 and the registry MCP server on port 31313. A `Service` from the chart plus a reachable route (Ingress, or an explicit port-forward used for the evidence capture) is required. Cluster-internal DNS alone is not evidence that the UI works.
+3. Open the Web UI and record a screenshot. An empty catalog is a pass for this step.
+4. After kagent is installed, `arctl get runtimes` lists `kubernetes-default`. Publishing the three agents and their pinned prompts happens in the agent phases, not in this step.
+
+MLflow remains the registry for the tabular model. It is not the agent registry.
+
+---
+
+## 5. What is already in the repo, and what is not
+
+| Present today | Not present |
+|---|---|
+| Feast technical features and Redis online store for those features | Filing tables, chunk catalog, embedding job |
+| KServe v2 canary for the tabular model | llm-d, agentgateway, kagent agents, aregistry |
+| Unwired `research_agent` types and tests | MCP servers, coordinator, worker agents |
+
+The feature-fetch API and KServe service stay as they are. The MCP servers wrap them. They are not rewritten as the LLM design.
+
+---
+
+## 6. Stacks 1–7
+
+| Stack | Relationship |
+|---|---|
+| 1–2 Lakehouse / ClickHouse | Filing sections land in Iceberg. Search reads `quant_dw.doc_chunk_catalog`. |
+| 3 MLOps | Agent features reads Feast online by ticker entity key (that view's entity is the ticker, which Feast already supports). Agent research calls KServe. Neither path is a vector scan. |
+| 4–6 Quant / ledger | Unchanged. No chat writes to `paper_*`. |
+| 7 Streamlit | A later page may call the coordinator through the gateway. kagent UI is the scored chat surface. |

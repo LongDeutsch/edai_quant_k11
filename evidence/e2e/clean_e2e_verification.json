@@ -1,0 +1,39 @@
+{
+  "timestamp_utc": "2026-12-13T06:29:44.316095+00:00",
+  "scope": "lightweight_live_e2e_clean_python_venv",
+  "honest_scope_note": "Verified clean Python virtualenv installation and isolated DATASET_ID end-to-end execution against live Docker services without wiping persistent volumes or overwriting production models.",
+  "dataset_id": "ds_clean_e2e_20261213_062844",
+  "run_id": "run_clean_e2e_20261213_062844",
+  "duration_seconds": 40.57,
+  "stages": {
+    "dp1_generate": {
+      "dataset_id": "ds_clean_e2e_20261213_062844",
+      "raw_ticks": 7758,
+      "ohlcv_rows": 1024
+    },
+    "dp2_silver_gold": {
+      "deduplicated_rows": 7606,
+      "bars_daily_generated": 1024,
+      "bars_1m_generated": 7493
+    },
+    "dp3_features": {
+      "output_rows": 1024
+    },
+    "feast_online_redis": {
+      "verified_key": "fv_ticker_technical_indicators:ds_clean_e2e_20261213_062844:AAPL",
+      "close_price": 192.9,
+      "cleaned_up": true
+    },
+    "kserve_v2_infer": {
+      "status_code": 200,
+      "model_version": "v1-champion",
+      "probability": 0.3971
+    },
+    "mcp_server_tool": {
+      "ticker_symbol": "AAPL",
+      "status": "SUCCESS",
+      "latency_ms": 6.73
+    }
+  },
+  "all_passed": true
+}

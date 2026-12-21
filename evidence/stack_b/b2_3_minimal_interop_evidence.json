@@ -1,0 +1,63 @@
+{
+  "timestamp": "2026-11-22T09:01:57Z",
+  "phase": "B2.3",
+  "description": "Minimal Non-Autonomous LLM <-> AgentGateway <-> MCP Server Interoperability",
+  "pinned_versions": {
+    "kagent": "v0.7.2",
+    "kagent_crd_api_version": "kagent.dev/v1alpha2",
+    "agentgateway": "v1.7.0",
+    "llm_model": "qwen2.5:7b",
+    "llm_serving": "native Ollama/Metal"
+  },
+  "networking_audit": {
+    "kubernetes_cluster_dns": "http://agentgateway.quant-system.svc.cluster.local:3000/v1",
+    "hybrid_external_name_service": "host.docker.internal",
+    "hybrid_networking_status": "UNVERIFIED (Pending live in-cluster Kubernetes verification)"
+  },
+  "system_resources_before": {
+    "swap_raw": "vm.swapusage: total = 14336.00M  used = 13904.44M  free = 431.56M  (encrypted)",
+    "agentgateway_mem": "40.97MiB",
+    "redis_mem": "4.488MiB"
+  },
+  "checks": {
+    "tool_discovery_and_schema_translation": true,
+    "live_e2e_aapl_success": true,
+    "historical_data_identified_as_non_realtime": true,
+    "no_tool_conversational_query": true,
+    "invalid_arguments_handling": true,
+    "missing_tool_handling": true,
+    "timeout_handling": true,
+    "kagent_crd_offline_validation": true
+  },
+  "live_e2e_trace": {
+    "correlation_id": "b2-3-audit-aapl-1795338119456",
+    "duration_ms": 43690.32,
+    "tools_executed_count": 2,
+    "tools_executed": [
+      {
+        "tool_name": "fetch_ticker_quant_features",
+        "arguments": {
+          "ticker": "AAPL"
+        },
+        "latency_ms": 551.38,
+        "is_error": false
+      },
+      {
+        "tool_name": "predict_ticker_direction",
+        "arguments": {
+          "ticker": "AAPL"
+        },
+        "latency_ms": 1416.51,
+        "is_error": false
+      }
+    ],
+    "final_grounded_answer": "Based on the provided tool responses, here is the analysis of AAPL's quantitative features and direction prediction:\n\n### Model Information\n- **Model Name:** `champion_lgbm`\n- **Model Version:** `lgbm-20261113T025254Z-ds_canonical_4y_eval_s05`\n- **Dataset ID:** `ds_canonical_4y_eval_s05`\n- **Inference Backend:** `REAL_LIGHTGBM_MODEL`\n\n### Key Features\nThe model uses the following features to predict the direction of AAPL's stock:\n- **Close Price (USD):** 133.28\n- **20-Day Simple Moving Average (SMA):** 132.0855\n- **50-Day Simple Moving Average (SMA):** 130.8322\n- **SMA Ratio (20/50):** 1.0095794460385135\n- **Relative Strength Index (RSI) 14 Days:** 66.38115631691655\n- **MACD 12-26:** 0.6455189875795213\n- **MACD Signal 9:** 0.5693964857104209\n- **MACD Histogram:** 0.07612250186910041\n- **Rolling Volatility 30 Days:** 0.04261389243400757\n- **Intraday Return 1 Day:** 7.503564192984846e-05\n\n### Direction Prediction\n- **Predicted Direction:** DOWN\n- **Predicted Label:** DOWN\n- **Probability of Up:** 0.3541\n- **Confidence:** 0.6459\n\n### Data and Model Status\n- **Data Mode:** HISTORICAL_BAR_ANALYSIS\n- **Feature Event Time:** 2026-10-30T16:00:00\n- **Model is Stale:** True\n- **Warning:** Features correspond to historical market bar (2026-10-30T16:00:00); data age is ~22.7 days. Not live streaming realtime market data.\n\n### Summary\n- The model `champion_lgbm` version `lgbm-20261113T025254Z-ds_canonical_4y_eval_s05` predicts that AAPL's stock direction for the next day will be DOWN with a confidence of 0.6459.\n- The features used include technical indicators like close price, moving averages, RSI, MACD, and volatility.\n- The data used for this prediction is historical, with the latest event time being 2026-10-30T16:00:00, making the data approximately 22.7 days old.\n\n### Conclusion\nGiven the historical nature of the data, the prediction should be used with caution. For real-time decision-making, it would be advisable to use a more up-to-date model or data source."
+  },
+  "edge_case_tests": {},
+  "verdict": "GO",
+  "system_resources_after": {
+    "swap_raw": "vm.swapusage: total = 14336.00M  used = 13904.44M  free = 431.56M  (encrypted)",
+    "agentgateway_mem": "46.39MiB",
+    "redis_mem": "6.969MiB"
+  }
+}

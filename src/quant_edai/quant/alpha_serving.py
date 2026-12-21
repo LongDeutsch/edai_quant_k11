@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import os
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -211,29 +212,53 @@ class AlphaSignalServer:
 
     @property
     def redis_client(self):
-        """Lazy-load Redis client for sub-5ms signal cache."""
-        if not self._redis_checked:
-            self._redis_checked = True
-            redis_enabled = os.getenv("REDIS_ENABLED", "0") == "1" or os.getenv("REDIS_URL") is not None
-            if not redis_enabled:
-                self._redis_client = None
-                return None
+        """Lazy-load Redis client for sub-5ms signal cache with automatic reconnect."""
+        raw_enabled = os.getenv("REDIS_ENABLED", "1").strip().lower()
+        redis_url = os.getenv("REDIS_URL")
+        if not redis_url and raw_enabled in {"0", "false", "no", "off"}:
+            self._redis_client = None
+            return None
 
-            redis_host = os.getenv("REDIS_HOST", "127.0.0.1")
-            redis_port = int(os.getenv("REDIS_PORT", "6379"))
-            redis_url = os.getenv("REDIS_URL")
-            try:
-                import redis
-                if redis_url:
-                    r = redis.from_url(redis_url, socket_timeout=0.05, socket_connect_timeout=0.05)
-                else:
-                    r = redis.Redis(host=redis_host, port=redis_port, socket_timeout=0.05, socket_connect_timeout=0.05)
-                r.ping()
-                self._redis_client = r
-                logger.info("AlphaSignalServer connected to Redis signal cache.")
-            except Exception as e:
-                logger.debug(f"Redis cache unavailable ({e}); proceeding in-memory.")
-                self._redis_client = None
+        if self._redis_client is not None:
+            return self._redis_client
+
+        now = time.monotonic()
+        last_fail = getattr(self, "_last_redis_failure_ts", None)
+        if last_fail is not None and (now - last_fail) < 2.0:
+            return None
+
+        redis_host = os.getenv("REDIS_HOST", "127.0.0.1")
+        redis_port = int(os.getenv("REDIS_PORT", "6379"))
+        timeout_sec = float(os.getenv("REDIS_SOCKET_TIMEOUT_SEC", "0.5"))
+        try:
+            import redis
+            from redis.backoff import NoBackoff
+            from redis.retry import Retry
+
+            fast_retry = Retry(NoBackoff(), 0)
+            if redis_url:
+                r = redis.from_url(
+                    redis_url,
+                    socket_timeout=timeout_sec,
+                    socket_connect_timeout=timeout_sec,
+                    retry=fast_retry,
+                )
+            else:
+                r = redis.Redis(
+                    host=redis_host,
+                    port=redis_port,
+                    socket_timeout=timeout_sec,
+                    socket_connect_timeout=timeout_sec,
+                    retry=fast_retry,
+                )
+            r.ping()
+            self._redis_client = r
+            self._last_redis_failure_ts = None
+            logger.info("AlphaSignalServer connected to Redis signal cache.")
+        except Exception as e:
+            logger.debug(f"Redis cache unavailable ({e}); will retry after cooldown.")
+            self._redis_client = None
+            self._last_redis_failure_ts = now
         return self._redis_client
 
     @property

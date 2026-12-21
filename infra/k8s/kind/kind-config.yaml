@@ -1,0 +1,27 @@
+# Kind Cluster Configuration — Quant EDAI MLOps Platform (edai-cluster)
+# Single control-plane node sized for macOS Apple Silicon (Docker Desktop 16 GiB RAM).
+# Pin node image version/digest at creation time via `scripts/k8s/setup_kind_mlops.sh`.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: edai-cluster
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      # Kourier HTTP ingress for KServe Serverless InferenceService
+      - containerPort: 30080
+        hostPort: 8088
+        protocol: TCP
+      # Kubeflow Pipelines v2 UI / API NodePort
+      - containerPort: 30888
+        hostPort: 8888
+        protocol: TCP
+      # FeatureFetchAPI NodePort (K8s readiness/liveness probe verification)
+      - containerPort: 30890
+        hostPort: 8090
+        protocol: TCP

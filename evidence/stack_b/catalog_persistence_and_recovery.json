@@ -1,0 +1,68 @@
+{
+  "timestamp_utc": "2026-11-26T07:33:49Z",
+  "phase": "Stack A/B Handoff \u2014 Catalog Persistence & Recovery",
+  "root_cause_audit": {
+    "iceberg_backend": "org.apache.iceberg.jdbc.JdbcCatalog (durable PostgreSQL quant_db, volume postgres_data)",
+    "warehouse": "s3://lakehouse/ (durable MinIO volume minio_data)",
+    "true_cause_of_snapshot_inconsistency": "Iceberg REST did NOT lose state on make up. Scheduled Airflow dag_rag_10k_gold runs blindly executed DELETE+INSERT on identical 733 rows (1,576,150 bytes), advancing refs.main to unpromoted snapshot 3540242087731909976 (seq 17) whose IndexLifecycle validation FAILED, while Qdrant/Feast/Gold export remained pinned to published snapshot 5192720081250031668 (seq 13). Additionally, qdrant_sync.py previously failed open (returned True) on catalog outage, and quant_redis had persistence disabled (--save '' --appendonly no).",
+    "remediations_applied": [
+      "Atomic Iceberg REST set-snapshot-ref rolled refs.main back from failed unpromoted seq 17 (3540242087731909976) to published seq 13 (5192720081250031668), preserving all 17 historical snapshots.",
+      "Added content-hash idempotency guard in src/quant_edai/rag/iceberg_sync.py (sync_gold_layer) to skip no-op DELETE+INSERT snapshot churn.",
+      "Changed src/quant_edai/rag/qdrant_sync.py (verify_iceberg_snapshot_alignment) to fail-closed (False, export_id, None) on Iceberg catalog outage.",
+      "Enabled durable AOF + RDB persistence on quant_redis in infra/docker-compose.yml (--appendonly yes --appendfsync everysec --save 60 1).",
+      "Rotated previously exposed ADMIN_UI_API_KEY in .env and recreated quant_agentgateway."
+    ]
+  },
+  "iceberg_persistence_audit": {
+    "postgres_metadata_location": "s3://lakehouse/gold/feat_document_chunks/metadata/00019-d5404213-46c4-4738-814f-24128e0a00b8.metadata.json",
+    "current_snapshot_id": "5192720081250031668",
+    "total_historical_snapshots_preserved": 17,
+    "active_index_lifecycle_version": "v1.0.0-5192720081250031668",
+    "repeated_restart_cycles": [
+      {
+        "cycle": 1,
+        "catalog_recovery_seconds": 1.13,
+        "snapshot_consistent": true,
+        "export_snapshot_id": "5192720081250031668",
+        "live_iceberg_snapshot_id": "5192720081250031668",
+        "points_count": 733,
+        "active_index_version": "v1.0.0-5192720081250031668"
+      },
+      {
+        "cycle": 2,
+        "catalog_recovery_seconds": 0.62,
+        "snapshot_consistent": true,
+        "export_snapshot_id": "5192720081250031668",
+        "live_iceberg_snapshot_id": "5192720081250031668",
+        "points_count": 733,
+        "active_index_version": "v1.0.0-5192720081250031668"
+      }
+    ]
+  },
+  "outage_and_recovery_audit": {
+    "during_outage_snapshot_consistent": false,
+    "during_outage_live_snapshot_id": null,
+    "during_outage_export_snapshot_id": "5192720081250031668",
+    "fail_closed_verified": true,
+    "auto_recovery_seconds": 0.61,
+    "post_recovery_snapshot_consistent": true,
+    "post_recovery_live_snapshot_id": "5192720081250031668",
+    "manual_sync_required": false
+  },
+  "redis_durability_audit": {
+    "persistence_config": "redis-server --appendonly yes --appendfsync everysec --save 60 1 (volume redis_data:/data)",
+    "keys_before_restart": 770,
+    "keys_after_restart": 770,
+    "recovery_seconds": 0.01,
+    "feast_rag_chunk_keys_after_restart": 733,
+    "feast_quant_aapl_present_after_restart": true,
+    "zero_key_loss": true
+  },
+  "credential_rotation_audit": {
+    "old_exposed_key_prefix": "adm_02a6...",
+    "old_key_http_status": 401,
+    "new_rotated_key_http_status_bearer": 200,
+    "zero_leak_in_logs_and_sqlite": true
+  },
+  "verdict": "GO_FOR_STACK_C"
+}

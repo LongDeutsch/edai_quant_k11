@@ -1,0 +1,11 @@
+{
+  "timestamp_utc": "2026-12-13T06:16:10.733406+00:00",
+  "endpoint": "http://localhost:8090/health/ready",
+  "initial_http": 200,
+  "initial_pod_ready": true,
+  "degraded_http": 503,
+  "degraded_pod_not_ready_observed": true,
+  "recovered_http": 200,
+  "recovered_pod_ready": true,
+  "probe_transition_200_503_200_verified": true
+}

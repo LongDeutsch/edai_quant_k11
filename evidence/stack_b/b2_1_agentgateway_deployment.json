@@ -1,0 +1,146 @@
+{
+  "timestamp": "2026-11-22T07:39:21Z",
+  "phase": "B2.1",
+  "description": "AgentGateway v1.7.0 Standalone Deployment Verification",
+  "checks": {
+    "internal_admin_15000_isolated": true,
+    "ui_missing_auth_401": true,
+    "ui_valid_auth_200": true,
+    "dp_missing_auth_401": true,
+    "dp_invalid_auth_401": true,
+    "dp_valid_auth_200": true,
+    "model_qwen2.5_7b_discovered": true,
+    "non_streaming_inference_success": true,
+    "streaming_inference_success": true,
+    "agentgateway_memory_under_100mb": true,
+    "persistence_and_recovery_success": true
+  },
+  "benchmarks": {
+    "non_streaming": {
+      "status_code": 200,
+      "total_latency_ms": 2406.04,
+      "tokens_generated": 26,
+      "throughput_tokens_per_sec": 10.81,
+      "response_sample": "The Sharpe ratio measures the excess return per unit of deviation in an investment, helping to assess its risk-adjusted performance.",
+      "response_headers": {
+        "Content-Type": "application/json",
+        "Date": "Sun, 22 Nov 2026 07:39:23 GMT",
+        "connection": "close",
+        "Content-Length": "461"
+      }
+    },
+    "streaming": {
+      "status_code": 200,
+      "ttft_ms": 152.77,
+      "total_time_ms": 4776.02,
+      "chunk_count": 103,
+      "reconstructed_sample": "Certainly! Momentum indicators are used in technical analysis to measure the speed and direction of price movements. Here are three common momentum indicators along with brief formulas:\n\n1. **Relative"
+    }
+  },
+  "system_resources": {
+    "vm_stat_raw": [
+      "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
+      "Pages free:                                     3479.",
+      "Pages active:                                 397450.",
+      "Pages inactive:                               395617.",
+      "Pages speculative:                               656."
+    ],
+    "swap_raw": "vm.swapusage: total = 13312.00M  used = 12755.00M  free = 557.00M  (encrypted)",
+    "containers": [
+      {
+        "name": "quant_agentgateway",
+        "mem_usage": "71.73MiB / 7.748GiB",
+        "cpu_perc": "0.26%",
+        "mem_perc": "0.90%"
+      },
+      {
+        "name": "quant_datahub_frontend",
+        "mem_usage": "573.9MiB / 7.748GiB",
+        "cpu_perc": "1.08%",
+        "mem_perc": "7.23%"
+      },
+      {
+        "name": "quant_datahub_gms",
+        "mem_usage": "874.8MiB / 7.748GiB",
+        "cpu_perc": "1.21%",
+        "mem_perc": "11.03%"
+      },
+      {
+        "name": "quant_datahub_opensearch",
+        "mem_usage": "957.4MiB / 7.748GiB",
+        "cpu_perc": "0.87%",
+        "mem_perc": "12.07%"
+      },
+      {
+        "name": "quant_spark_history",
+        "mem_usage": "312.4MiB / 7.748GiB",
+        "cpu_perc": "0.14%",
+        "mem_perc": "3.94%"
+      },
+      {
+        "name": "quant_iceberg_rest",
+        "mem_usage": "154MiB / 7.748GiB",
+        "cpu_perc": "0.19%",
+        "mem_perc": "1.94%"
+      },
+      {
+        "name": "quant_airflow_scheduler",
+        "mem_usage": "514.3MiB / 7.748GiB",
+        "cpu_perc": "1.21%",
+        "mem_perc": "6.48%"
+      },
+      {
+        "name": "quant_airflow_webserver",
+        "mem_usage": "396.6MiB / 7.748GiB",
+        "cpu_perc": "0.16%",
+        "mem_perc": "5.00%"
+      },
+      {
+        "name": "quant_minio",
+        "mem_usage": "454.1MiB / 7.748GiB",
+        "cpu_perc": "0.00%",
+        "mem_perc": "5.72%"
+      },
+      {
+        "name": "quant_schema_registry",
+        "mem_usage": "270.4MiB / 7.748GiB",
+        "cpu_perc": "1.39%",
+        "mem_perc": "3.41%"
+      },
+      {
+        "name": "quant_postgres",
+        "mem_usage": "50.08MiB / 7.748GiB",
+        "cpu_perc": "1.05%",
+        "mem_perc": "0.63%"
+      },
+      {
+        "name": "quant_redis",
+        "mem_usage": "4.168MiB / 7.748GiB",
+        "cpu_perc": "0.20%",
+        "mem_perc": "0.05%"
+      },
+      {
+        "name": "quant_kafka",
+        "mem_usage": "941.2MiB / 7.748GiB",
+        "cpu_perc": "35.35%",
+        "mem_perc": "11.86%"
+      },
+      {
+        "name": "qdrant",
+        "mem_usage": "174MiB / 7.748GiB",
+        "cpu_perc": "0.18%",
+        "mem_perc": "2.19%"
+      }
+    ]
+  },
+  "persistence_recovery": {
+    "db_exists_before": true,
+    "db_size_before": 69632,
+    "restart_duration_s": 0.36,
+    "recovered_healthy": true,
+    "post_restart_inference_ok": true,
+    "db_exists_after": true,
+    "db_size_after": 81920
+  },
+  "verdict": "GO"
+}

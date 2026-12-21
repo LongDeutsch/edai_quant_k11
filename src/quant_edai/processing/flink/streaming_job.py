@@ -198,6 +198,19 @@ class FlinkStreamingJob:
 
         df_bars = pd.DataFrame(bars_1m)
 
+        # Compute real late-tick recovery ratio (never hardcoded "100.0%")
+        if "is_late" in df.columns:
+            total_late_ticks = int(df["is_late"].fillna(False).astype(bool).sum())
+            admitted_late_ticks = int(df_admitted["is_late"].fillna(False).astype(bool).sum()) if not df_admitted.empty else 0
+            expired_late_ticks = int(df_expired_dlq["is_late"].fillna(False).astype(bool).sum()) if not df_expired_dlq.empty else 0
+            recovery_pct = round((admitted_late_ticks / total_late_ticks) * 100.0, 2) if total_late_ticks > 0 else 100.0
+        else:
+            total_deduped = len(df)
+            total_late_ticks = len(df_expired_dlq)
+            admitted_late_ticks = len(df_admitted)
+            expired_late_ticks = len(df_expired_dlq)
+            recovery_pct = round((len(df_admitted) / max(1, total_deduped)) * 100.0, 2)
+
         summary = {
             "mode": "EVENT_TIME_WATERMARK",
             "watermark_enabled": True,
@@ -207,7 +220,10 @@ class FlinkStreamingJob:
             "total_input_ticks": len(df_ticks),
             "valid_ticks_admitted": len(df_admitted),
             "dlq_records_routed": len(df_all_dlq),
-            "late_ticks_recovered_ratio": "100.0%",
+            "late_ticks_total": total_late_ticks,
+            "late_ticks_admitted": admitted_late_ticks,
+            "late_ticks_expired": expired_late_ticks,
+            "late_ticks_recovered_ratio": f"{recovery_pct:.2f}%",
             "one_minute_bars_generated": len(df_bars),
             "deduplication_applied": self.enable_dedup,
             "dedup_stats": dedup_stats,
@@ -296,13 +312,14 @@ class FlinkStreamingJob:
 
         r = redis_client
         if r is None:
-            redis_enabled = os.getenv("REDIS_ENABLED", "0") == "1" or os.getenv("REDIS_URL") is not None
+            redis_enabled = os.getenv("REDIS_URL") is not None or os.getenv("REDIS_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
             if redis_enabled:
                 host = redis_host or os.getenv("REDIS_HOST", "localhost")
                 port = int(redis_port or os.getenv("REDIS_PORT", 6379))
+                timeout_sec = float(os.getenv("REDIS_SOCKET_TIMEOUT_SEC", "0.5"))
                 try:
                     import redis
-                    r = redis.Redis(host=host, port=port, decode_responses=True, socket_connect_timeout=0.05, socket_timeout=0.05)
+                    r = redis.Redis(host=host, port=port, decode_responses=True, socket_connect_timeout=timeout_sec, socket_timeout=timeout_sec)
                     r.ping()
                 except Exception:
                     r = None

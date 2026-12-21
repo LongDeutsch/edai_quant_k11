@@ -18,11 +18,13 @@ import argparse
 from datetime import datetime, timezone
 import json
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import random
+import sys
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
 
 import joblib
@@ -42,7 +44,33 @@ logger = logging.getLogger("KServeV2Mock")
 LOG_FILE_PATH = Path("evidence/phase4/kserve_canary_routing.log")
 
 
+def _build_canary_logger(log_path: Path = LOG_FILE_PATH) -> logging.Logger:
+    """Create a thread-safe rotating logger for canary inference routing decisions."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    canary_logger = logging.getLogger(f"KServeCanaryRouter.{log_path.resolve()}")
+    canary_logger.setLevel(logging.INFO)
+    canary_logger.propagate = False
+    # Re-attach handler if file was rotated/removed or not yet configured
+    for h in list(canary_logger.handlers):
+        canary_logger.removeHandler(h)
+        try:
+            h.close()
+        except Exception:
+            pass
+    file_handler = RotatingFileHandler(
+        log_path,
+        maxBytes=10 * 1024 * 1024,
+        backupCount=3,
+        encoding="utf-8",
+    )
+    file_handler.setFormatter(logging.Formatter("%(message)s"))
+    canary_logger.addHandler(file_handler)
+    return canary_logger
+
+
 class KServeInput(BaseModel):
+    """Single input tensor entry adhering to KServe v2 inference request schema."""
+
     name: str = "features"
     shape: List[int] = Field(default_factory=lambda: [1, 10])
     datatype: str = "FP64"
@@ -50,12 +78,16 @@ class KServeInput(BaseModel):
 
 
 class KServeInferenceRequest(BaseModel):
+    """KServe v2 /infer request payload containing one or more input tensors."""
+
     id: Optional[str] = None
     parameters: Optional[Dict[str, Any]] = None
     inputs: List[KServeInput]
 
 
 class KServeOutput(BaseModel):
+    """Single output tensor entry in a KServe v2 inference response."""
+
     name: str
     datatype: str
     shape: List[int]
@@ -63,6 +95,8 @@ class KServeOutput(BaseModel):
 
 
 class KServeInferenceResponse(BaseModel):
+    """KServe v2 /infer response containing routed model version and output tensors."""
+
     id: str
     model_name: str
     model_version: str
@@ -75,10 +109,14 @@ class ModelRegistry:
 
     def __init__(
         self,
-        champion_path: str = "models/champion_model.joblib",
-        baseline_path: str = "models/baseline_model.joblib",
-        scaler_path: str = "models/scaler.joblib",
+        champion_path: Optional[str] = None,
+        baseline_path: Optional[str] = None,
+        scaler_path: Optional[str] = None,
     ) -> None:
+        model_dir = Path(os.getenv("KSERVE_MODEL_DIR", "models"))
+        champion_path = champion_path or str(model_dir / "champion_model.joblib")
+        baseline_path = baseline_path or str(model_dir / "baseline_model.joblib")
+        scaler_path = scaler_path or str(model_dir / "scaler.joblib")
         self.champion_model: Optional[Any] = None
         self.challenger_model: Optional[Any] = None
         self.scaler: Optional[Any] = None
@@ -93,6 +131,8 @@ class ModelRegistry:
             try:
                 loaded = joblib.load(champion_path)
                 self.champion_model = loaded.get("model", loaded) if isinstance(loaded, dict) else loaded
+                if hasattr(self.champion_model, "set_params") and "n_jobs" in getattr(self.champion_model, "get_params", lambda: {})():
+                    self.champion_model.set_params(n_jobs=int(os.getenv("LGBM_N_JOBS", "1")))
                 if isinstance(loaded, dict) and "features" in loaded:
                     self.feature_names = loaded["features"]
                 logger.info(f"Loaded Champion model from {champion_path}")
@@ -114,40 +154,52 @@ class ModelRegistry:
             except Exception as e:
                 logger.warning(f"Could not load scaler: {e}")
 
+    def is_ready(self, champion_weight: float = 0.8) -> bool:
+        """Return True only if all model versions required by canary routing are loaded."""
+        if champion_weight > 0.0 and self.champion_model is None:
+            return False
+        if champion_weight < 1.0 and self.challenger_model is None:
+            return False
+        return True
+
+    def loaded_versions(self) -> List[str]:
+        """Return currently loaded model version names."""
+        versions: List[str] = []
+        if self.champion_model is not None:
+            versions.append("v1-champion")
+        if self.challenger_model is not None:
+            versions.append("v2-challenger")
+        return versions
+
     def predict(self, model_version: str, features: np.ndarray) -> Tuple[List[int], List[float]]:
-        """Run prediction on selected model version."""
+        """Run prediction on selected model version. Fails closed if model is not loaded."""
         import pandas as pd
         df_feat = pd.DataFrame(features, columns=self.feature_names[:features.shape[1]])
 
-        if model_version == "v1-champion" and self.champion_model is not None:
+        if model_version == "v1-champion":
+            if self.champion_model is None:
+                raise RuntimeError("Model version 'v1-champion' is not loaded; refusing synthetic prediction.")
             model = self.champion_model
-            # LightGBM handles DataFrame with column names
-            if hasattr(model, "predict_proba"):
-                probs = model.predict_proba(df_feat)[:, 1]
-            else:
-                probs = np.full(len(features), 0.5)
+            if not hasattr(model, "predict_proba"):
+                raise RuntimeError("Loaded champion model does not support predict_proba().")
+            probs = model.predict_proba(df_feat)[:, 1]
             preds = (probs >= 0.5).astype(int).tolist()
             return preds, [round(float(p), 4) for p in probs]
 
-        elif model_version == "v2-challenger" and self.challenger_model is not None:
+        elif model_version == "v2-challenger":
+            if self.challenger_model is None:
+                raise RuntimeError("Model version 'v2-challenger' is not loaded; refusing synthetic prediction.")
             model = self.challenger_model
             x = df_feat
             if self.scaler is not None:
-                try:
-                    x = self.scaler.transform(df_feat)
-                except Exception:
-                    pass
-            if hasattr(model, "predict_proba"):
-                probs = model.predict_proba(x)[:, 1]
-            else:
-                probs = np.full(len(features), 0.5)
+                x = self.scaler.transform(df_feat)
+            if not hasattr(model, "predict_proba"):
+                raise RuntimeError("Loaded challenger model does not support predict_proba().")
+            probs = model.predict_proba(x)[:, 1]
             preds = (probs >= 0.5).astype(int).tolist()
             return preds, [round(float(p), 4) for p in probs]
 
-        # Fallback simulation if model files not present
-        probs = [round(random.uniform(0.4, 0.65), 4) for _ in range(len(features))]
-        preds = [1 if p >= 0.5 else 0 for p in probs]
-        return preds, probs
+        raise RuntimeError(f"Unknown or unloaded model version '{model_version}'.")
 
 
 def create_kserve_app(
@@ -162,7 +214,7 @@ def create_kserve_app(
     )
 
     reg = registry or ModelRegistry()
-    LOG_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    canary_logger = _build_canary_logger(LOG_FILE_PATH)
 
     @app.get("/v2/health/live")
     def health_live():
@@ -170,16 +222,23 @@ def create_kserve_app(
 
     @app.get("/v2/health/ready")
     def health_ready():
-        return {"status": "ready"}
+        ready = reg.is_ready(champion_weight=champion_weight)
+        payload = {
+            "status": "ready" if ready else "not_ready",
+            "models_loaded": reg.loaded_versions(),
+        }
+        if not ready:
+            return JSONResponse(status_code=503, content=payload)
+        return payload
 
     @app.get("/v2/models/{model_name}")
     def get_model_metadata(model_name: str):
         return {
             "name": model_name,
-            "versions": ["v1-champion", "v2-challenger"],
-            "platform": "kserve_v2_mock",
+            "versions": reg.loaded_versions(),
+            "platform": "kserve_v2",
             "inputs": [
-                {"name": "features", "datatype": "FP64", "shape": [-1, 10]}
+                {"name": "features", "datatype": "FP64", "shape": [-1, len(reg.feature_names)]}
             ],
             "outputs": [
                 {"name": "prediction", "datatype": "INT64", "shape": [-1]},
@@ -189,7 +248,7 @@ def create_kserve_app(
                 "v1-champion": champion_weight,
                 "v2-challenger": round(1.0 - champion_weight, 2),
             },
-            "ready": True,
+            "ready": reg.is_ready(champion_weight=champion_weight),
         }
 
     @app.post("/v2/models/{model_name}/infer", response_model=KServeInferenceResponse)
@@ -206,21 +265,31 @@ def create_kserve_app(
         if raw_arr.ndim == 1:
             raw_arr = raw_arr.reshape(1, -1)
 
-        # Canary Routing: 80% Champion, 20% Challenger
-        u = random.random()
-        selected_version = "v1-champion" if u < champion_weight else "v2-challenger"
+        # In KServe Serverless (Knative), each revision pins KSERVE_MODEL_VERSION so
+        # Knative/Kourier performs native traffic splitting between v1 and v2 pods.
+        pinned_version = os.getenv("KSERVE_MODEL_VERSION", "").strip()
+        if pinned_version in ("v1-champion", "v2-challenger"):
+            selected_version = pinned_version
+        else:
+            # Local single-process fallback: 80% Champion, 20% Challenger
+            u = random.random()
+            selected_version = "v1-champion" if u < champion_weight else "v2-challenger"
 
-        preds, probs = reg.predict(selected_version, raw_arr)
+        try:
+            preds, probs = reg.predict(selected_version, raw_arr)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Inference execution error: {exc}") from exc
         latency_ms = round((time.perf_counter() - t0) * 1000, 3)
 
-        # Log canary routing decision
+        # Log canary routing decision via thread-safe RotatingFileHandler
         log_line = (
             f"{datetime.now(timezone.utc).isoformat()} [CANARY_ROUTER] "
             f"req_id={req_id} model={model_name} version={selected_version} "
-            f"batch_size={len(preds)} latency_ms={latency_ms} pred={preds} prob={probs}\n"
+            f"batch_size={len(preds)} latency_ms={latency_ms} pred={preds} prob={probs}"
         )
-        with open(LOG_FILE_PATH, "a") as f:
-            f.write(log_line)
+        canary_logger.info(log_line)
 
         return KServeInferenceResponse(
             id=req_id,

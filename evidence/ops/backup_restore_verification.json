@@ -1,0 +1,25 @@
+{
+  "timestamp_utc": "2026-12-13T06:26:24.333018+00:00",
+  "isolated_verification": true,
+  "postgres": {
+    "dump_bytes": 22685589,
+    "source_public_tables": 18,
+    "restored_public_tables": 18,
+    "source_iceberg_tables": 8,
+    "restored_iceberg_tables": 8,
+    "parity_verified": true
+  },
+  "minio": {
+    "prefix": "s3://lakehouse/gold/feat_streaming_features_5m/metadata",
+    "backed_up_objects": 41,
+    "restored_objects": 41,
+    "parity_verified": true
+  },
+  "redis": {
+    "keys": 798,
+    "dump_rdb_bytes": 2800599,
+    "aof_dir_present": true
+  },
+  "temp_resources_cleaned_up": true,
+  "all_passed": true
+}

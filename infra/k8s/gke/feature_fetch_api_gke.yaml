@@ -1,0 +1,114 @@
+# ==============================================================================
+# Quant EDAI — GKE Serving Manifest (Standalone, Batch A Hardened)
+# ==============================================================================
+# - Namespace: kserve-inference
+# - Image: Clean Dockerfile.serving pulled from GCP Artifact Registry using
+#          immutable git SHA tag (__IMAGE_TAG__)
+# - Service: type: ClusterIP (production GKE standard, NOT Kind NodePort)
+# - Secrets: REDIS_URL (URL-encoded) & FEATURE_API_KEY injected via K8s Secret
+# - Probes: /health/ready & /health/live exempt from API key auth
+#
+# Deploy via:
+#   bash infra/iac/deploy-gke-demo.sh
+# ==============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kserve-inference
+  labels:
+    project: quant-edai
+    managed-by: iac
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quant-feature-fetch-api
+  namespace: kserve-inference
+  labels:
+    app: quant-feature-fetch-api
+    tier: serving
+    project: quant-edai
+    platform: gke
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: quant-feature-fetch-api
+  template:
+    metadata:
+      labels:
+        app: quant-feature-fetch-api
+        tier: serving
+        platform: gke
+    spec:
+      containers:
+        - name: feature-api
+          image: __ARTIFACT_REPO_URL__/feature-api:__IMAGE_TAG__
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: REDIS_ENABLED
+              value: "1"
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: quant-redis-secret
+                  key: redis_url
+            - name: FEATURE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: quant-redis-secret
+                  key: feature_api_key
+            - name: REDIS_SOCKET_TIMEOUT_SEC
+              value: "1.0"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+            successThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+          resources:
+            # e2-medium allocatable ~940m; hạ request CPU để còn chỗ cho Gateway + UI + Ingress.
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-feature-fetch-api
+  namespace: kserve-inference
+  labels:
+    app: quant-feature-fetch-api
+    project: quant-edai
+spec:
+  type: ClusterIP
+  selector:
+    app: quant-feature-fetch-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

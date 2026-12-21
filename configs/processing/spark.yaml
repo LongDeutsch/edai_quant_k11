@@ -41,8 +41,7 @@ spark:
 
   s3a:
     endpoint: "http://localhost:9000"
-    access_key: "minioadmin"
-    secret_key: "minioadmin"
+    # Credentials are injected via MINIO_ACCESS_KEY/MINIO_SECRET_KEY (or MINIO_ROOT_USER/PASSWORD) in .env
     path_style_access: true
     impl: "org.apache.hadoop.fs.s3a.S3AFileSystem"
 

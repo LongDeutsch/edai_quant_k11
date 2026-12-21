@@ -1,0 +1,275 @@
+{
+  "manifest_version": "1.1.0",
+  "corpus_name": "US_EQUITIES_10K_SEED_CORPUS",
+  "generated_at": "2026-11-26T06:42:33.332354+00:00",
+  "total_documents": 5,
+  "verified_documents": 5,
+  "unverified_documents": 0,
+  "documents": [
+    {
+      "document_id": "doc_AAPL_10-K_ef69b3dc4172",
+      "ticker": "AAPL",
+      "form": "10-K",
+      "company_name": "Apple Inc.",
+      "file_path": "data/sec_filings/AAPL.json",
+      "file_size_bytes": 126895,
+      "content_sha256": "ef69b3dc4172fcd42c627fcd3cfaf72bfb2c066f4afa1b3edf059efe85fa2c23",
+      "sections_present": [
+        "business",
+        "risk_factors",
+        "mda"
+      ],
+      "section_word_counts": {
+        "business": 2975,
+        "risk_factors": 12324,
+        "mda": 2659
+      },
+      "source_identity": "SEC EDGAR Form 10-K seed corpus (verified via SEC submissions & archive HTML)",
+      "raw_json_provenance": {
+        "contains_filed_at": false,
+        "contains_accession": false,
+        "contains_source_uri": false,
+        "keys_in_json": [
+          "business",
+          "form",
+          "mda",
+          "risk_factors",
+          "ticker"
+        ],
+        "missing_provenance_keys": [
+          "filed_at",
+          "accession_number",
+          "source_uri"
+        ]
+      },
+      "sec_archive_provenance": {
+        "cik": "0000320193",
+        "company_name": "Apple Inc.",
+        "accession_number": "0000320193-26-000026",
+        "form": "10-K",
+        "filed_at": "2026-11-03T00:00:00Z",
+        "report_period_end": "2026-09-26",
+        "primary_document": "aapl-20260926.htm",
+        "source_uri": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+        "verification_status": "SEC_ARCHIVE_VERIFIED",
+        "verified_at_utc": "2026-11-26T06:42:27.903217+00:00",
+        "verification_receipt": "evidence/stack_b/sec_source_verification.json",
+        "matched_anchors_count": 6
+      },
+      "provenance_status": "SEC_ARCHIVE_VERIFIED",
+      "manifest_created_at": "2026-11-26T06:42:33.325067+00:00"
+    },
+    {
+      "document_id": "doc_AMZN_10-K_db26e105f406",
+      "ticker": "AMZN",
+      "form": "10-K",
+      "company_name": "AMAZON COM INC",
+      "file_path": "data/sec_filings/AMZN.json",
+      "file_size_bytes": 121976,
+      "content_sha256": "db26e105f4066dc9b7d0422b224ba1c70b729d50ad7fe351aeea05fcc7c7a5b8",
+      "sections_present": [
+        "business",
+        "risk_factors",
+        "mda"
+      ],
+      "section_word_counts": {
+        "business": 1947,
+        "risk_factors": 8774,
+        "mda": 6832
+      },
+      "source_identity": "SEC EDGAR Form 10-K seed corpus (verified via SEC submissions & archive HTML)",
+      "raw_json_provenance": {
+        "contains_filed_at": false,
+        "contains_accession": false,
+        "contains_source_uri": false,
+        "keys_in_json": [
+          "business",
+          "form",
+          "mda",
+          "risk_factors",
+          "ticker"
+        ],
+        "missing_provenance_keys": [
+          "filed_at",
+          "accession_number",
+          "source_uri"
+        ]
+      },
+      "sec_archive_provenance": {
+        "cik": "0001018724",
+        "company_name": "AMAZON COM INC",
+        "accession_number": "0001018724-26-000004",
+        "form": "10-K",
+        "filed_at": "2026-02-06T00:00:00Z",
+        "report_period_end": "2025-12-31",
+        "primary_document": "amzn-20251231.htm",
+        "source_uri": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm",
+        "verification_status": "SEC_ARCHIVE_VERIFIED",
+        "verified_at_utc": "2026-11-26T06:42:29.107842+00:00",
+        "verification_receipt": "evidence/stack_b/sec_source_verification.json",
+        "matched_anchors_count": 3
+      },
+      "provenance_status": "SEC_ARCHIVE_VERIFIED",
+      "manifest_created_at": "2026-11-26T06:42:33.326677+00:00"
+    },
+    {
+      "document_id": "doc_GOOGL_10-K_c34abb289dd5",
+      "ticker": "GOOGL",
+      "form": "10-K",
+      "company_name": "Alphabet Inc.",
+      "file_path": "data/sec_filings/GOOGL.json",
+      "file_size_bytes": 163955,
+      "content_sha256": "c34abb289dd57b9aa28a6ebc24fbc91af0a1807ae506d969680311871d85299b",
+      "sections_present": [
+        "business",
+        "risk_factors",
+        "mda"
+      ],
+      "section_word_counts": {
+        "business": 3559,
+        "risk_factors": 12630,
+        "mda": 7824
+      },
+      "source_identity": "SEC EDGAR Form 10-K seed corpus (verified via SEC submissions & archive HTML)",
+      "raw_json_provenance": {
+        "contains_filed_at": false,
+        "contains_accession": false,
+        "contains_source_uri": false,
+        "keys_in_json": [
+          "business",
+          "form",
+          "mda",
+          "risk_factors",
+          "ticker"
+        ],
+        "missing_provenance_keys": [
+          "filed_at",
+          "accession_number",
+          "source_uri"
+        ]
+      },
+      "sec_archive_provenance": {
+        "cik": "0001652044",
+        "company_name": "Alphabet Inc.",
+        "accession_number": "0001652044-26-000018",
+        "form": "10-K",
+        "filed_at": "2026-02-05T00:00:00Z",
+        "report_period_end": "2025-12-31",
+        "primary_document": "goog-20251231.htm",
+        "source_uri": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+        "verification_status": "SEC_ARCHIVE_VERIFIED",
+        "verified_at_utc": "2026-11-26T06:42:30.122597+00:00",
+        "verification_receipt": "evidence/stack_b/sec_source_verification.json",
+        "matched_anchors_count": 3
+      },
+      "provenance_status": "SEC_ARCHIVE_VERIFIED",
+      "manifest_created_at": "2026-11-26T06:42:33.328604+00:00"
+    },
+    {
+      "document_id": "doc_MSFT_10-K_77c2cde75345",
+      "ticker": "MSFT",
+      "form": "10-K",
+      "company_name": "MICROSOFT CORP",
+      "file_path": "data/sec_filings/MSFT.json",
+      "file_size_bytes": 175155,
+      "content_sha256": "77c2cde753454c01d337f9bbae0cb93a7d10872f698a7709ce6c13a20adf3ef2",
+      "sections_present": [
+        "business",
+        "risk_factors",
+        "mda"
+      ],
+      "section_word_counts": {
+        "business": 5761,
+        "risk_factors": 11654,
+        "mda": 7553
+      },
+      "source_identity": "SEC EDGAR Form 10-K seed corpus (verified via SEC submissions & archive HTML)",
+      "raw_json_provenance": {
+        "contains_filed_at": false,
+        "contains_accession": false,
+        "contains_source_uri": false,
+        "keys_in_json": [
+          "business",
+          "form",
+          "mda",
+          "risk_factors",
+          "ticker"
+        ],
+        "missing_provenance_keys": [
+          "filed_at",
+          "accession_number",
+          "source_uri"
+        ]
+      },
+      "sec_archive_provenance": {
+        "cik": "0000789019",
+        "company_name": "MICROSOFT CORP",
+        "accession_number": "0001193125-26-323660",
+        "form": "10-K",
+        "filed_at": "2026-07-29T00:00:00Z",
+        "report_period_end": "2026-06-30",
+        "primary_document": "msft-20260630.htm",
+        "source_uri": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+        "verification_status": "SEC_ARCHIVE_VERIFIED",
+        "verified_at_utc": "2026-11-26T06:42:31.280541+00:00",
+        "verification_receipt": "evidence/stack_b/sec_source_verification.json",
+        "matched_anchors_count": 3
+      },
+      "provenance_status": "SEC_ARCHIVE_VERIFIED",
+      "manifest_created_at": "2026-11-26T06:42:33.330456+00:00"
+    },
+    {
+      "document_id": "doc_NVDA_10-K_f0d35fd14393",
+      "ticker": "NVDA",
+      "form": "10-K",
+      "company_name": "NVIDIA CORP",
+      "file_path": "data/sec_filings/NVDA.json",
+      "file_size_bytes": 198951,
+      "content_sha256": "f0d35fd14393225d619b79c92668f91ef69074b3117cc02a9fd9d87b0d375653",
+      "sections_present": [
+        "business",
+        "risk_factors",
+        "mda"
+      ],
+      "section_word_counts": {
+        "business": 7040,
+        "risk_factors": 17065,
+        "mda": 5186
+      },
+      "source_identity": "SEC EDGAR Form 10-K seed corpus (verified via SEC submissions & archive HTML)",
+      "raw_json_provenance": {
+        "contains_filed_at": false,
+        "contains_accession": false,
+        "contains_source_uri": false,
+        "keys_in_json": [
+          "business",
+          "form",
+          "mda",
+          "risk_factors",
+          "ticker"
+        ],
+        "missing_provenance_keys": [
+          "filed_at",
+          "accession_number",
+          "source_uri"
+        ]
+      },
+      "sec_archive_provenance": {
+        "cik": "0001045810",
+        "company_name": "NVIDIA CORP",
+        "accession_number": "0001045810-26-000021",
+        "form": "10-K",
+        "filed_at": "2026-02-25T00:00:00Z",
+        "report_period_end": "2026-01-25",
+        "primary_document": "nvda-20260125.htm",
+        "source_uri": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+        "verification_status": "SEC_ARCHIVE_VERIFIED",
+        "verified_at_utc": "2026-11-26T06:42:32.393203+00:00",
+        "verification_receipt": "evidence/stack_b/sec_source_verification.json",
+        "matched_anchors_count": 3
+      },
+      "provenance_status": "SEC_ARCHIVE_VERIFIED",
+      "manifest_created_at": "2026-11-26T06:42:33.332336+00:00"
+    }
+  ]
+}

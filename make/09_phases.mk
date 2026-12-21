@@ -104,10 +104,12 @@ phase6: ## Execute Phase 6: Real-time Paper Trading Simulation & Alpha Dashboard
 	@$(PYTHON) -c 'import json, glob, os; files = sorted([os.path.basename(p) for p in glob.glob("evidence/phase6/*")]); ex = json.load(open("evidence/phase6/paper_trading_execution.json")); lat = json.load(open("evidence/phase6/paper_trading_latency.json")); json.dump({"phase": "phase6", "status": ex.get("status", "PASSED_SIMULATED"), "execution_mode": ex.get("execution_mode", "SIMULATED"), "dataset_id": ex.get("dataset_id"), "model_version": ex.get("model_version"), "feature_source": ex.get("feature_source"), "provenance": ex.get("provenance"), "rubrics_verified": ["M1-38"], "execution_snapshot": ex["execution"], "financials_snapshot": ex["financials"], "latency_p95_ms": lat["p95_ms"], "sla_met": lat["sla_met"], "evidence_files": files}, open("evidence/phase6/phase6_summary.json", "w"), indent=2); print("==> Phase 6 Summary written to evidence/phase6/phase6_summary.json")'
 	@echo "==> Phase 6 completed successfully. Evidence saved to evidence/phase6/"
 
-phase7: ## Execute Phase 7: Agentic AI, RAG Pipeline, MCP Tools & Multi-Agent Fleet (M2-01..M2-25)
-	@echo "Notice: Target '$@' executes Phase 7: LLM, RAG & Multi-Agent Fleet."
-	@echo "Evidence will be stored in evidence/phase7/."
-	@echo "Refer to docs/plan/IMPLEMENTATION_PLAN.md#phase-7-rag--llm--mcp--multi-agent."
+phase7: ## Stack 8 Research Agent — not a complete runtime yet (Implementation A foundation only)
+	@echo "NOT COMPLETE: '$@' does not start LLM, RAG, MCP, or a chatbot."
+	@echo "Implementation A is in source: quant_edai.research_agent (contracts + ports)."
+	@echo "Remaining: Implementation B (LLM/RAG), C (MCP + Single Agent API), D (data + UI)."
+	@echo "Canonical design: domain/quant/03_llm_agent_platform.md"
+	@$(MAKE) research-agent-status
 	@exit 1
 
 phase8 demo:

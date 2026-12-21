@@ -1,0 +1,19 @@
+{
+  "status": "SUCCESS",
+  "run_timestamp": "2026-11-26T08:33:21.105551+00:00",
+  "manifest_documents_count": 5,
+  "bronze_sections_count": 15,
+  "silver_sections_count": 15,
+  "gold_chunks_count": 733,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "embedding_dim": 384,
+  "total_words_indexed": 122679,
+  "provenance_distribution": {
+    "SEC_ARCHIVE_VERIFIED": 733
+  },
+  "output_files": {
+    "bronze": "/tmp/lakehouse_source/bronze/raw_sec_filing_sections.parquet",
+    "silver": "/tmp/lakehouse_source/silver/stg_filing_sections.parquet",
+    "gold": "/tmp/lakehouse_source/gold/feat_document_chunks.parquet"
+  }
+}

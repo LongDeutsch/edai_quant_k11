@@ -1,0 +1,179 @@
+{
+  "receipt_version": "1.0.0",
+  "verified_at_utc": "2026-11-26T06:42:33.322427+00:00",
+  "sec_user_agent": "QuantEDAI-Research-Audit/1.0 (audit@quantedai.local)",
+  "total_filings": 5,
+  "verified_count": 5,
+  "unverified_count": 0,
+  "all_verified": true,
+  "filings": {
+    "AAPL": {
+      "ticker": "AAPL",
+      "file_path": "data/sec_filings/AAPL.json",
+      "local_file_sha256": "ef69b3dc4172fcd42c627fcd3cfaf72bfb2c066f4afa1b3edf059efe85fa2c23",
+      "verified_at_utc": "2026-11-26T06:42:27.903217+00:00",
+      "verification_status": "SEC_ARCHIVE_VERIFIED",
+      "submissions_api_check": {
+        "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+        "http_status": 200,
+        "accession_found": true,
+        "cik": "0000320193",
+        "sec_entity_name": "Apple Inc.",
+        "sec_form": "10-K",
+        "sec_accession_number": "0000320193-26-000026",
+        "sec_filing_date": "2026-11-03",
+        "sec_report_date": "2026-09-26",
+        "sec_primary_document": "aapl-20260926.htm",
+        "metadata_exact_match": true
+      },
+      "primary_document_check": {
+        "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+        "http_status": 200,
+        "anchors_tested": 6,
+        "matched_anchors": [
+          "manufacturing purchase obligations of $89.7 billion",
+          "$82.7 billion payable within 12 months",
+          "September 26, 2026",
+          "Europe includes European countries, as well as India, the Middle",
+          "When developers focus their efforts on these competing platforms, the",
+          "dollar had an unfavorable year-over-year impact on Japan net sales"
+        ],
+        "missing_anchors": [],
+        "all_anchors_matched": true
+      },
+      "errors": []
+    },
+    "AMZN": {
+      "ticker": "AMZN",
+      "file_path": "data/sec_filings/AMZN.json",
+      "local_file_sha256": "db26e105f4066dc9b7d0422b224ba1c70b729d50ad7fe351aeea05fcc7c7a5b8",
+      "verified_at_utc": "2026-11-26T06:42:29.107842+00:00",
+      "verification_status": "SEC_ARCHIVE_VERIFIED",
+      "submissions_api_check": {
+        "url": "https://data.sec.gov/submissions/CIK0001018724.json",
+        "http_status": 200,
+        "accession_found": true,
+        "cik": "0001018724",
+        "sec_entity_name": "AMAZON COM INC",
+        "sec_form": "10-K",
+        "sec_accession_number": "0001018724-26-000004",
+        "sec_filing_date": "2026-02-06",
+        "sec_report_date": "2025-12-31",
+        "sec_primary_document": "amzn-20251231.htm",
+        "metadata_exact_match": true
+      },
+      "primary_document_check": {
+        "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm",
+        "http_status": 200,
+        "anchors_tested": 3,
+        "matched_anchors": [
+          "We believe that the principal competitive factors in our retail",
+          "As we have expanded our international operations, our exposure to",
+          "We intend to invest substantially all of our foreign subsidiary"
+        ],
+        "missing_anchors": [],
+        "all_anchors_matched": true
+      },
+      "errors": []
+    },
+    "GOOGL": {
+      "ticker": "GOOGL",
+      "file_path": "data/sec_filings/GOOGL.json",
+      "local_file_sha256": "c34abb289dd57b9aa28a6ebc24fbc91af0a1807ae506d969680311871d85299b",
+      "verified_at_utc": "2026-11-26T06:42:30.122597+00:00",
+      "verification_status": "SEC_ARCHIVE_VERIFIED",
+      "submissions_api_check": {
+        "url": "https://data.sec.gov/submissions/CIK0001652044.json",
+        "http_status": 200,
+        "accession_found": true,
+        "cik": "0001652044",
+        "sec_entity_name": "Alphabet Inc.",
+        "sec_form": "10-K",
+        "sec_accession_number": "0001652044-26-000018",
+        "sec_filing_date": "2026-02-05",
+        "sec_report_date": "2025-12-31",
+        "sec_primary_document": "goog-20251231.htm",
+        "metadata_exact_match": true
+      },
+      "primary_document_check": {
+        "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+        "http_status": 200,
+        "anchors_tested": 3,
+        "matched_anchors": [
+          "This incrementalism leads to irrelevance over time, especially in technology,",
+          "Hedging programs are also inherently risky and could expose us",
+          "The TAC rates on Google Search & other and Google"
+        ],
+        "missing_anchors": [],
+        "all_anchors_matched": true
+      },
+      "errors": []
+    },
+    "MSFT": {
+      "ticker": "MSFT",
+      "file_path": "data/sec_filings/MSFT.json",
+      "local_file_sha256": "77c2cde753454c01d337f9bbae0cb93a7d10872f698a7709ce6c13a20adf3ef2",
+      "verified_at_utc": "2026-11-26T06:42:31.280541+00:00",
+      "verification_status": "SEC_ARCHIVE_VERIFIED",
+      "submissions_api_check": {
+        "url": "https://data.sec.gov/submissions/CIK0000789019.json",
+        "http_status": 200,
+        "accession_found": true,
+        "cik": "0000789019",
+        "sec_entity_name": "MICROSOFT CORP",
+        "sec_form": "10-K",
+        "sec_accession_number": "0001193125-26-323660",
+        "sec_filing_date": "2026-07-29",
+        "sec_report_date": "2026-06-30",
+        "sec_primary_document": "msft-20260630.htm",
+        "metadata_exact_match": true
+      },
+      "primary_document_check": {
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+        "http_status": 200,
+        "anchors_tested": 3,
+        "matched_anchors": [
+          "Differences in device market demand between developed markets and growth",
+          "Our customers operate complex systems with third-party hardware and software",
+          "Dynamics 365 revenue grew 18% with growth across all workloads."
+        ],
+        "missing_anchors": [],
+        "all_anchors_matched": true
+      },
+      "errors": []
+    },
+    "NVDA": {
+      "ticker": "NVDA",
+      "file_path": "data/sec_filings/NVDA.json",
+      "local_file_sha256": "f0d35fd14393225d619b79c92668f91ef69074b3117cc02a9fd9d87b0d375653",
+      "verified_at_utc": "2026-11-26T06:42:32.393203+00:00",
+      "verification_status": "SEC_ARCHIVE_VERIFIED",
+      "submissions_api_check": {
+        "url": "https://data.sec.gov/submissions/CIK0001045810.json",
+        "http_status": 200,
+        "accession_found": true,
+        "cik": "0001045810",
+        "sec_entity_name": "NVIDIA CORP",
+        "sec_form": "10-K",
+        "sec_accession_number": "0001045810-26-000021",
+        "sec_filing_date": "2026-02-25",
+        "sec_report_date": "2026-01-25",
+        "sec_primary_document": "nvda-20260125.htm",
+        "metadata_exact_match": true
+      },
+      "primary_document_check": {
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+        "http_status": 200,
+        "anchors_tested": 3,
+        "matched_anchors": [
+          "Business Strategies NVIDIA's key strategies that shape our overall business",
+          "The market in China, where our offerings are limited by",
+          "We have critical accounting estimates in the areas of inventories,"
+        ],
+        "missing_anchors": [],
+        "all_anchors_matched": true
+      },
+      "errors": []
+    }
+  }
+}

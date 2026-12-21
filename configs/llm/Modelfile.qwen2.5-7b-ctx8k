@@ -1,0 +1,6 @@
+# Declarative Ollama Modelfile for Stack B LLM Serving
+# Locks runtime context window to 8192 tokens (instead of Qwen2.5 default 32768)
+# to control Apple Silicon Metal KV cache memory while keeping generous headroom
+# for RAG 10-K + MCP tool-calling roundtrips (~2,200 - 3,500 tokens).
+FROM qwen2.5:7b
+PARAMETER num_ctx 8192

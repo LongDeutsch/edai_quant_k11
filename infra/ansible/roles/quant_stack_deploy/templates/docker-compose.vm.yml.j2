@@ -1,0 +1,169 @@
+# ==============================================================================
+# Quant EDAI — Production-Hardened Cloud VM Docker Compose Stack (Batch A)
+# ==============================================================================
+# Rendered by Ansible role: quant_stack_deploy
+# Security & Capacity Guardrails:
+#   - Explicit mem_limit / cpus on all 5 services (~4.8 GB cap < 8 GB VM RAM)
+#   - Postgres, ClickHouse, Kafka bound strictly to 127.0.0.1
+#   - Redis reads requirepass + appendonly from mounted redis.conf (hidden from CLI/inspect)
+#     and binds 127.0.0.1 + VM Private VPC IP ({{ ansible_facts['default_ipv4']['address'] }})
+#   - Feature API enforces FEATURE_API_KEY (exempts /health* probes) & pulls immutable git SHA tag
+# ==============================================================================
+
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: quant_kafka
+    restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 0.75
+    networks:
+      - quant_net
+    ports:
+      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://${KAFKA_EXTERNAL_HOST:-localhost}:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xmx768m -Xms512m"
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 30s
+      retries: 10
+      start_period: 30s
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: quant_kafka_init
+    profiles:
+      - init
+    networks:
+      - quant_net
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: >-
+      /bin/sh -c "set -e;
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market.ticks --partitions 4 --replication-factor 1;
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market.ticks.dlq --partitions 1 --replication-factor 1;
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market.bars.1m --partitions 4 --replication-factor 1;
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market.features.5m --partitions 4 --replication-factor 1;
+      echo 'Kafka streaming topics ready.'"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: quant_postgres
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 0.50
+    networks:
+      - quant_net
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+      POSTGRES_DB: ${POSTGRES_DB:-quant_db}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-quant} -d ${POSTGRES_DB:-quant_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: quant_redis
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.25
+    networks:
+      - quant_net
+    ports:
+      - "127.0.0.1:6379:6379"
+      - "{{ vm_internal_ip | default(ansible_facts['default_ipv4']['address']) }}:6379:6379"
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(sed -n 's/^requirepass \"\\(.*\\)\"$$/\\1/p' /usr/local/etc/redis/redis.conf) redis-cli --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - redis_data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3-alpine
+    container_name: quant_clickhouse
+    restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 0.75
+    networks:
+      - quant_net
+    ports:
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9009:9000"
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-quant}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD required}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+
+  feature-api:
+    image: ${QUANT_FEATURE_API_IMAGE:?QUANT_FEATURE_API_IMAGE required}
+    container_name: quant_feature_api
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.50
+    networks:
+      - quant_net
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "0.0.0.0:{{ quant_feature_api_port }}:8000"
+    environment:
+      REDIS_ENABLED: "1"
+      REDIS_URL: ${REDIS_URL:?REDIS_URL required}
+      FEATURE_API_KEY: ${FEATURE_API_KEY:?FEATURE_API_KEY required}
+      REDIS_SOCKET_TIMEOUT_SEC: "0.5"
+      PYTHONUNBUFFERED: "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+networks:
+  quant_net:
+    name: quant_edai_net
+    driver: bridge
+
+volumes:
+  kafka_data:
+  postgres_data:
+  redis_data:
+  clickhouse_data:

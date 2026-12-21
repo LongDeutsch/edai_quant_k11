@@ -1,0 +1,82 @@
+=== Timestamp: 2026-12-21T06:56:33Z ===
+==> [M2-42] Checking Terraform HCL formatting across infra/terraform...
+terraform -chdir=infra/terraform fmt -check -recursive
+==> [M2-42] Initializing provider offline & validating infra/terraform/environments/prod...
+terraform -chdir=infra/terraform/environments/prod init -backend=false -input=false >/dev/null
+terraform -chdir=infra/terraform/environments/prod validate
+[32m[1mSuccess![0m The configuration is valid.
+[0m
+==> [M2-42] Terraform validation PASSED.
+==> [M2-43] Checking Ansible playbook syntax (site.yml & healthcheck.yml)...
+
+playbook: playbooks/site.yml
+
+playbook: playbooks/healthcheck.yml
+Notice: ansible-lint CLI not installed (optional); ansible-playbook --syntax-check PASSED.
+==> [M2-43] Ansible validation PASSED.
+==> Running Gitleaks staged secret-leak guard...
+bash scripts/security/scan_secrets.sh --staged
+==> Running Gitleaks pre-commit guard on staged changes (zricethezav/gitleaks:v8.21.2)...
+==> No secrets detected in staged changes.
+BATCH_A_SKIP_PHASES=1 bash infra/iac/verify-batch-a.sh
+=== A1. Cloud SDK (google-cloud-cli) trên Ubuntu 22.04 VM ===
+[OK]   A1: common_hardening tự kiểm tra & cài google-cloud-cli idempotent khi thiếu
+
+=== A2. Bảo mật Feature API (:8000) + Terraform Fallback + 401/200 Callers ===
+[OK]   A2: app_allowed_cidrs fallback [var.admin_cidr] + validation chặn 0.0.0.0/0
+[OK]   A2: FastAPI middleware dùng hmac.compare_digest & miễn trừ /health, /health/ready, /health/live
+[OK]   A2: Toàn bộ callers (deploy, healthcheck, make iac-verify, deploy-gke-demo) đều kiểm tra 401/200
+
+=== A3. Độ bền dữ liệu & Quyền tối thiểu GCS Lakehouse ===
+[OK]   A3: GCS Lakehouse bật versioning & chỉ xóa noncurrent (ARCHIVED) versions
+[OK]   A3: VM SA hạ quyền objectViewer, boot disk pd-balanced 40 GB & gắn daily snapshot vào đĩa
+[OK]   A3: State bucket bật --public-access-prevention trong setup-gcp-prereqs.sh
+
+=== A4. Firewall nội bộ VPC chặt theo target_tags ===
+[OK]   A4: Đã xóa rule 0-65535; mở đúng SSH (app+llm), 8000, Redis 6379, Ollama 11434 & ICMP
+
+=== A5. GKE Control Plane Hardening ===
+[OK]   A5: GKE có release_channel (REGULAR), master_authorized_networks (admin_cidr) & deletion_protection var
+
+=== A6. Secret, Immutable Tag, SSH, Capacity & Script Hygiene ===
+[OK]   A6: Redis đọc requirepass từ redis.conf (0600), không lộ CLI lẫn REDIS_PASSWORD trong service env
+[OK]   A6: REDIS_URL đã urlencode & assert chặn đủ placeholder (Postgres, ClickHouse, Redis, API Key, Project)
+[OK]   A6: Đã đặt mem_limit/cpus trên đủ 5 service trong docker-compose.vm.yml.j2
+[OK]   A6: Immutable git SHA tag đi xuyên suốt cả 4 điểm (Makefile -> Ansible -> GKE YAML -> deploy-gke-demo)
+[OK]   A6: SSH accept-new, bỏ eval trong deploy-gke-demo.sh & thêm check zone_matches_region
+[OK]   A6: admin_cidr tự refresh từ IPv4 local trước plan/apply/deploy
+
+=== Bỏ qua Phase 1-5 nested (được gọi từ make iac-check) ===
+
+=== Kết quả Batch A Verification: 15 đạt / 0 chưa đạt ===
+bash infra/iac/verify-batch-b.sh
+=== 1. Kiểm tra tham số hóa AgentGateway (Local Ollama + Cloud OpenAI) ===
+[OK]   infra/agentgateway/config.yaml giữ route local qwen2.5:7b->ctx8k & tách LLM_ROUTE_NAME/LLM_UPSTREAM_MODEL
+[OK]   docker-compose.agentgateway.yml default local Ollama + route qwen2.5:7b-local (không đụng tên qwen2.5:7b)
+
+=== 2. Kiểm tra Chatbot UI độc lập & Dockerfile.dashboard ===
+[OK]   chatbot_app.py độc lập (không chứa OPENAI_API_KEY, không chạm DB localhost) + wrapper page 5
+[OK]   page 5 đặt default local 127.0.0.1 + route qwen2.5:7b (cloud env vẫn override)
+[OK]   Dockerfile.dashboard COPY serving/__init__.py, non-root appuser, entrypoint chatbot_app.py & healthcheck
+
+=== 3. Kiểm tra 3 GKE Manifests (Gateway, Chatbot UI, NGINX Ingress) ===
+[OK]   agentgateway_gke.yaml đủ env cloud, Admin UI 127.0.0.1, Recreate, ClusterIP, probes & non-root 65532
+[OK]   streamlit_ui_gke.yaml dùng immutable tag, đúng DNS liên namespace, không có OPENAI_API_KEY & có probes
+[OK]   ingress_chatbot_gke.yaml có Basic Auth, TLS, limit-rps 30, WebSocket 180s (429 từ Helm controller)
+
+=== 4. Kiểm tra Scripts, Makefile & cleanup Batch B ===
+[OK]   Script executable & bash -n PASS: infra/iac/deploy-llm-gateway-gke.sh
+[OK]   Script executable & bash -n PASS: infra/iac/deploy-chatbot-ui-gke.sh
+[OK]   Script executable & bash -n PASS: infra/iac/deploy-chatbot-ingress-gke.sh
+[OK]   Script executable & bash -n PASS: infra/iac/teardown-ingress-gke.sh
+[OK]   Script executable & bash -n PASS: infra/iac/verify-batch-b.sh
+[OK]   deploy-chatbot-ingress-gke.sh pin Helm 4.15.1, bật 429 và có vòng curl kiểm chứng 429
+[OK]   infra/iac/deploy-gke-demo.sh fail-fast Non-Spot & min_nodes>=1
+[OK]   infra/iac/deploy-llm-gateway-gke.sh fail-fast Non-Spot & min_nodes>=1
+[OK]   infra/iac/deploy-chatbot-ui-gke.sh fail-fast Non-Spot & min_nodes>=1
+[OK]   infra/iac/deploy-chatbot-ingress-gke.sh fail-fast Non-Spot & min_nodes>=1
+[OK]   make/10_iac.mk đủ targets Batch B, iac-check gọi Batch A/B, deploy push image, destroy fail-closed teardown
+[OK]   gcp_cleanup_check.sh quét Forwarding Rule / Target Pool / Backend Service (Load Balancer)
+
+=== Kết quả Batch B Verification: 20 đạt / 0 chưa đạt ===
+==> Full IaC offline check PASSED (Terraform + Ansible + Gitleaks + Batch A/B).

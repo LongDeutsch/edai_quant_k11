@@ -276,6 +276,40 @@ Streamlit Dashboard được chia thành 4 trang chức năng chuyên biệt t�
 
 ---
 
+## 6.1 Stack 8 — Financial Research Agent
+
+Stack 8 **không** chạy trong Fast-Path hay Full-Stack hiện tại. Chưa có LLM server, gateway, registry, hay MCP. Thiết kế bắt buộc là multi-agent trong `domain/quant/03_llm_agent_platform.md`. `research_agent` chỉ là type chưa nối adapter. `make mcp-serve`, `make rag-index`, `make agent-coordinator`, và `make phase7` thất bại vì runtime chưa có.
+
+Kiểm tra foundation:
+
+```bash
+make research-agent-status
+PYTHONPATH=src .venv/bin/pytest tests/unit/test_research_agent_contracts.py -q
+```
+
+---
+
+## 6.2. Runbook Vận Hành Persistent State, Khởi Động Lại & Khôi Phục (Stack A/B Handoff)
+
+Toàn bộ tầng lưu trữ trạng thái phục vụ RAG, Feast và LLM Gateway đã được cấu hình bền vững và tự phục hồi sau restart mà **không cần đồng bộ thủ công**:
+
+1. **Các volume bền vững cốt lõi:**
+   - **Iceberg REST Catalog (`:8181`)**: `JdbcCatalog` lưu metadata bảng tại PostgreSQL (`quant_postgres`, volume `postgres_data`, bảng `public.iceberg_tables`) và các file metadata/data tại MinIO (`s3://lakehouse/`, volume `minio_data`).
+   - **Feast Redis Online Store (`:6379`)**: Bật đồng thời AOF + RDB (`--appendonly yes --appendfsync everysec --save 60 1`, volume `redis_data:/data`), giữ nguyên 733 RAG chunks + 16 mã cổ phiếu sau restart.
+   - **Qdrant Vector DB (`:6333`)**: Lưu trên đĩa tại `~/Desktop/qdrant_storage:/qdrant/storage`, duy trì alias `financial_filings_en_active -> financial_filings_en_v1`.
+   - **AgentGateway (`:3000` / `:15001`)**: Cấu hình tại `infra/agentgateway/config.yaml`, SQLite telemetry tại `infra/agentgateway/data/agentgateway.db`. **Lưu ý bảo mật:** Luôn truyền `GATEWAY_API_KEY` và `ADMIN_UI_API_KEY` qua HTTP header `Authorization: Bearer <KEY>`, tuyệt đối không truyền qua URL query string (`?key=`) để tránh ghi vào access log.
+2. **Trình tự khởi động lại an toàn sau khi reboot máy:**
+   ```bash
+   make up                     # Bật Storage, Kafka, Postgres, Redis (AOF+RDB), Iceberg REST
+   docker start qdrant         # Bật Qdrant Vector DB (:6333)
+   make agentgateway-up        # Bật AgentGateway (:3000 & :15001)
+   make catalog-persistence-verify  # Xác nhận Iceberg, Redis, Qdrant, Retrieval & Auth nhất quán
+   ```
+3. **Hành vi khi Iceberg REST Catalog gặp sự cố (Fail-Closed):**
+   - Khi `quant_iceberg_rest` dừng hoạt động, `/v1/retrieval/ready` sẽ chủ động báo `snapshot_consistent: false` và `live_iceberg_snapshot_id: null` (không fail-open). Ngay khi `quant_iceberg_rest` khởi động lại (~1s), hệ thống tự phục hồi về `snapshot_consistent: true` mà không cần chạy `rag-iceberg-sync`.
+
+---
+
 ## 7. Liên kết Tài liệu Kiến trúc Chi tiết
 
 Để tìm hiểu sâu hơn về thiết kế kỹ thuật của từng thành phần, vui lòng tham khảo các tài liệu chuyên sâu:

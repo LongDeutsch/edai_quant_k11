@@ -1,8 +1,8 @@
 {
   "engine": "clickhouse_live",
   "mode": "integration",
-  "dataset_id": "ds_canonical_4y_eval_s05",
-  "source_root": "/tmp/lakehouse_source/runs/ds_canonical_4y_eval_s05",
+  "dataset_id": "ds_canonical_4y_pilot",
+  "source_root": "/tmp/lakehouse_source/runs/ds_canonical_4y_pilot",
   "host": "clickhouse",
   "port": 8123,
   "hosts_probed": [
@@ -12,7 +12,8 @@
   "tables_requested": [
     "dim_companies",
     "market_daily_ohlcv",
-    "feat_technical_indicators"
+    "feat_technical_indicators",
+    "market_intraday_bars"
   ],
   "smoke_cap": {
     "active": false,
@@ -23,7 +24,7 @@
       "rows": 32,
       "rows_read": 32,
       "unique_keys": 32,
-      "source": "/tmp/lakehouse_source/runs/ds_canonical_4y_eval_s05/gold_dim_companies/dim_companies.parquet",
+      "source": "/tmp/lakehouse_source/runs/ds_canonical_4y_pilot/gold_dim_companies/dim_companies.parquet",
       "source_zone": "gold",
       "schema_alignment": {
         "filled": [],
@@ -34,8 +35,8 @@
       "status": "SYNCED",
       "rows_inserted": 32,
       "queryback": {
-        "table_rows_before": 353,
-        "table_rows_after": 385,
+        "table_rows_before": 385,
+        "table_rows_after": 417,
         "dataset_rows_final": 32,
         "expected_unique_keys": 32,
         "reconciled": true
@@ -45,7 +46,7 @@
       "rows": 16704,
       "rows_read": 16704,
       "unique_keys": 16704,
-      "source": "/tmp/lakehouse_source/runs/ds_canonical_4y_eval_s05/gold_market_bars_daily",
+      "source": "/tmp/lakehouse_source/runs/ds_canonical_4y_pilot/gold_market_bars_daily",
       "source_zone": "gold",
       "schema_alignment": {
         "filled": [
@@ -54,9 +55,9 @@
           "version=1"
         ],
         "dropped": [
-          "created_at",
           "dataset_id",
           "exchange",
+          "ingestion_timestamp",
           "market_regime",
           "trade_id"
         ],
@@ -77,7 +78,7 @@
       "rows": 16704,
       "rows_read": 16704,
       "unique_keys": 16704,
-      "source": "/tmp/lakehouse_source/runs/ds_canonical_4y_eval_s05/gold_features/feat_ticker_technical_indicators.parquet",
+      "source": "/tmp/lakehouse_source/runs/ds_canonical_4y_pilot/gold_features/feat_ticker_technical_indicators.parquet",
       "source_zone": "gold",
       "schema_alignment": {
         "filled": [],
@@ -93,15 +94,46 @@
       "status": "SYNCED",
       "rows_inserted": 16704,
       "queryback": {
-        "table_rows_before": 65508,
-        "table_rows_after": 82212,
+        "table_rows_before": 82212,
+        "table_rows_after": 98916,
         "dataset_rows_final": 16704,
         "expected_unique_keys": 16704,
         "reconciled": true
       }
+    },
+    "market_intraday_bars": {
+      "rows": 6449,
+      "rows_read": 79301,
+      "unique_keys": 6449,
+      "source": "/tmp/lakehouse_source/runs/ds_canonical_4y_pilot/gold_market_bars_1m",
+      "source_zone": "gold",
+      "schema_alignment": {
+        "filled": [
+          "created=now",
+          "version=1"
+        ],
+        "dropped": [
+          "bar_id",
+          "bar_timestamp",
+          "dataset_id",
+          "trade_date"
+        ],
+        "missing_required": [],
+        "rows_dropped_invalid": 0,
+        "rows_excluded_non_trading": 72852
+      },
+      "status": "SYNCED",
+      "rows_inserted": 6449,
+      "queryback": {
+        "table_rows_before": 468172,
+        "table_rows_after": 474621,
+        "dataset_rows_final": 6449,
+        "expected_unique_keys": 6449,
+        "reconciled": true
+      }
     }
   },
-  "generated_at": "2026-11-14T01:15:18.136485+00:00",
+  "generated_at": "2026-12-16T00:48:27.410693+00:00",
   "status": "SUCCESS",
   "execution_mode": "LIVE"
 }

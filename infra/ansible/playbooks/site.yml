@@ -1,0 +1,34 @@
+# ==============================================================================
+# Quant EDAI — Main Site Playbook (3 Idempotent Roles)
+# ==============================================================================
+# Usage (from infra/ansible/):
+#   ansible-playbook playbooks/site.yml --vault-password-file ~/iac-secrets/ansible-vault-pass
+#   # Or interactive prompt:
+#   ansible-playbook playbooks/site.yml --ask-vault-pass
+#   # Re-run to verify idempotency (expect changed=0, failed=0):
+#   ansible-playbook playbooks/site.yml --vault-password-file ~/iac-secrets/ansible-vault-pass
+# ==============================================================================
+
+- name: Harden VM, install Docker CE, and deploy Quant EDAI serving stack
+  hosts: quant_servers
+  become: true
+
+  pre_tasks:
+    - name: Check if encrypted vault.yml exists on control node
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../group_vars/vault.yml"
+      delegate_to: localhost
+      become: false
+      register: quant_vault_file
+      changed_when: false
+
+    - name: Load Ansible Vault secrets from group_vars/vault.yml
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../group_vars/vault.yml"
+      when: quant_vault_file.stat.exists
+      no_log: true
+
+  roles:
+    - common_hardening
+    - docker_install
+    - quant_stack_deploy

@@ -31,21 +31,22 @@ import pandas as pd
 
 logger = logging.getLogger("DashboardService")
 
+from quant_edai.common.secrets import get_clickhouse_credentials, get_env_secret, get_postgres_url
+
 # ==============================================================================
 # Configuration & Connection Helpers
 # ==============================================================================
-CH_HOST = os.getenv("CLICKHOUSE_HOST", "localhost")
-CH_PORT = os.getenv("CLICKHOUSE_PORT", "8123")
-CH_USER = os.getenv("CLICKHOUSE_USER", "quant")
-CH_PASS = os.getenv("CLICKHOUSE_PASSWORD", "quant_password")
-CH_DB = os.getenv("CLICKHOUSE_DB", "quant_dw")
+CH_HOST = get_env_secret("CLICKHOUSE_HOST", default="localhost") or "localhost"
+CH_PORT = get_env_secret("CLICKHOUSE_PORT", default="8123") or "8123"
+CH_USER, CH_PASS = get_clickhouse_credentials(required=False)
+CH_DB = get_env_secret("CLICKHOUSE_DB", default="quant_dw") or "quant_dw"
 
-PG_HOST = os.getenv("POSTGRES_HOST", "localhost")
-PG_PORT = int(os.getenv("POSTGRES_PORT", "5432"))
-PG_USER = os.getenv("POSTGRES_USER", "quant")
-PG_PASS = os.getenv("POSTGRES_PASSWORD", "quant_password")
-PG_DB = os.getenv("POSTGRES_DB", "quant_db")
-PG_URL = f"postgresql://{PG_USER}:{PG_PASS}@{PG_HOST}:{PG_PORT}/{PG_DB}"
+PG_HOST = get_env_secret("POSTGRES_HOST", default="localhost") or "localhost"
+PG_PORT = int(get_env_secret("POSTGRES_PORT", default="5432") or "5432")
+PG_USER = get_env_secret("POSTGRES_USER", default="quant") or "quant"
+PG_PASS = get_env_secret("POSTGRES_PASSWORD", default="") or ""
+PG_DB = get_env_secret("POSTGRES_DB", default="quant_db") or "quant_db"
+PG_URL = get_postgres_url(required=False) or ""
 
 REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))

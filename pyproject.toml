@@ -41,8 +41,7 @@ kafka = [
 ml = [
     "redis>=5.0.0",
     "fastapi>=0.100.0",
-    "httpx>=0.27.0",
-    "httpx2>=2.0.0",
+    "httpx[http2]>=0.27.0",
     "uvicorn>=0.20.0",
     "scikit-learn>=1.3.0",
     "scipy>=1.11.0",
@@ -51,6 +50,11 @@ ml = [
     "feast>=0.35.0",
     "streamlit>=1.30.0",
     "plotly>=5.15.0",
+    "pyiceberg[pyiceberg-core]>=0.7.0",
+    "mcp>=1.0.0",
+]
+kfp = [
+    "kfp>=2.7.0",
 ]
 
 [tool.pytest.ini_options]
@@ -67,3 +71,38 @@ markers = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.coverage.run]
+branch = false
+include = [
+    "src/quant_edai/serving/api_feature_fetch.py",
+    "src/quant_edai/ml/drift_api.py",
+    "src/quant_edai/quant/metrics.py",
+]
+omit = [
+    "*/__init__.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "def main\\(",
+    "except ImportError:",
+]
+
+[tool.mutmut]
+source_paths = ["src/quant_edai"]
+only_mutate = [
+    "src/quant_edai/serving/api_feature_fetch.py",
+]
+do_not_mutate_patterns = [
+    "logger\\.(info|warning|debug|error)",
+    "logging\\.basicConfig",
+]
+pytest_add_cli_args = ["-o", "addopts=-q"]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_ep_bva.py",
+]
+mutate_only_covered_lines = true

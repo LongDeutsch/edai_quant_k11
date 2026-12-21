@@ -1,0 +1,52 @@
+{
+  "artifact_repo_url": {
+    "sensitive": false,
+    "type": "string",
+    "value": "asia-southeast1-docker.pkg.dev/my-k8s-lab-2026-516613/quant-edai"
+  },
+  "gke_cluster_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "quant-edai-gke"
+  },
+  "gke_get_credentials_cmd": {
+    "sensitive": false,
+    "type": "string",
+    "value": "gcloud container clusters get-credentials quant-edai-gke --zone asia-southeast1-b --project my-k8s-lab-2026-516613"
+  },
+  "lakehouse_bucket": {
+    "sensitive": false,
+    "type": "string",
+    "value": "my-k8s-lab-2026-516613-quant-lakehouse"
+  },
+  "ssh_user": {
+    "sensitive": false,
+    "type": "string",
+    "value": "nguyenbuihoanglong"
+  },
+  "subnet_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "quant-edai-subnet"
+  },
+  "vm_external_ip": {
+    "sensitive": false,
+    "type": "string",
+    "value": "136.85.44.211"
+  },
+  "vm_internal_ip": {
+    "sensitive": false,
+    "type": "string",
+    "value": "10.10.0.13"
+  },
+  "vm_service_account": {
+    "sensitive": false,
+    "type": "string",
+    "value": "quant-edai-vm-sa@my-k8s-lab-2026-516613.iam.gserviceaccount.com"
+  },
+  "vpc_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "quant-edai-vpc"
+  }
+}

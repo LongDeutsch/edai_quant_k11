@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway
+  namespace: quant-system
+  labels:
+    app.kubernetes.io/name: agentgateway
+    app.kubernetes.io/component: data-plane-service
+    app.kubernetes.io/part-of: quant-edai
+    quant-edai.io/stack: stack-b
+    quant-edai.io/phase: b2.2
+spec:
+  # In hybrid development (kagent pod in K8s, AgentGateway in Docker/host),
+  # ExternalName or Endpoints bridges cluster DNS to the host gateway.
+  # When AgentGateway runs directly in K8s (Stack C), type changes to ClusterIP with pod selector.
+  type: ExternalName
+  externalName: host.docker.internal
+  ports:
+    - name: http-data-plane
+      port: 3000
+      targetPort: 3000
+      protocol: TCP

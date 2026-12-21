@@ -11,7 +11,9 @@ import json
 import logging
 import os
 from pathlib import Path
+from typing import Any
 
+from airflow_config import get_dag_param
 from quant_paths import repo_path, repo_root
 
 logger = logging.getLogger("DP1_Raw_Ingestion")
@@ -25,14 +27,6 @@ default_args = {
     "retry_delay": timedelta(minutes=1),
     "execution_timeout": timedelta(minutes=15),
 }
-
-
-def get_dag_param(kwargs: dict, key: str, default: Any = None) -> Any:
-    """Extract runtime parameter prioritizing dag_run.conf over os.environ."""
-    dag_run = kwargs.get("dag_run")
-    if dag_run and getattr(dag_run, "conf", None) and key in dag_run.conf:
-        return dag_run.conf[key]
-    return os.environ.get(key, default)
 
 
 def _dataset_root(kwargs: dict | None = None) -> str:
@@ -97,11 +91,13 @@ try:
         schedule_interval="@daily",
         start_date=datetime(2026, 1, 1),
         catchup=False,
+        max_active_runs=1,
         tags=["phase3", "bronze", "ingestion", "gx"],
     ) as dag:
         ingest_task = PythonOperator(
             task_id="ingest_external_source",
             python_callable=task_ingest_external_source,
+            pool="serving_sync_pool",
         )
 
         quality_task = PythonOperator(

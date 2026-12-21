@@ -1,0 +1,41 @@
+# ==============================================================================
+# Quant EDAI — Global Non-Secret Configuration for Ansible Roles (Batch A)
+# ==============================================================================
+# Sensitive secrets (vault_postgres_password, vault_clickhouse_password,
+# vault_redis_password, vault_feature_api_key) MUST live in group_vars/vault.yml
+# (encrypted via ansible-vault, ignored by Git). See group_vars/vault.yml.example.
+# ==============================================================================
+
+quant_app_dir: /opt/quant_edai
+quant_region: asia-southeast1
+quant_admin_cidr: "{{ lookup('env', 'ADMIN_CIDR') | default('', true) }}"
+
+# OS Hardening & Swap
+quant_swap_size_mb: 2048
+quant_feature_api_port: 8000
+
+# Docker Daemon Log Rotation (prevents disk exhaustion)
+quant_docker_log_max_size: "10m"
+quant_docker_log_max_file: "3"
+
+# Stack Service Accounts / Non-Secret Defaults
+quant_postgres_user: quant
+quant_postgres_db: quant_db
+quant_clickhouse_user: quant
+quant_kafka_external_host: localhost
+
+# Serving Image (immutable git SHA injected via IAC_IMAGE_TAG / -e quant_feature_api_tag=...)
+quant_gcp_project: "{{ lookup('env', 'PROJECT_ID') | default('your-gcp-project-id', true) }}"
+quant_artifact_repo: "{{ quant_region }}-docker.pkg.dev/{{ quant_gcp_project }}/quant-edai"
+quant_feature_api_tag: "{{ lookup('env', 'IAC_IMAGE_TAG') | default('UNSET_IMAGE_TAG', true) }}"
+quant_feature_api_image: "{{ quant_artifact_repo }}/feature-api:{{ quant_feature_api_tag }}"
+
+quant_lakehouse_bucket: "{{ quant_gcp_project }}-quant-lakehouse"
+quant_gold_parquet_object: "gold_features/feat_ticker_technical_indicators.parquet"
+
+# Idempotent GCS -> Redis bootstrap control
+# Set -e force_bootstrap=true to force re-materialization even when Redis DBSIZE > 0
+force_bootstrap: false
+
+# Verification ticker for live API data check (GET /v1/features/<ticker>)
+quant_verify_ticker: AAPL

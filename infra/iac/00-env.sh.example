@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Quant EDAI — IaC Phase 0 Environment Variables (Template)
+# ==============================================================================
+# Cách dùng:
+#   1. Copy thành file local (đã được .gitignore chặn commit):
+#        cp infra/iac/00-env.sh.example infra/iac/00-env.sh
+#   2. Điền PROJECT_ID thật của bạn (lấy bằng: gcloud config get-value project)
+#   3. Nạp biến vào terminal hiện tại:
+#        source infra/iac/00-env.sh
+# ==============================================================================
+
+export PROJECT_ID="your-gcp-project-id"
+export REGION="asia-southeast1"
+export ZONE="asia-southeast1-b"
+
+# Service Account quyền tối thiểu (roles/compute.viewer) cho Ansible Dynamic Inventory
+export ANSIBLE_SA_NAME="quant-ansible-inv-sa"
+export SA_KEY_PATH="$HOME/iac-secrets/quant-ansible-inv-sa.json"
+
+# Cặp khóa SSH Ed25519 dùng cho Ansible SSH vào Compute Engine VM
+export SSH_KEY_PATH="$HOME/.ssh/id_ed25519"
+
+# GCS Bucket lưu Terraform Remote State (bật versioning + uniform bucket-level access)
+export TF_STATE_BUCKET="${PROJECT_ID}-quant-tf-state"
+
+echo "Đã nạp biến môi trường IaC (Quant EDAI - Phase 0):"
+echo "  PROJECT_ID      = ${PROJECT_ID}"
+echo "  REGION / ZONE   = ${REGION} / ${ZONE}"
+echo "  ANSIBLE_SA_NAME = ${ANSIBLE_SA_NAME}"
+echo "  SA_KEY_PATH     = ${SA_KEY_PATH}"
+echo "  SSH_KEY_PUB     = ${SSH_KEY_PATH}.pub"
+echo "  TF_STATE_BUCKET = gs://${TF_STATE_BUCKET}"

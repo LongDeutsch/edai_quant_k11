@@ -1,0 +1,30 @@
+services:
+  agentgateway:
+    image: cr.agentgateway.dev/agentgateway:v1.7.0
+    container_name: quant_agentgateway
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.75
+    ports:
+      # Data Plane for LLM traffic
+      - "3000:3000"
+      # Admin UI Gateway strictly bound to loopback 127.0.0.1 on host
+      - "127.0.0.1:15001:15001"
+    environment:
+      - GATEWAY_API_KEY=${GATEWAY_API_KEY:?GATEWAY_API_KEY environment variable required}
+      - ADMIN_UI_API_KEY=${ADMIN_UI_API_KEY:?ADMIN_UI_API_KEY environment variable required}
+      - SESSION_KEY=${SESSION_KEY:?SESSION_KEY environment variable required}
+      - ADMIN_UI_BIND_ADDR=${ADMIN_UI_BIND_ADDR:-0.0.0.0}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      # Local defaults keep the parameterized route on Ollama without colliding
+      # with the hardcoded qwen2.5:7b route. Cloud/.env can override to gpt-4o-mini.
+      - LLM_ROUTE_NAME=${LLM_ROUTE_NAME:-qwen2.5:7b-local}
+      - LLM_UPSTREAM_MODEL=${LLM_UPSTREAM_MODEL:-qwen2.5:7b-ctx8k}
+      - LLM_BASE_URL=${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      - LLM_UPSTREAM_API_KEY=${LLM_UPSTREAM_API_KEY:-ollama-local}
+    volumes:
+      - ./agentgateway/config.yaml:/config/config.yaml:ro
+      - ./agentgateway/data:/config/data:rw
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["-f", "/config/config.yaml"]

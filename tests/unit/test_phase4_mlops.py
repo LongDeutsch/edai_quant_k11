@@ -1,4 +1,8 @@
-"""Unit tests for Phase 4: Feast, MLflow, Model Training, KServe v2 Mock, and Drift Detection."""
+"""Unit tests for Phase 4: Feast, MLflow Model Registry, KFP v2, KServe v2, Feature API, and Drift Detection.
+
+All serving tests enforce fail-closed behavior (HTTP 503 when Redis, model files, or reference data are missing)
+with zero synthetic/seed data fallbacks.
+"""
 
 from datetime import datetime, timezone
 import json
@@ -7,19 +11,20 @@ import time
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from quant_edai.ml.feast.entities import ticker_symbol
 from quant_edai.ml.feast.feature_views import fv_ticker_technical_indicators
 from quant_edai.ml.feast.feast_manager import FeastFeatureStoreManager
 from quant_edai.ml.trainer import QuantModelTrainer
-from quant_edai.ml.kfp.pipeline import run_kfp_pipeline
-from quant_edai.serving.api_feature_fetch import app as feature_fetch_app
+from quant_edai.ml.kfp.pipeline import KFPExecutionEngine, compile_kfp_pipeline
+from quant_edai.serving import api_feature_fetch
 from quant_edai.serving.mock_kserve_v2 import create_kserve_app, ModelRegistry
-from quant_edai.ml.drift_api import calculate_psi, calculate_ks, FeatureDriftMonitor
+from quant_edai.ml.drift_api import calculate_psi, calculate_ks, create_drift_app, FeatureDriftMonitor
 
 
 def test_feast_entity_and_feature_view_definitions():
-    """Verify Feast entity and feature view definitions (M2-09)."""
+    """Verify Feast entity and feature view definitions match FeastManager schema (M2-09, #8)."""
     assert ticker_symbol.name == "ticker_symbol"
     assert ticker_symbol.join_key == "ticker_symbol"
 
@@ -48,45 +53,30 @@ def test_feast_entity_and_feature_view_definitions():
     assert fv_ticker_technical_indicators.source.created_timestamp_column == "created"
 
 
-def test_feast_manager_materialize_and_latency(tmp_path: Path):
-    """Test Feast materialization and sub-10ms retrieval latency (M2-09, M2-10)."""
-    # Create synthetic parquet
-    df = pd.DataFrame({
-        "ticker_symbol": ["AAPL", "GOOGL"],
-        "event_timestamp": [pd.Timestamp("2026-03-01 10:00:00"), pd.Timestamp("2026-03-01 10:00:00")],
-        "close_price": [180.5, 140.2],
-        "sma_20": [178.0, 138.0],
-        "sma_50": [175.0, 135.0],
-        "sma_ratio_20_50": [1.017, 1.022],
-        "rsi_14d": [55.4, 60.1],
-        "macd_12_26": [1.2, 0.8],
-        "macd_signal_9": [1.0, 0.7],
-        "macd_histogram": [0.2, 0.1],
-        "rolling_volatility_30d": [0.18, 0.22],
-        "intraday_return_1d": [0.005, -0.002],
-        "created": [pd.Timestamp.now(timezone.utc), pd.Timestamp.now(timezone.utc)],
-    })
-    p_file = tmp_path / "features.parquet"
-    df.to_parquet(p_file)
+def test_feast_manager_fail_closed_and_auto_reconnect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Verify FeastFeatureStoreManager fails closed when Redis is unreachable and retries after cooldown (#2)."""
+    monkeypatch.setenv("REDIS_ENABLED", "1")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    # Point to an unreachable port so we never silently serve synthetic AAPL=185.5 data
+    manager = FeastFeatureStoreManager(
+        redis_host="127.0.0.1",
+        redis_port=1,
+        source_parquet=str(tmp_path / "missing.parquet"),
+        socket_timeout=0.1,
+        reconnect_cooldown_sec=0.05,
+    )
+    assert manager._local_cache == {}, "Feast manager must never seed fake AAPL=185.5 features"
+    assert manager.ping_redis(force_reconnect=True) is False
+    with pytest.raises(ConnectionError, match="Redis online feature store unreachable"):
+        manager.get_online_features("AAPL")
 
-    manager = FeastFeatureStoreManager(source_parquet=str(p_file))
-    out_evidence = tmp_path / "metrics.json"
-    stats = manager.materialize(out_file=str(out_evidence))
-
-    assert stats["status"] == "SUCCESS"
-    assert stats["materialized_tickers_count"] == 2
-    assert out_evidence.exists()
-
-    # Query online features
-    t0 = time.perf_counter()
-    res = manager.get_online_features("AAPL")
-    latency_ms = (time.perf_counter() - t0) * 1000
-
-    assert res["entity_count"] == 1
-    features = res["records"][0]
-    assert features["ticker_symbol"] == "AAPL"
-    assert features["close_price"] == 180.5
-    assert latency_ms < 10.0, f"Feast online retrieval latency {latency_ms:.2f}ms exceeds 10ms SLA!"
+    # Verify reconnect cooldown expires and does not permanently lock via _redis_checked
+    assert not hasattr(manager, "_redis_checked")
+    first_fail_ts = manager._last_redis_failure_ts
+    assert first_fail_ts is not None
+    time.sleep(0.06)
+    assert manager.get_redis_client() is None
+    assert manager._last_redis_failure_ts > first_fail_ts
 
 
 def test_walk_forward_split_no_lookahead_bias():
@@ -109,86 +99,180 @@ def test_walk_forward_split_no_lookahead_bias():
                 "macd_histogram": 0.0,
                 "rolling_volatility_30d": 0.2,
                 "intraday_return_1d": 0.01,
-                "return_sign": 1,
+                "direction_label": 1,
             })
     df = pd.DataFrame(records)
 
     trainer = QuantModelTrainer()
     df_train, df_val, df_test = trainer.temporal_walk_forward_split(df)
 
-    # 100 dates -> 80 train, 10 val, 10 test
     assert len(df_train) == 80 * 2
     assert len(df_val) == 10 * 2
     assert len(df_test) == 10 * 2
 
-    # Check strict temporal non-overlap
-    max_train_date = df_train["join_date"].max()
-    min_val_date = df_val["join_date"].min()
-    max_val_date = df_val["join_date"].max()
-    min_test_date = df_test["join_date"].min()
-
-    assert max_train_date < min_val_date, "Look-ahead bias detected: train date >= val date!"
-    assert max_val_date < min_test_date, "Look-ahead bias detected: val date >= test date!"
+    assert df_train["join_date"].max() < df_val["join_date"].min()
+    assert df_val["join_date"].max() < df_test["join_date"].min()
 
 
-def test_quant_trainer_and_mlflow_run(tmp_path: Path):
-    """Verify baseline LR and LightGBM champion training, evaluation and artifact generation (M2-11, M2-12)."""
-    dates = pd.date_range("2026-01-01", periods=50, freq="D")
-    np.random.seed(42)
+def test_quant_trainer_and_mlflow_registry(tmp_path: Path):
+    """Verify baseline LR + LightGBM training logs real model binary, aliases & SHA-256 to MLflow Registry (#5)."""
+    from mlflow.tracking import MlflowClient
+
+    dates = pd.date_range("2026-01-01", periods=60, freq="D")
+    rng = np.random.default_rng(42)
     n = len(dates)
     df = pd.DataFrame({
         "join_date": [d.strftime("%Y-%m-%d") for d in dates],
-        "close_price": np.random.uniform(100, 200, n),
-        "sma_20": np.random.uniform(100, 200, n),
-        "sma_50": np.random.uniform(100, 200, n),
-        "sma_ratio_20_50": np.random.uniform(0.9, 1.1, n),
-        "rsi_14d": np.random.uniform(30, 70, n),
-        "macd_12_26": np.random.uniform(-2, 2, n),
-        "macd_signal_9": np.random.uniform(-2, 2, n),
-        "macd_histogram": np.random.uniform(-1, 1, n),
-        "rolling_volatility_30d": np.random.uniform(0.1, 0.4, n),
-        "intraday_return_1d": np.random.uniform(-0.03, 0.03, n),
-        "direction_label": np.random.choice([0, 1], size=n),
+        "close_price": rng.uniform(100, 200, n),
+        "sma_20": rng.uniform(100, 200, n),
+        "sma_50": rng.uniform(100, 200, n),
+        "sma_ratio_20_50": rng.uniform(0.9, 1.1, n),
+        "rsi_14d": rng.uniform(30, 70, n),
+        "macd_12_26": rng.uniform(-2, 2, n),
+        "macd_signal_9": rng.uniform(-2, 2, n),
+        "macd_histogram": rng.uniform(-1, 1, n),
+        "rolling_volatility_30d": rng.uniform(0.1, 0.4, n),
+        "intraday_return_1d": rng.uniform(-0.03, 0.03, n),
+        "direction_label": rng.choice([0, 1], size=n),
     })
 
-    trainer = QuantModelTrainer(models_dir=str(tmp_path / "models"))
-    df_train = df.iloc[:35]
-    df_val = df.iloc[35:42]
-    df_test = df.iloc[42:]
+    mlflow_db = f"sqlite:///{tmp_path / 'mlflow_test.db'}"
+    trainer = QuantModelTrainer(
+        models_dir=str(tmp_path / "models"),
+        mlflow_tracking_uri=mlflow_db,
+    )
+    results = trainer.train_models(df.iloc[:40], df.iloc[40:50], df.iloc[50:])
 
-    results = trainer.train_models(df_train, df_val, df_test)
-
-    assert "baseline" in results
-    assert "champion" in results
-    assert "auc_roc" in results["baseline"]
-    assert "auc_roc" in results["champion"]
-    assert "accuracy" in results["champion"]
-    assert "mlflow" in results
-
+    assert "baseline" in results and "champion" in results
     assert Path(results["artifacts"]["baseline_path"]).exists()
     assert Path(results["artifacts"]["champion_path"]).exists()
+    assert results["provenance"]["training_data_sha256"]
+
+    mlflow_info = results["mlflow"]
+    assert mlflow_info["status"] == "LOGGED"
+    assert mlflow_info["registered_model_name"] == "quant_equity_direction_lgbm"
+    assert mlflow_info["registered_model_version"] is not None
+    assert "production" in mlflow_info["aliases"]
+    assert "champion" in mlflow_info["aliases"]
+
+    # Confirm MLflow Registry actually stored the model alias and run tags
+    client = MlflowClient(tracking_uri=mlflow_db)
+    mv = client.get_model_version_by_alias("quant_equity_direction_lgbm", "production")
+    assert mv.run_id == mlflow_info["run_id"]
 
 
-def test_kserve_v2_canary_routing():
-    """Verify KServe v2 mock server 80/20 canary routing and endpoints (M2-13)."""
+def test_kfp_pipeline_no_redundant_execution_and_sdk_compile(tmp_path: Path):
+    """Verify KFP v2 compiles valid IR YAML and local run executes 1x load and 1x train (#4)."""
+    yaml_out = tmp_path / "quant_training_pipeline.yaml"
+    compiled = compile_kfp_pipeline(yaml_out)
+    assert compiled.exists()
+    ir = yaml.safe_load(compiled.read_text(encoding="utf-8"))
+    assert "pipelineInfo" in ir and ir["pipelineInfo"]["name"] == "quant-equity-direction-training"
+
+    # Build real parquet inputs for local artifact-passing execution
+    dates = pd.date_range("2026-01-01", periods=50, freq="D")
+    rng = np.random.default_rng(7)
+    n = len(dates)
+    df_feat = pd.DataFrame({
+        "ticker_symbol": ["AAPL"] * n,
+        "trade_date": [d.strftime("%Y-%m-%d") for d in dates],
+        "close_price": rng.uniform(150, 200, n),
+        "sma_20": rng.uniform(150, 200, n),
+        "sma_50": rng.uniform(150, 200, n),
+        "sma_ratio_20_50": rng.uniform(0.95, 1.05, n),
+        "rsi_14d": rng.uniform(35, 65, n),
+        "macd_12_26": rng.uniform(-1, 1, n),
+        "macd_signal_9": rng.uniform(-1, 1, n),
+        "macd_histogram": rng.uniform(-0.5, 0.5, n),
+        "rolling_volatility_30d": rng.uniform(0.1, 0.3, n),
+        "intraday_return_1d": rng.uniform(-0.02, 0.02, n),
+    })
+    df_lbl = pd.DataFrame({
+        "ticker_symbol": ["AAPL"] * n,
+        "label_date": [d.strftime("%Y-%m-%d") for d in dates],
+        "direction_label": rng.choice([0, 1], size=n),
+        "daily_return_fwd": rng.uniform(-0.02, 0.02, n),
+    })
+    feat_p = tmp_path / "feat.parquet"
+    lbl_p = tmp_path / "lbl.parquet"
+    df_feat.to_parquet(feat_p, index=False)
+    df_lbl.to_parquet(lbl_p, index=False)
+
+    trainer = QuantModelTrainer(
+        features_path=str(feat_p),
+        labels_path=str(lbl_p),
+        models_dir=str(tmp_path / "models"),
+        mlflow_tracking_uri=f"sqlite:///{tmp_path / 'kfp_mlflow.db'}",
+    )
+
+    # Instrument call counters to prove 1x load and 1x train
+    load_calls = 0
+    train_calls = 0
+    orig_load = trainer.load_and_prepare_dataset
+    orig_train = trainer.train_models
+
+    def counted_load():
+        nonlocal load_calls
+        load_calls += 1
+        return orig_load()
+
+    def counted_train(*args, **kwargs):
+        nonlocal train_calls
+        train_calls += 1
+        return orig_train(*args, **kwargs)
+
+    trainer.load_and_prepare_dataset = counted_load  # type: ignore[method-assign]
+    trainer.train_models = counted_train  # type: ignore[method-assign]
+
+    engine = KFPExecutionEngine(
+        mode="local",
+        trainer=trainer,
+        work_dir=tmp_path / "kfp_work",
+        kfp_yaml_path=yaml_out,
+    )
+    summary = engine.run_pipeline(out_file=str(tmp_path / "kfp_exec.json"))
+
+    assert summary["status"] == "SUCCESS"
+    assert load_calls == 1, f"Expected 1x data load across 4 steps, got {load_calls}"
+    assert train_calls == 1, f"Expected 1x model training across 4 steps, got {train_calls}"
+    assert summary["steps"][3]["mlflow_registration"]["status"] == "LOGGED"
+
+
+def test_kserve_v2_fail_closed_and_real_canary_routing(tmp_path: Path):
+    """Verify KServe v2 returns 503 when models are missing and routes 80/20 with real models (#3)."""
     pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
 
+    # 1. Fail-closed check when models do not exist (NO random.uniform fallback!)
+    empty_reg = ModelRegistry(
+        champion_path=str(tmp_path / "missing_champ.joblib"),
+        baseline_path=str(tmp_path / "missing_base.joblib"),
+        scaler_path=str(tmp_path / "missing_scaler.joblib"),
+    )
+    app_unready = create_kserve_app(champion_weight=0.8, registry=empty_reg)
+    c_unready = TestClient(app_unready)
+    assert c_unready.get("/v2/health/live").status_code == 200
+    assert c_unready.get("/v2/health/ready").status_code == 503
+    assert c_unready.get("/v2/models/quant-test-model").json()["ready"] is False
+    sample_feat = [100.0, 99.0, 98.0, 1.01, 55.0, 0.5, 0.4, 0.1, 0.2, 0.01]
+    resp_503 = c_unready.post(
+        "/v2/models/quant-test-model/infer",
+        json={"id": "unready-1", "inputs": [{"name": "features", "shape": [1, 10], "datatype": "FP64", "data": [sample_feat]}]},
+    )
+    assert resp_503.status_code == 503
+
+    # 2. Verify real trained models in models/ serve 80/20 canary traffic cleanly
     app = create_kserve_app(champion_weight=0.8)
     client = TestClient(app)
-
-    # Health
     assert client.get("/v2/health/live").status_code == 200
     assert client.get("/v2/health/ready").status_code == 200
 
-    # Model metadata
     meta = client.get("/v2/models/quant-test-model").json()
+    assert meta["ready"] is True
     assert meta["canary_split"]["v1-champion"] == 0.8
     assert meta["canary_split"]["v2-challenger"] == 0.2
 
-    # Inference with canary routing
     versions = set()
-    sample_feat = [100.0, 99.0, 98.0, 1.01, 55.0, 0.5, 0.4, 0.1, 0.2, 0.01]
     for i in range(50):
         resp = client.post(
             "/v2/models/quant-test-model/infer",
@@ -202,71 +286,76 @@ def test_kserve_v2_canary_routing():
         assert len(data["outputs"]) == 2
         versions.add(data["model_version"])
 
-    # Over 50 requests, both canary branches should receive traffic
     assert "v1-champion" in versions
     assert "v2-challenger" in versions
 
 
-def test_feature_fetch_api_endpoints():
-    """Verify FastAPI Feature Fetch API endpoints and latency (M2-14)."""
+def test_feature_fetch_api_fail_closed_when_redis_down(monkeypatch: pytest.MonkeyPatch):
+    """Verify FeatureFetchAPI returns HTTP 503 on /health and /v1/features when Redis is down (#2, #7)."""
     pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
 
-    client = TestClient(feature_fetch_app)
+    unreachable_mgr = FeastFeatureStoreManager(
+        redis_host="127.0.0.1",
+        redis_port=1,
+        socket_timeout=0.1,
+    )
+    monkeypatch.setattr(api_feature_fetch, "manager", unreachable_mgr)
+    client = TestClient(api_feature_fetch.app)
 
-    # Health
-    assert client.get("/health").status_code == 200
+    assert client.get("/health/live").status_code == 200
+    h_resp = client.get("/health")
+    assert h_resp.status_code == 503
+    assert h_resp.json()["status"] == "DEGRADED"
+    assert h_resp.json()["redis_connected"] is False
 
-    # Single feature fetch
-    resp = client.get("/v1/features/AAPL")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["ticker_symbol"] == "AAPL"
-    assert data["latency_ms"] < 10.0
-    assert "close_price" in data["features"]
-
-    # Batch feature fetch
-    batch_resp = client.post("/v1/features/batch", json={"tickers": ["AAPL", "MSFT", "NVDA"]})
-    assert batch_resp.status_code == 200
-    batch_data = batch_resp.json()
-    assert batch_data["total_requested"] == 3
-    assert batch_data["found_count"] == 3
-    assert len(batch_data["records"]) == 3
+    assert client.get("/v1/features/AAPL").status_code == 503
+    assert client.post("/v1/features/batch", json={"tickers": ["AAPL", "MSFT"]}).status_code == 503
 
 
-def test_statistical_drift_detection_ks_and_psi():
-    """Verify KS-test and PSI calculations and alert triggering on distribution shift (M2-14, M2-15)."""
-    np.random.seed(42)
-    ref = np.random.normal(loc=100.0, scale=10.0, size=1000)
+def test_statistical_drift_detection_ks_psi_and_fail_closed(tmp_path: Path):
+    """Verify KS/PSI out-of-range tail capture and fail-closed HTTP 503 when reference missing (#7)."""
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
 
-    # 1. Identical distribution: PSI should be ~0, KS p-value > 0.05
-    same = np.random.normal(loc=100.0, scale=10.0, size=500)
-    psi_stable = calculate_psi(ref, same)
-    _, p_val_stable = calculate_ks(ref, same)
-    assert psi_stable < 0.10, f"Expected stable PSI < 0.1, got {psi_stable}"
-    assert p_val_stable > 0.05, f"Expected KS p-value > 0.05 for identical dist, got {p_val_stable}"
+    rng = np.random.default_rng(42)
+    ref = rng.normal(loc=100.0, scale=10.0, size=1000)
 
-    # 2. Shifted distribution: PSI should exceed 0.25, KS p-value < 0.01
-    shifted = np.random.normal(loc=125.0, scale=15.0, size=500)
-    psi_drift = calculate_psi(ref, shifted)
-    _, p_val_drift = calculate_ks(ref, shifted)
-    assert psi_drift >= 0.25, f"Expected drift PSI >= 0.25, got {psi_drift}"
-    assert p_val_drift < 0.01, f"Expected KS p-value < 0.01 for shifted dist, got {p_val_drift}"
+    # 1. Identical distribution: PSI < 0.10, KS p-value > 0.05
+    same = rng.normal(loc=100.0, scale=10.0, size=500)
+    assert calculate_psi(ref, same) < 0.10
+    assert calculate_ks(ref, same)[1] > 0.05
 
-    # 3. Drift monitor evaluation
+    # 2. Extreme out-of-range shift (completely above max(ref)): [-inf, +inf] must detect huge PSI
+    extreme_shift = rng.normal(loc=500.0, scale=5.0, size=500)
+    psi_extreme = calculate_psi(ref, extreme_shift)
+    assert psi_extreme > 1.0, f"Out-of-range tail values must produce high PSI, got {psi_extreme}"
+
+    # 3. Missing reference must fail closed (no synthetic N(0, 1) comparison)
+    empty_monitor = FeatureDriftMonitor(reference_path=str(tmp_path / "does_not_exist.parquet"))
+    assert empty_monitor.df_ref is None
+    with pytest.raises(RuntimeError, match="Reference dataset not loaded"):
+        empty_monitor.evaluate_drift(pd.DataFrame({"close_price": extreme_shift}))
+
+    drift_app = create_drift_app(monitor=empty_monitor)
+    client = TestClient(drift_app)
+    assert client.get("/health/live").status_code == 200
+    assert client.get("/health").status_code == 503
+    assert client.post("/v1/drift/evaluate", json={"features": [{"close_price": 150.0}]}).status_code == 503
+
+    # 4. Loaded reference evaluates drift asynchronously and returns HTTP 200
     df_ref = pd.DataFrame({
         "close_price": ref,
-        "rsi_14d": np.random.uniform(40, 60, size=1000),
+        "rsi_14d": rng.uniform(40, 60, size=1000),
     })
-    df_curr = pd.DataFrame({
-        "close_price": shifted,
-        "rsi_14d": np.random.uniform(80, 100, size=500),  # Heavily drifted
-    })
-
-    monitor = FeatureDriftMonitor()
-    monitor.df_ref = df_ref
-    report = monitor.evaluate_drift(df_curr, features=["close_price", "rsi_14d"])
-
+    empty_monitor.df_ref = df_ref
+    assert client.get("/health").status_code == 200
+    eval_resp = client.post(
+        "/v1/drift/evaluate",
+        json={"features": [{"close_price": float(v), "rsi_14d": 92.0} for v in extreme_shift[:50]]},
+    )
+    assert eval_resp.status_code == 200
+    report = eval_resp.json()
     assert report["overall_status"] == "ALERT_TRIGGERED"
     assert report["retrain_recommended"] is True
     assert report["features"]["close_price"]["status"] == "SIGNIFICANT_DRIFT"

@@ -4,7 +4,7 @@
   "profile": "canonical_4y",
   "execution_mode": "SIMULATED",
   "status": "SUCCESS",
-  "mode": "test",
+  "mode": "smoke",
   "scale": 0.01,
   "scale_mode": "tick_budget",
   "ohlcv_volume_scaled_by_scale": false,
@@ -16,7 +16,7 @@
   "span_years": 4.0,
   "trading_days": 1044,
   "total_raw_ticks": 81506,
-  "total_raw_volume": 15511193,
+  "total_raw_volume": 52733942585,
   "splits": {
     "is_ticks": 53662,
     "oos_ticks": 21244,
@@ -28,7 +28,7 @@
     "oos_density_avg": 81.39,
     "tr_density_avg": 50.38
   },
-  "volume_skew_ratio": 0.7995,
+  "volume_skew_ratio": 0.8001,
   "offline_duplicate_rate": 0.02,
   "schema_evolution_boundary": "2024-06-01",
   "schema_evolution_populated_ticks": 47852,
@@ -85,10 +85,10 @@
         "category": "HIGH"
       },
       "size": {
-        "unique_values": 12,
+        "unique_values": 49254,
         "total_rows": 81506,
-        "cardinality_ratio": 0.000147,
-        "category": "ULTRA_LOW"
+        "cardinality_ratio": 0.604299,
+        "category": "MEDIUM"
       },
       "event_timestamp": {
         "unique_values": 79908,
@@ -189,10 +189,10 @@
         "category": "MEDIUM"
       },
       "volume": {
-        "unique_values": 1238,
+        "unique_values": 16619,
         "total_rows": 16704,
-        "cardinality_ratio": 0.074114,
-        "category": "MEDIUM"
+        "cardinality_ratio": 0.994911,
+        "category": "HIGH"
       },
       "exchange": {
         "unique_values": 2,
@@ -213,9 +213,9 @@
         "category": "ULTRA_LOW"
       },
       "vwap": {
-        "unique_values": 16622,
+        "unique_values": 16623,
         "total_rows": 16704,
-        "cardinality_ratio": 0.995091,
+        "cardinality_ratio": 0.995151,
         "category": "HIGH"
       },
       "trade_count": {
@@ -382,11 +382,11 @@
       }
     }
   },
-  "total_data_volume_bytes": 32042453,
-  "total_data_volume_mb": 30.56,
+  "total_data_volume_bytes": 32317120,
+  "total_data_volume_mb": 30.82,
   "total_market_rows": 16704,
-  "total_volume": 15511193,
-  "mega_cap_volume": 12401303,
+  "total_volume": 52733942585,
+  "mega_cap_volume": 42190572799,
   "total_news_articles": 5836,
   "total_label_rows": 16656,
   "total_dimension_rows": 32,

@@ -1,0 +1,145 @@
+# ==============================================================================
+# Role: common_hardening — OS Updates, Cloud SDK (A1), Idempotent 2GB Swap,
+#                          Sysctl Tuning & Baseline Host UFW
+# ==============================================================================
+
+- name: Update apt cache (cached 1h for idempotency) and install baseline packages
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - git
+      - jq
+      - lsb-release
+      - ufw
+      - python3-pip
+      - python3-docker
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Batch A (A1): ubuntu-os-cloud/ubuntu-2204-lts does not guarantee gcloud preinstalled.
+# Install google-cloud-cli idempotently if missing so docker_install & quant_stack_deploy
+# never fail on a clean VM.
+- name: Check whether gcloud CLI is already installed on VM
+  ansible.builtin.shell: command -v gcloud
+  environment:
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+  register: gcloud_check
+  failed_when: false
+  changed_when: false
+
+- name: Download Google Cloud apt signing key (when gcloud is missing)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg \
+      | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg
+  args:
+    executable: /bin/bash
+    creates: /usr/share/keyrings/cloud.google.gpg
+  when: gcloud_check.rc != 0
+
+- name: Add Google Cloud SDK apt repository (when gcloud is missing)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/google-cloud-sdk.list
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main
+  when: gcloud_check.rc != 0
+
+- name: Install google-cloud-cli package (when gcloud is missing)
+  ansible.builtin.apt:
+    name: google-cloud-cli
+    state: present
+    update_cache: true
+  when: gcloud_check.rc != 0
+
+- name: Allocate 2 GB swapfile (OOM guard for 8 GB VM)
+  ansible.builtin.command:
+    cmd: "fallocate -l {{ quant_swap_size_mb }}M /swapfile"
+    creates: /swapfile
+
+- name: Enforce strict permissions (0600) on /swapfile
+  ansible.builtin.file:
+    path: /swapfile
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Check whether /swapfile is already formatted as swap
+  ansible.builtin.command:
+    cmd: file -s /swapfile
+  register: swapfile_type
+  changed_when: false
+
+- name: Format /swapfile as swap space
+  ansible.builtin.command:
+    cmd: mkswap /swapfile
+  when: "'swap file' not in swapfile_type.stdout"
+
+- name: Check active swap devices
+  ansible.builtin.command:
+    cmd: swapon --show=NAME --noheadings
+  register: active_swaps
+  changed_when: false
+
+- name: Enable /swapfile
+  ansible.builtin.command:
+    cmd: swapon /swapfile
+  when: "'/swapfile' not in active_swaps.stdout"
+
+- name: Persist /swapfile in /etc/fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^/swapfile\s+'
+    line: '/swapfile none swap sw 0 0'
+    state: present
+
+- name: Apply kernel sysctl tuning (Redis overcommit & conservative swappiness)
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-quant-edai.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      vm.swappiness=10
+      vm.overcommit_memory=1
+  notify: Reload sysctl
+
+- name: Assert admin CIDR is present before locking host UFW
+  ansible.builtin.assert:
+    that:
+      - quant_admin_cidr is defined
+      - quant_admin_cidr | length > 0
+      - quant_admin_cidr != "0.0.0.0/0"
+    fail_msg: >-
+      Thiếu quant_admin_cidr. Chạy `make iac-deploy` (tự refresh IPv4 local thành admin_cidr /32)
+      hoặc truyền -e quant_admin_cidr=<your-ip>/32.
+
+- name: Read current UFW status before enforcing admin CIDR rules
+  ansible.builtin.command:
+    cmd: ufw status
+  register: ufw_status
+  changed_when: false
+
+- name: Configure baseline host UFW rules (SSH + Feature API chỉ từ admin CIDR)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ufw default deny incoming
+    ufw default allow outgoing
+    ufw --force delete allow 22/tcp >/dev/null 2>&1 || true
+    ufw --force delete allow {{ quant_feature_api_port }}/tcp >/dev/null 2>&1 || true
+    ufw allow from {{ quant_admin_cidr }} to any port 22 proto tcp comment 'SSH admin CIDR'
+    ufw allow from {{ quant_admin_cidr }} to any port {{ quant_feature_api_port }} proto tcp comment 'Feature API admin CIDR'
+    ufw --force enable
+  args:
+    executable: /bin/bash
+  when: >
+    ('Status: active' not in ufw_status.stdout)
+    or ((quant_admin_cidr | replace('/32', '')) not in ufw_status.stdout)
+    or ('22/tcp' in ufw_status.stdout and 'Anywhere' in ufw_status.stdout)
+    or ((quant_feature_api_port | string) ~ '/tcp' in ufw_status.stdout and 'Anywhere' in ufw_status.stdout)

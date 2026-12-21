@@ -1,0 +1,106 @@
+# ==============================================================================
+# Quant EDAI — Standalone Cloud Chatbot UI on GKE (Batch B)
+# ==============================================================================
+# - Namespace: quant-system
+# - Image: Clean Dockerfile.dashboard pulled from Artifact Registry (git SHA tag)
+# - Runs ONLY chatbot_app.py (no localhost ClickHouse/Postgres/Redis deps)
+# - Cross-namespace DNS:
+#     AGENTGATEWAY_URL -> agentgateway.quant-system.svc.cluster.local:3000/v1
+#     FEATURE_API_URL  -> quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000
+# - Secret Isolation: holds ONLY GATEWAY_API_KEY & FEATURE_API_KEY (NO OPENAI_API_KEY)
+#
+# Deploy via:
+#   bash infra/iac/deploy-chatbot-ui-gke.sh
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quant-chatbot-ui
+  namespace: quant-system
+  labels:
+    app: quant-chatbot-ui
+    tier: frontend
+    project: quant-edai
+    platform: gke
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: quant-chatbot-ui
+  template:
+    metadata:
+      labels:
+        app: quant-chatbot-ui
+        tier: frontend
+        platform: gke
+    spec:
+      containers:
+        - name: chatbot-ui
+          image: __ARTIFACT_REPO_URL__/chatbot-ui:__IMAGE_TAG__
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8501
+              name: http
+          env:
+            - name: AGENTGATEWAY_URL
+              value: "http://agentgateway.quant-system.svc.cluster.local:3000/v1"
+            - name: FEATURE_API_URL
+              value: "http://quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000"
+            - name: LLM_ROUTE_NAME
+              value: "gpt-4o-mini"
+            - name: GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: chatbot-ui-secrets
+                  key: gateway_api_key
+            - name: FEATURE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: chatbot-ui-secrets
+                  key: feature_api_key
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 8
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+          resources:
+            # e2-medium allocatable ~940m; hạ request CPU để còn chỗ cho Gateway + Ingress.
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-chatbot-ui
+  namespace: quant-system
+  labels:
+    app: quant-chatbot-ui
+    project: quant-edai
+spec:
+  type: ClusterIP
+  selector:
+    app: quant-chatbot-ui
+  ports:
+    - name: http
+      port: 8501
+      targetPort: 8501

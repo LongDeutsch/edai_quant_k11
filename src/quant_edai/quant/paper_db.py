@@ -11,17 +11,15 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from quant_edai.common.ml_provenance import PROVENANCE_FIELDS, require_provenance
+from quant_edai.common.secrets import get_postgres_url
 
 logger = logging.getLogger(__name__)
 
 # Tables whose rows are ML-derived and must carry model_version / dataset_id / feature_source.
 PROVENANCE_TABLES = ("alpha_registry", "alpha_signals_daily", "paper_orders", "paper_trades")
 
-# Matches infra/docker-compose.yml service ``postgres`` (user/password/db).
-DEFAULT_PG_URL = os.environ.get(
-    "DATABASE_URL",
-    "postgresql://quant:quant_password@localhost:5432/quant_db",
-)
+# Resolved from DATABASE_URL or POSTGRES_* environment variables (loaded from .env).
+DEFAULT_PG_URL = get_postgres_url(required=False) or ""
 DEFAULT_SQLITE_PATH = os.environ.get("SQLITE_PAPER_DB", "paper_trading.db")
 
 

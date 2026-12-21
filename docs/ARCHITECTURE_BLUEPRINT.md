@@ -9,7 +9,7 @@ The **Quant AI Engineering Platform** provides an institutional-grade, end-to-en
 - **Quantitative Alpha Research & Lifecycle Governance**: A 10-alpha strategy catalog, institutional quality gates, 3-split walk-forward validation (IS, OOS, TRADING), dynamic regime adaptation, and PM governance risk controls.
 - **Event-Driven Paper Trading & Market Replay**: Institutional scalping engine (`PaperTradingEngine`) with realistic friction (5 bps slippage, 1 bps commission), strict risk guards (Stop-Loss, Take-Profit, Circuit Breaker, EOD flatting), and dual-panel time-synchronized charts (TradingView / QuantConnect style).
 - **PostgreSQL ACID Ledger & State Persistence**: Comprehensive order and trade audit logging with unique idempotency constraints and automated SQLite fallback.
-- **Agentic AI & RAG Platform**: Hierarchical Multi-Agent Fleet communicating via Model Context Protocol (MCP) and AgentGateway to deliver contextualized Investment Memorandums.
+- **Financial Research Agent (Stack 8)**: Mandatory multi-agent platform (Coordinator, Agent features, Agent research) on kagent, agentgateway, llm-d, and aregistry. **Not implemented.** Canonical design: `domain/quant/03_llm_agent_platform.md`. Synthetic news is not the RAG corpus. Feast Redis is point lookup by `chunk_id`, not vector search.
 - **Interactive Multi-Page Quant Terminal**: Streamlit application providing real-time charting, alpha lifecycle management, live simulation control, and OLAP benchmarking.
 
 ---
@@ -100,23 +100,18 @@ flowchart TD
         PostgresDB --> UI_P3
     end
 
-    subgraph S10_Agent["10. LLM & Multi-Agent Fleet"]
-        AgentGW["AgentGateway (Auth, Rate-limit, A2A Router)"]
-        CoordAgent["Coordinator Agent"]
-        TechAgent["Technical Quant Agent"]
-        NewsAgent["Sentiment News Agent"]
-        MCPTools["MCP Tools (FastAPI Helm)<br>Feast, KServe, Qdrant"]
-        Qdrant["Qdrant Vector DB (News Embeddings)"]
-        vLLM["vLLM / LiteLLM (Qwen 2.5 / Llama 3.3)"]
-        AgentGW --> CoordAgent
-        CoordAgent --> TechAgent
-        CoordAgent --> NewsAgent
-        TechAgent --> MCPTools
-        NewsAgent --> MCPTools
-        MCPTools --> RedisOnline
-        MCPTools --> KServe
-        MCPTools --> Qdrant
-        CoordAgent -.-> vLLM
+    subgraph S10_Agent["10. Multi-Agent Research — design mandatory; runtime NOT IMPLEMENTED"]
+        KUI["kagent UI"]
+        Coord["Coordinator"]
+        AGW["agentgateway LLM + MCP + A2A"]
+        Workers["Agent features + Agent research"]
+        Catalog["ClickHouse doc_chunk_catalog"]
+        FeastKV["Feast Redis point read by chunk_id"]
+        Reg["aregistry"]
+        KUI --> Coord --> AGW --> Workers
+        Workers --> Catalog
+        Workers --> FeastKV
+        Reg -.-> Coord
     end
 ```
 
@@ -132,8 +127,8 @@ flowchart TD
 | **4. Quant Alpha Research** | Python, NumPy, Pandas, SciPy | 10-alpha strategy catalog, 5-stage alpha lifecycle governance (`RESEARCH` to `APPROVED_FROZEN`), walk-forward validation (IS, OOS, TRADING), dynamic regime adaptation, PM normalized ensemble weights ($w'_i = \frac{w_i}{\sum \|w_j\|}$). | `alpha_catalog.py`, `alpha_registry.py`, `alpha_serving.py`, `alpha_split_evaluation.py`, `pm_controls.py` |
 | **5. Paper Trading & Replay Engine** | Python, Multi-threading, NumPy, Pandas | Microsecond event-driven execution on 1m bars; dual modes: Historical Replay (vectorized on-the-fly causal RSI/SMA/MACD with zero look-ahead) vs Live Streaming (Flink to Redis); parametric friction (5 bps slippage, 1 bps commission), risk guards (SL -12 bps, TP +20 bps, Circuit Breaker -2.0%, EOD flat 15:55 ET). | `paper_trading.py`, `dashboard_service.py`, `market_replay.py`, `ReplayController` |
 | **6. ACID Ledger & Persistence** | PostgreSQL, SQLite Fallback | Complete transactional persistence for orders, trades, active positions, and portfolio valuation snapshots; hard idempotency key `uq_order_idempotency` preventing duplicate executions. | `paper_db.py`, `02_paper_trading_schema.sql` |
-| **7. Multi-Agent AI Platform** | vLLM, LiteLLM, AgentGateway, MCP Tools, Qdrant | Hierarchical multi-agent fleet (Coordinator, Technical Quant, Sentiment News), standard MCP tool microservices, semantic vector search on financial filings, automated Investment Memorandum generation. | `mcp_tools_api.py`, `coordinator_agent.py`, `rag_pipeline.py` |
-| **8. Interactive Quant Terminal** | Streamlit, Plotly | Unified 4-page UI for real-time candlestick visualization, alpha lifecycle management, live simulation controls, and OLAP benchmarking; dual-panel time-synchronized performance charts. | `1_Market_Charts.py`, `2_Alpha_Research.py`, `3_Real_Time_Trading.py`, `4_Historical_EDA_and_Engineering.py` |
+| **7. Interactive Quant Terminal** | Streamlit, Plotly | Unified 4-page UI for candlestick visualization, alpha lifecycle, live simulation, and OLAP benchmarking. Chat page is **PLANNED** (Stack 8). | `1_Market_Charts.py`, `2_Alpha_Research.py`, `3_Real_Time_Trading.py`, `4_Historical_EDA_and_Engineering.py` |
+| **8. Financial Research Agent** | kagent, agentgateway, llm-d, aregistry, ClickHouse | Mandatory Coordinator plus two workers. Search lists `chunk_id` from `quant_dw.doc_chunk_catalog`, then scores cosine on that list. Feast online is get-by-`chunk_id` only. **Not implemented.** | `domain/quant/03_llm_agent_platform.md` |
 
 ---
 

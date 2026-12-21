@@ -1,0 +1,57 @@
+# Kubernetes ExternalName Services bridging Kind pods -> Docker Compose services
+# on `infra_default` network via container DNS names (ZERO hardcoded IPs).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kserve-inference
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sa-kserve-predictor
+  namespace: kserve-inference
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-redis
+  namespace: kserve-inference
+spec:
+  type: ExternalName
+  externalName: redis
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-minio
+  namespace: kserve-inference
+spec:
+  type: ExternalName
+  externalName: minio
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-iceberg-rest
+  namespace: kserve-inference
+spec:
+  type: ExternalName
+  externalName: iceberg-rest
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-postgres
+  namespace: kserve-inference
+spec:
+  type: ExternalName
+  externalName: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-kafka
+  namespace: kserve-inference
+spec:
+  type: ExternalName
+  externalName: kafka

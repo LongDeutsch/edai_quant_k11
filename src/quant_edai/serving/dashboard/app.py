@@ -119,4 +119,4 @@ with p4:
     """)
 
 st.markdown("---")
-st.markdown("💡 **Tip**: Use the left sidebar to navigate across the 4 specialized terminals.")
+st.markdown("💡 **Tip**: Use the left sidebar to navigate across the 4 specialized terminals and **Page 5 Quant Research Chatbot**.")

@@ -1,28 +1,75 @@
-FROM flink:1.18.1-scala_2.12-java11
+# syntax=docker/dockerfile:1
+# One image for both Flink processes. Compose starts it with
+# `command: jobmanager` or `command: taskmanager`.
+# Python on this base image is 3.10 (Ubuntu 22.04). PyFlink stays on the
+# default dist-packages path so compose can keep PYTHONPATH=/opt/quant_edai/src.
+
+FROM flink:1.18.1-scala_2.12-java11 AS builder
 
 USER root
 
-# Install Python 3.10 and OpenJDK headers for pemja native compilation on Ubuntu 22.04 LTS
-RUN apt-get update -y && \
-    apt-get install -y --no-install-recommends \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
         python3 \
         python3-pip \
         python3-dev \
         build-essential \
         openjdk-11-jdk-headless \
-        curl && \
-    ln -sf /usr/bin/python3 /usr/bin/python && \
-    cp -r /usr/lib/jvm/java-11-openjdk-*/include /opt/java/openjdk/include && \
-    rm -rf /var/lib/apt/lists/*
+        curl \
+    && ln -sf /usr/bin/python3 /usr/bin/python \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install PyFlink 1.18.1
-RUN pip3 install --no-cache-dir apache-flink==1.18.1
+# Pemja compiles against JNI. The Flink base image ships a JRE without headers.
+ENV JAVA_HOME=/opt/java/openjdk
+RUN if [ ! -e "${JAVA_HOME}/include/jni.h" ]; then \
+      cp -a /usr/lib/jvm/java-11-openjdk-*/include "${JAVA_HOME}/include"; \
+    fi
 
-# Download official Flink Kafka SQL Connector 3.1.0 for Flink 1.18 into classpath
-RUN curl -fSL https://repo.maven.apache.org/maven2/org/apache/flink/flink-sql-connector-kafka/3.1.0-1.18/flink-sql-connector-kafka-3.1.0-1.18.jar \
-    -o /opt/flink/lib/flink-sql-connector-kafka-3.1.0-1.18.jar
+# The cluster job imports PyFlink only. Beam, Pandas, and PyArrow are not
+# imported by pyflink_streaming_job.py, so they stay out of this image.
+# Vendored Flink jars are removed because the runtime already has FLINK_HOME.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip3 install --no-cache-dir --target=/export/dist-packages --no-deps apache-flink==1.18.1 \
+    && pip3 install --no-cache-dir --target=/export/dist-packages \
+        'py4j==0.10.9.7' \
+        'pemja==0.3.0' \
+        'cloudpickle>=2.2.0' \
+        'python-dateutil>=2.8.0,<3' \
+        'pytz>=2018.3' \
+    && find /export/dist-packages -type f -name '*.jar' -delete
 
-# Project directory mount point
-RUN mkdir -p /opt/quant_edai && chown -R flink:flink /opt/quant_edai
+RUN curl -fSL --retry 3 \
+      -o /tmp/flink-sql-connector-kafka-3.1.0-1.18.jar \
+      https://repo1.maven.org/maven2/org/apache/flink/flink-sql-connector-kafka/3.1.0-1.18/flink-sql-connector-kafka-3.1.0-1.18.jar \
+    && curl -fSL --retry 3 \
+      -o /tmp/flink-statebackend-rocksdb-1.18.1.jar \
+      https://repo1.maven.org/maven2/org/apache/flink/flink-statebackend-rocksdb/1.18.1/flink-statebackend-rocksdb-1.18.1.jar \
+    && curl -fSL --retry 3 \
+      -o /tmp/frocksdbjni-6.20.3-ververica-2.0.jar \
+      https://repo1.maven.org/maven2/com/ververica/frocksdbjni/6.20.3-ververica-2.0/frocksdbjni-6.20.3-ververica-2.0.jar
+
+FROM flink:1.18.1-scala_2.12-java11 AS runtime
+
+USER root
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 curl \
+    && ln -sf /usr/bin/python3 /usr/bin/python \
+    && rm -rf /var/lib/apt/lists/* \
+    && cp /opt/flink/opt/flink-python-1.18.1.jar /opt/flink/lib/ \
+    && mkdir -p /usr/local/lib/python3.10/dist-packages /opt/flink/plugins/rocksdb /opt/quant_edai /tmp/flink-checkpoints
+
+COPY --from=builder /export/dist-packages/. /usr/local/lib/python3.10/dist-packages/
+COPY --from=builder /tmp/flink-sql-connector-kafka-3.1.0-1.18.jar /opt/flink/lib/flink-sql-connector-kafka-3.1.0-1.18.jar
+COPY --from=builder /tmp/flink-statebackend-rocksdb-1.18.1.jar /opt/flink/plugins/rocksdb/flink-statebackend-rocksdb-1.18.1.jar
+COPY --from=builder /tmp/frocksdbjni-6.20.3-ververica-2.0.jar /opt/flink/plugins/rocksdb/frocksdbjni-6.20.3-ververica-2.0.jar
+COPY src/ /opt/quant_edai/src/
+
+ENV PYFLINK_CLIENT_EXECUTABLE=/usr/bin/python3 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN chmod -R a+rX /opt/quant_edai /usr/local/lib/python3.10/dist-packages /opt/flink/lib/flink-sql-connector-kafka-3.1.0-1.18.jar /opt/flink/lib/flink-python-1.18.1.jar /opt/flink/plugins/rocksdb \
+    && chown -R flink:flink /tmp/flink-checkpoints
 
 USER flink

@@ -1,0 +1,46 @@
+# ==============================================================================
+# Quant EDAI — Terraform Variables Template (environments/prod — Batch A Hardened)
+# ==============================================================================
+# Cách dùng:
+#   1. Copy thành terraform.tfvars (đã được .gitignore chặn commit):
+#        cp terraform.tfvars.example terraform.tfvars
+#   2. Điền project_id và ssh_user (chạy `whoami`). admin_cidr sẽ được make tự refresh từ IPv4 local.
+#   3. Chạy: terraform init && terraform plan -out=tfplan
+# ==============================================================================
+
+project_id       = "your-gcp-project-id"
+region           = "asia-southeast1"
+zone             = "asia-southeast1-b"
+env              = "prod"
+admin_cidr       = "203.0.113.10/32" # Placeholder; `make iac-plan/apply/deploy` tự ghi đè bằng IPv4 local /32
+ssh_user         = "your-linux-username"
+ssh_pub_key_path = "~/.ssh/id_ed25519.pub"
+
+# Feature API (:8000): để trống [] sẽ tự khóa về [admin_cidr] (không bao giờ mở 0.0.0.0/0)
+app_allowed_cidrs = []
+
+# Compute Engine VM (Ansible target) — Batch A Hardened:
+#   - Standard VM (spot_vm = false) cho độ ổn định dữ liệu; đổi thành true nếu chỉ test ngắn tiết kiệm phí
+#   - Đĩa pd-balanced 40 GB + bật snapshot hằng ngày gắn trực tiếp vào đĩa
+vm_machine_type      = "e2-standard-2"
+vm_disk_type         = "pd-balanced"
+vm_disk_size_gb      = 40
+spot_vm              = false
+enable_disk_snapshot = true
+
+# GCS Lakehouse protection
+lakehouse_versioning_enabled = true
+lakehouse_force_destroy      = true # Đặt false cho môi trường production thật
+
+# GKE Zonal Cluster — mặc định FALSE để tiết kiệm ngân sách khi test VM + Ansible
+# Đổi thành true (hoặc truyền -var="enable_gke=true") khi cần dựng GKE
+# Batch B (AgentGateway + Chatbot UI) bắt buộc Non-Spot + min_nodes=1.
+# Chỉ đổi gke_spot_nodes=true & gke_min_nodes=0 khi cố ý test Feature API ngắn hạn.
+enable_gke              = false
+gke_release_channel     = "REGULAR"
+gke_deletion_protection = false
+gke_node_machine_type   = "e2-medium"
+gke_node_disk_size_gb   = 30
+gke_min_nodes           = 1
+gke_max_nodes           = 2
+gke_spot_nodes          = false

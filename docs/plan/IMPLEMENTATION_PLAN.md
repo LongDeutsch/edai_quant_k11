@@ -128,18 +128,22 @@ quant_edai/
 │       │   ├── kfp/                       # Kubeflow Pipelines definition
 │       │   │   └── pipeline.py            # 4-step training pipeline (Load, Split, Train, Eval)
 │       │   └── feast/                     # Feast entities and feature views
-│       ├── llm/                           # LLM and Multi-Agent platform
-│       │   ├── gateway/                   # AgentGateway router (A2A & MCP)
-│       │   ├── mcp/                       # Containerized MCP microservices
-│       │   │   ├── tool_features.py       # Feast feature retrieval tool
-│       │   │   ├── tool_predictor.py      # KServe inference proxy tool
-│       │   │   └── tool_news_rag.py       # Qdrant financial news vector search tool
-│       │   ├── rag/                       # RAG text processing & embedding
-│       │   │   ├── chunker.py             # Recursive text splitter with metadata
-│       │   │   └── indexer.py             # Qdrant vector indexer
-│       │   └── agents/                    # Multi-agent fleet
-│       │       ├── coordinator_agent.py   # Hierarchical coordinator (synthesis)
-│       │       ├── tech_quant_agent.py    # Quantitative technical analyst
+│       ├── research_agent/                # Unwired types only. Not the Stack 8 runtime.
+│       │   ├── contracts.py
+│       │   ├── ports.py
+│       │   └── composition.py
+│       ├── llm/                           # Not created. Target control plane is kagent + agentgateway + aregistry.
+│       │   ├── gateway/                   # Mandatory agentgateway routes (LLM, MCP, A2A)
+│       │   ├── mcp/                       # HISTORICAL Helm MCP microservices
+│       │   │   ├── tool_features.py
+│       │   │   ├── tool_predictor.py
+│       │   │   └── tool_news_rag.py
+│       │   ├── rag/                       # PLANNED under research_agent in Implementation B
+│       │   │   ├── chunker.py
+│       │   │   └── indexer.py
+│       │   └── agents/                    # Mandatory later: coordinator + two workers. Not in the repo.
+│       │       ├── coordinator_agent.py
+│       │       ├── tech_quant_agent.py
 │       │       └── sentiment_news_agent.py# Qualitative news sentiment analyst
 │       └── quant/                         # Quant finance domain logic
 │           ├── metrics.py                 # Unified formulas (IC, Sharpe, MDD, Returns)
@@ -817,6 +821,12 @@ make phase6                        # Full Phase 6 execution & evidence collectio
 ---
 
 ### Phase 7: RAG + LLM + MCP + Multi-Agent
+
+> **Canonical design:** [`domain/quant/03_llm_agent_platform.md`](../../domain/quant/03_llm_agent_platform.md).  
+> Coordinator, two workers, agentgateway, llm-d, and aregistry are mandatory. They are not implemented.  
+> The single-agent note that marked gateway, A2A, and registry optional is withdrawn.  
+> Synthetic news is not the RAG corpus. Feast Redis is not the vector index. Search reads `quant_dw.doc_chunk_catalog`.  
+> Do not execute the task list below as the implementation order. It still names Qdrant and a news corpus.
 
 #### Objective & Scope
 Deploy the GenAI and Agentic tier: LiteLLM/vLLM inference server; financial news RAG pipeline (chunking, embedding, Qdrant vector index); 3 containerized FastAPI MCP tools; and a hierarchical Multi-Agent Fleet (Coordinator, Technical Quant, Sentiment News) routed via AgentGateway.

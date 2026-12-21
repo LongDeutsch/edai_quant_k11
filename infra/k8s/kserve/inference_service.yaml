@@ -1,3 +1,8 @@
+# KServe v1beta1 InferenceService — Model-Inside-Image Pattern
+# Strictly conforms to CRD serving.kserve.io/v1beta1:
+# - Uses `spec.predictor.canaryTrafficPercent` (NOT invalid `spec.canary`)
+# - Model artifacts are baked inside the immutable container image (`Dockerfile.kserve`)
+#   for deterministic cold-start without external S3 download dependencies.
 apiVersion: "serving.kserve.io/v1beta1"
 kind: "InferenceService"
 metadata:
@@ -8,37 +13,51 @@ metadata:
     component: "model-serving"
     tier: "serving"
     project: "quant-edai"
+    packaging: "model-inside-image"
 spec:
   predictor:
     serviceAccountName: "sa-kserve-predictor"
+    minReplicas: 1
+    maxReplicas: 4
     timeout: 60
-    # Primary Production Champion Model (80% traffic)
-    model:
-      modelFormat:
-        name: "lightgbm"
-      protocolVersion: "v2"
-      storageUri: "s3://lakehouse/models/champion_model.joblib"
-      resources:
-        requests:
-          cpu: "500m"
-          memory: "1Gi"
-        limits:
-          cpu: "2"
-          memory: "2Gi"
-  # Canary Challenger Deployment (20% traffic routing)
-  canaryTrafficPercent: 20
-  canary:
-    serviceAccountName: "sa-kserve-predictor"
-    timeout: 60
-    model:
-      modelFormat:
-        name: "sklearn"
-      protocolVersion: "v2"
-      storageUri: "s3://lakehouse/models/baseline_model.joblib"
-      resources:
-        requests:
-          cpu: "250m"
-          memory: "512Mi"
-        limits:
-          cpu: "1"
-          memory: "1Gi"
+    # Roll out new image revisions with 20% canary traffic (80% stable revision)
+    canaryTrafficPercent: 20
+    containers:
+      - name: "kserve-container"
+        image: "quant-edai-kserve:v1"
+        imagePullPolicy: "IfNotPresent"
+        ports:
+          - containerPort: 8080
+            protocol: "TCP"
+        env:
+          - name: "KSERVE_MODEL_DIR"
+            value: "/app/models"
+          - name: "PYTHONUNBUFFERED"
+            value: "1"
+        readinessProbe:
+          httpGet:
+            path: "/v2/health/ready"
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: "/v2/health/live"
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 15
+          failureThreshold: 3
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "512Mi"
+          limits:
+            cpu: "2"
+            memory: "2Gi"

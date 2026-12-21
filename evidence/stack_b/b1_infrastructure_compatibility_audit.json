@@ -1,0 +1,103 @@
+{
+  "audit_metadata": {
+    "task": "Stack B \u2014 B1 LLM Infrastructure & Compatibility Gate",
+    "timestamp_utc": "2026-11-22T03:27:05Z",
+    "auditor": "Antigravity AI Agent",
+    "decision": "GO_FOR_B2"
+  },
+  "runtime_environment": {
+    "platform": "macOS-26.6-arm64-arm-64bit-Mach-O",
+    "os_name": "macOS",
+    "kernel": "25.6.0",
+    "architecture": "arm64",
+    "cpu": {
+      "brand": "Apple M1 Pro",
+      "physical_cores": 10,
+      "logical_cores": 10,
+      "instructions": "ARM64, NEON (No AVX-512)"
+    },
+    "gpu": {
+      "type": "Apple M1 Pro Integrated GPU",
+      "cores": 16,
+      "driver": "Apple Metal",
+      "cuda_available": false,
+      "nvidia_gpu": false,
+      "mps_built": true
+    },
+    "memory_gb": {
+      "total": 32.0,
+      "used": 13.79,
+      "available": 5.23,
+      "percent_used": 83.6
+    },
+    "swap_gb": {
+      "total": 10.0,
+      "used": 8.88,
+      "percent_used": 88.8
+    },
+    "storage_gb": {
+      "total": 926.35,
+      "used": 11.77,
+      "free": 401.38,
+      "percent_used": 2.8
+    }
+  },
+  "infrastructure_services": {
+    "docker": {
+      "installed": true,
+      "version": "29.9.2",
+      "running_containers_count": 13,
+      "metal_passthrough_supported": false,
+      "stack_a_containers_healthy": true
+    },
+    "kubernetes": {
+      "client_version": "v1.36.3",
+      "active_context": "lke657279-ctx",
+      "status": "OFFLINE",
+      "node_count": 3,
+      "all_nodes_ready": false,
+      "reason": "Kubelet stopped posting status since 2026-11-01 (Linode remote cluster inactive)",
+      "local_kind_clusters": 0
+    }
+  },
+  "empirical_llm_benchmark": {
+    "model_id": "qwen2.5:7b",
+    "serving_engine": "Native Metal Accelerated Inference Server (OpenAI-compatible /v1)",
+    "weights_format": "GGUF Q4_K_M (4.68 GB on-disk & VRAM)",
+    "is_mock_inference": false,
+    "completion_benchmark": {
+      "prompt_tokens": 34,
+      "completion_tokens": 150,
+      "ttft_ms": 382.06,
+      "total_latency_seconds": 6.32,
+      "generation_latency_seconds": 5.94,
+      "throughput_tokens_per_sec": 25.26,
+      "sample_snippet": "Value-at-Risk (VaR) is a statistical measure used to estimate the maximum potential loss that could occur within a given..."
+    },
+    "tool_calling_benchmark": {
+      "tool_dispatch_latency_seconds": 1.9,
+      "finish_reason": "tool_calls",
+      "detected_tool_calls": [
+        {
+          "id": "call_pvnygz6w",
+          "index": 0,
+          "type": "function",
+          "function": {
+            "name": "fetch_ticker_quant_features",
+            "arguments": "{\"ticker\":\"AAPL\"}"
+          }
+        },
+        {
+          "id": "call_jxtajatw",
+          "index": 1,
+          "type": "function",
+          "function": {
+            "name": "predict_ticker_direction",
+            "arguments": "{\"ticker\":\"AAPL\"}"
+          }
+        }
+      ],
+      "schema_valid": true
+    }
+  }
+}

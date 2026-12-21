@@ -1,0 +1,26 @@
+# ==============================================================================
+# Quant EDAI — Ansible Vault Secrets Template (DO NOT COMMIT REAL SECRETS)
+# ==============================================================================
+# Cách dùng:
+#   1. Copy thành vault.yml (đã được .gitignore chặn commit):
+#        cp infra/ansible/group_vars/vault.yml.example infra/ansible/group_vars/vault.yml
+#   2. Điền mật khẩu/key mạnh cho Batch A (Datastores + Feature API) và Batch B (Gateway + OpenAI + Ingress)
+#   3. Mã hóa bằng Ansible Vault:
+#        ansible-vault encrypt infra/ansible/group_vars/vault.yml
+#   4. (Tùy chọn) Lưu vault password ngoài Git để chạy không cần gõ tay:
+#        echo "<your-vault-passphrase>" > ~/iac-secrets/ansible-vault-pass
+#        chmod 600 ~/iac-secrets/ansible-vault-pass
+# ==============================================================================
+
+# --- Batch A: Data VM & Feature Fetch API ---
+vault_postgres_password: "CHANGE_ME_STRONG_POSTGRES_PASS"
+vault_clickhouse_password: "CHANGE_ME_STRONG_CLICKHOUSE_PASS"
+vault_redis_password: "CHANGE_ME_STRONG_REDIS_PASS"
+vault_feature_api_key: "CHANGE_ME_STRONG_FEATURE_API_KEY"
+
+# --- Batch B: AgentGateway (GKE -> OpenAI) & NGINX Ingress Basic Auth ---
+vault_openai_api_key: "CHANGE_ME_OPENAI_API_KEY"
+vault_gateway_api_key: "CHANGE_ME_STRONG_GATEWAY_API_KEY"
+vault_admin_ui_api_key: "CHANGE_ME_STRONG_ADMIN_UI_KEY"
+vault_session_key: "CHANGE_ME_64_HEX_SESSION_KEY_0123456789abcdef0123456789abcdef01"
+vault_ingress_basic_auth_password: "CHANGE_ME_STRONG_INGRESS_PASS"

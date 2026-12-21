@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import logging
 import os
@@ -41,6 +42,12 @@ except ImportError:
 try:
     import mlflow
     import mlflow.sklearn
+    from mlflow.models import infer_signature
+    from mlflow.tracking import MlflowClient
+    try:
+        import mlflow.lightgbm
+    except ImportError:
+        pass
     MLFLOW_AVAILABLE = True
 except ImportError:
     MLFLOW_AVAILABLE = False
@@ -94,6 +101,106 @@ class QuantModelTrainer:
         self.models_dir = Path(models_dir)
         self.models_dir.mkdir(parents=True, exist_ok=True)
         self.mlflow_uri = mlflow_tracking_uri or os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
+        self.registered_model_name = os.getenv("MLFLOW_REGISTERED_MODEL_NAME", "quant_equity_direction_lgbm")
+        self._last_trained_bundle: Optional[Dict[str, Any]] = None
+
+    @staticmethod
+    def _compute_path_sha256(path_str: str) -> Optional[str]:
+        """Compute deterministic SHA-256 hash of a parquet file or directory of parquet files."""
+        p = Path(path_str)
+        if not p.exists():
+            return None
+        hasher = hashlib.sha256()
+        files = [p] if p.is_file() else sorted(f for f in p.rglob("*.parquet") if f.is_file())
+        if not files:
+            return None
+        for f in files:
+            hasher.update(f.name.encode("utf-8"))
+            with open(f, "rb") as fh:
+                for chunk in iter(lambda: fh.read(65536), b""):
+                    hasher.update(chunk)
+        return hasher.hexdigest()
+
+    @staticmethod
+    def _fetch_iceberg_snapshot_id() -> Optional[int]:
+        """Query live Iceberg REST Catalog for current Gold table snapshot ID if reachable."""
+        try:
+            from pyiceberg.catalog import load_catalog
+            from quant_edai.processing.spark.spark_session import is_service_reachable
+
+            rest_url = os.getenv("ICEBERG_REST_URL")
+            if not rest_url:
+                rest_url = (
+                    "http://iceberg-rest:8181"
+                    if is_service_reachable("http://iceberg-rest:8181/v1/config", timeout=0.5)
+                    else "http://localhost:8181"
+                )
+            if not is_service_reachable(f"{rest_url.rstrip('/')}/v1/config", timeout=0.5):
+                return None
+
+            minio_url = os.getenv("MINIO_ENDPOINT", "http://localhost:9000")
+            access_key = (
+                os.getenv("MINIO_ACCESS_KEY")
+                or os.getenv("MINIO_ROOT_USER")
+                or os.getenv("AWS_ACCESS_KEY_ID")
+            )
+            secret_key = (
+                os.getenv("MINIO_SECRET_KEY")
+                or os.getenv("MINIO_ROOT_PASSWORD")
+                or os.getenv("AWS_SECRET_ACCESS_KEY")
+            )
+            cfg: Dict[str, Any] = {
+                "type": "rest",
+                "uri": rest_url,
+                "s3.endpoint": minio_url,
+            }
+            if access_key and secret_key:
+                cfg["s3.access-key-id"] = access_key
+                cfg["s3.secret-access-key"] = secret_key
+
+            cat = load_catalog("rest", **cfg)
+            for tbl in ("gold.feat_ticker_technical_indicators", "gold.fact_daily_ohlcv"):
+                try:
+                    table = cat.load_table(tbl)
+                    curr = table.current_snapshot()
+                    if curr is not None:
+                        return int(curr.snapshot_id)
+                except Exception:
+                    continue
+        except Exception as exc:
+            logger.debug("Iceberg snapshot lookup unavailable: %s", exc)
+        return None
+
+    def compute_data_provenance(
+        self,
+        df_train: pd.DataFrame,
+        df_val: pd.DataFrame,
+        df_test: pd.DataFrame,
+    ) -> Dict[str, Any]:
+        """Build real data versioning metadata (SHA-256 + Iceberg snapshot + date bounds)."""
+        feat_sha = self._compute_path_sha256(self.features_path)
+        if feat_sha is None:
+            # Hash the actual in-memory training dataframe if trained from an in-memory DataFrame (e.g. unit test)
+            combined_bytes = pd.util.hash_pandas_object(
+                pd.concat([df_train, df_val, df_test], ignore_index=True), index=False
+            ).values.tobytes()
+            feat_sha = hashlib.sha256(combined_bytes).hexdigest()
+
+        snapshot_id = self._fetch_iceberg_snapshot_id()
+        date_col = "join_date" if "join_date" in df_train.columns else None
+        return {
+            "dataset_id": str(self.dataset_id or "unspecified"),
+            "feature_source": self.feature_source,
+            "training_data_sha256": feat_sha,
+            "iceberg_snapshot_id": snapshot_id,
+            "train_rows": int(len(df_train)),
+            "val_rows": int(len(df_val)),
+            "oos_rows": int(len(df_test)),
+            "train_date_min": str(df_train[date_col].min()) if date_col and len(df_train) else None,
+            "train_date_max": str(df_train[date_col].max()) if date_col and len(df_train) else None,
+            "oos_date_min": str(df_test[date_col].min()) if date_col and len(df_test) else None,
+            "oos_date_max": str(df_test[date_col].max()) if date_col and len(df_test) else None,
+        }
 
     def _find_path(self, *candidates: str) -> str:
         for c in candidates:
@@ -206,6 +313,7 @@ class QuantModelTrainer:
         df_val: pd.DataFrame,
         df_test: pd.DataFrame,
         promote_champion: bool = True,
+        log_to_mlflow: bool = True,
     ) -> Dict[str, Any]:
         """Train Baseline (Logistic Regression) vs Champion (LightGBM).
 
@@ -244,6 +352,7 @@ class QuantModelTrainer:
                 n_estimators=100,
                 learning_rate=0.05,
                 num_leaves=31,
+                n_jobs=int(os.getenv("LGBM_N_JOBS", "1")),
                 random_state=42,
                 verbosity=-1,
             )
@@ -295,6 +404,7 @@ class QuantModelTrainer:
         else:
             baseline_path = None
             scaler_path = None
+        data_provenance = self.compute_data_provenance(df_train, df_val, df_test)
         card_path = write_model_card(
             model_path,
             model_version=self.model_version,
@@ -304,6 +414,10 @@ class QuantModelTrainer:
                 "trained_at": datetime.now(timezone.utc).isoformat(),
                 "features": feature_cols,
                 "candidate_role": "champion" if promote_champion else "candidate",
+                "training_data_sha256": data_provenance["training_data_sha256"],
+                "iceberg_snapshot_id": data_provenance["iceberg_snapshot_id"],
+                "train_rows": data_provenance["train_rows"],
+                "oos_rows": data_provenance["oos_rows"],
             },
         )
 
@@ -311,13 +425,6 @@ class QuantModelTrainer:
         logger.info(f"Baseline Metrics: {lr_metrics}")
         logger.info(f"Champion Metrics: {champion_metrics}")
 
-        # MLflow Logging
-        mlflow_run_info = self._log_to_mlflow(
-            lr_metrics,
-            champion_metrics,
-            champion_model,
-            promote_champion=promote_champion,
-        )
         role = "champion" if promote_champion else "candidate"
         artifacts: Dict[str, str] = {"model_card_path": str(card_path)}
         if promote_champion:
@@ -326,6 +433,32 @@ class QuantModelTrainer:
             artifacts["scaler_path"] = str(scaler_path)
         else:
             artifacts["candidate_path"] = str(model_path)
+
+        X_sample = X_train.head(5).copy()
+        self._last_trained_bundle = {
+            "baseline_metrics": lr_metrics,
+            "champion_metrics": champion_metrics,
+            "champion_model": champion_model,
+            "baseline_model": lr,
+            "X_sample": X_sample,
+            "artifacts": artifacts,
+            "data_provenance": data_provenance,
+            "promote_champion": promote_champion,
+        }
+
+        # MLflow Logging (can be deferred to KFP Step 4 when log_to_mlflow=False)
+        if log_to_mlflow:
+            mlflow_run_info = self._log_to_mlflow(
+                lr_metrics,
+                champion_metrics,
+                champion_model,
+                promote_champion=promote_champion,
+                X_sample=X_sample,
+                artifacts=artifacts,
+                data_provenance=data_provenance,
+            )
+        else:
+            mlflow_run_info = {"status": "DEFERRED_TO_EVALUATION_STEP"}
 
         return {
             "baseline": lr_metrics,
@@ -337,9 +470,26 @@ class QuantModelTrainer:
                 "model_version": self.model_version,
                 "dataset_id": self.dataset_id,
                 "feature_source": self.feature_source,
+                "training_data_sha256": data_provenance["training_data_sha256"],
+                "iceberg_snapshot_id": data_provenance["iceberg_snapshot_id"],
             },
             "test_sample_size": len(y_test),
         }
+
+    def log_last_run_to_mlflow(self) -> Dict[str, Any]:
+        """Log and register the most recently trained model bundle to MLflow Registry."""
+        if not self._last_trained_bundle:
+            raise RuntimeError("No trained model bundle available; run train_models() first.")
+        b = self._last_trained_bundle
+        return self._log_to_mlflow(
+            b["baseline_metrics"],
+            b["champion_metrics"],
+            b["champion_model"],
+            promote_champion=b["promote_champion"],
+            X_sample=b["X_sample"],
+            artifacts=b["artifacts"],
+            data_provenance=b["data_provenance"],
+        )
 
     def _log_to_mlflow(
         self,
@@ -347,23 +497,35 @@ class QuantModelTrainer:
         champion_metrics: Dict[str, Any],
         champion_model: Any,
         promote_champion: bool = True,
+        X_sample: Optional[pd.DataFrame] = None,
+        artifacts: Optional[Dict[str, str]] = None,
+        data_provenance: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """Log experiments and register champion model to MLflow (M2-12)."""
+        """Log experiments, model artifact, data provenance, and register in MLflow Model Registry (M2-12)."""
         if not MLFLOW_AVAILABLE:
             return {"status": "MLFLOW_SKIPPED", "note": "MLflow library not installed"}
+
+        prov = data_provenance or {}
+        art_map = artifacts or {}
 
         try:
             mlflow.set_tracking_uri(self.mlflow_uri)
             mlflow.set_experiment("quant_equity_direction_prediction")
 
-            # Log Champion Run
+            # Log Champion Run + Model Binary + Registry Alias
             with mlflow.start_run(run_name="LightGBM_Production_Candidate") as run:
-                mlflow.log_params({
-                    "model_type": "LightGBM",
+                params: Dict[str, Any] = {
+                    "model_type": "LightGBM" if (LIGHTGBM_AVAILABLE and isinstance(champion_model, lgb.LGBMModel)) else type(champion_model).__name__,
                     "learning_rate": 0.05,
                     "num_leaves": 31,
                     "features_count": len(self.FEATURE_COLS),
-                })
+                    "dataset_id": str(prov.get("dataset_id") or self.dataset_id or "unspecified"),
+                    "training_data_sha256": str(prov.get("training_data_sha256") or "unavailable"),
+                    "iceberg_snapshot_id": str(prov.get("iceberg_snapshot_id") if prov.get("iceberg_snapshot_id") is not None else "unavailable"),
+                    "train_rows": int(prov.get("train_rows") or 0),
+                    "oos_rows": int(prov.get("oos_rows") or 0),
+                }
+                mlflow.log_params(params)
                 mlflow.log_metrics({
                     "auc_roc": champion_metrics["auc_roc"],
                     "log_loss": champion_metrics["log_loss"],
@@ -372,31 +534,98 @@ class QuantModelTrainer:
                     "is_val_auc": champion_metrics.get("is_val_auc", champion_metrics["auc_roc"]),
                     "oos_auc": champion_metrics.get("oos_auc", champion_metrics["auc_roc"]),
                     "degradation_pct": champion_metrics.get("degradation_pct", 0.0),
+                    "baseline_auc_roc": baseline_metrics.get("auc_roc", 0.0),
+                    "auc_lift_vs_baseline": round(
+                        float(champion_metrics["auc_roc"]) - float(baseline_metrics.get("auc_roc", 0.0)), 4
+                    ),
                 })
 
                 # Direct training promotes a champion. Drift retraining stays a candidate.
                 stage = "production" if promote_champion else "staging"
                 role = "champion" if promote_champion else "candidate"
-                mlflow.set_tag("stage", stage)
-                mlflow.set_tag("candidate_role", role)
-                mlflow.set_tag("train_split", "IS")
-                mlflow.set_tag("eval_split", "OOS")
-                mlflow.set_tag("walk_forward_verified", "true")
-                mlflow.set_tag("model_version", self.model_version)
-                mlflow.set_tag("dataset_id", str(self.dataset_id))
-                mlflow.set_tag("feature_source", self.feature_source)
+                mlflow.set_tags({
+                    "stage": stage,
+                    "candidate_role": role,
+                    "train_split": "IS",
+                    "eval_split": "OOS",
+                    "walk_forward_verified": "true",
+                    "model_version": self.model_version,
+                    "dataset_id": str(self.dataset_id or "unspecified"),
+                    "feature_source": self.feature_source,
+                    "training_data_sha256": str(prov.get("training_data_sha256") or "unavailable"),
+                    "iceberg_snapshot_id": str(prov.get("iceberg_snapshot_id") if prov.get("iceberg_snapshot_id") is not None else "unavailable"),
+                })
+
+                # Infer model signature from real training sample
+                signature = None
+                input_example = None
+                if X_sample is not None and not X_sample.empty:
+                    input_example = X_sample.iloc[:3]
+                    try:
+                        sample_preds = champion_model.predict_proba(input_example)[:, 1]
+                        signature = infer_signature(input_example, sample_preds)
+                    except Exception:
+                        signature = None
+
+                # Log actual model binary artifact and register into MLflow Model Registry
+                log_kwargs: Dict[str, Any] = {
+                    "registered_model_name": self.registered_model_name,
+                }
+                if signature is not None:
+                    log_kwargs["signature"] = signature
+                if input_example is not None:
+                    log_kwargs["input_example"] = input_example
+
+                if LIGHTGBM_AVAILABLE and isinstance(champion_model, lgb.LGBMModel) and hasattr(mlflow, "lightgbm"):
+                    model_info = mlflow.lightgbm.log_model(champion_model, name="model", **log_kwargs)
+                else:
+                    model_info = mlflow.sklearn.log_model(champion_model, name="model", **log_kwargs)
+
+                # Attach companion artifacts (model card & scaler)
+                for art_key in ("model_card_path", "scaler_path"):
+                    art_path = art_map.get(art_key)
+                    if art_path and os.path.exists(art_path):
+                        mlflow.log_artifact(art_path, artifact_path="companion_artifacts")
 
                 run_id = run.info.run_id
-                logger.info(f"MLflow Run recorded: {run_id} (Tagged as 'production')")
+                client = MlflowClient(tracking_uri=self.mlflow_uri)
+                registered_version = getattr(model_info, "registered_model_version", None)
+                if registered_version is None:
+                    versions = client.search_model_versions(f"name='{self.registered_model_name}'")
+                    matching = [v for v in versions if v.run_id == run_id]
+                    if matching:
+                        registered_version = max(matching, key=lambda v: int(v.version)).version
+
+                aliases_set: List[str] = []
+                if registered_version is not None:
+                    ver_str = str(registered_version)
+                    # Note: 'latest' is a reserved built-in alias in MLflow 3.x; assign explicit role/stage aliases.
+                    target_aliases = ("production", "champion") if promote_champion else ("staging", "candidate")
+                    for alias in target_aliases:
+                        client.set_registered_model_alias(self.registered_model_name, alias, ver_str)
+                        aliases_set.append(alias)
+
+                logger.info(
+                    "MLflow Run recorded: run_id=%s registered=%s v%s aliases=%s",
+                    run_id,
+                    self.registered_model_name,
+                    registered_version,
+                    aliases_set,
+                )
 
                 return {
                     "status": "LOGGED",
                     "tracking_uri": self.mlflow_uri,
                     "run_id": run_id,
+                    "registered_model_name": self.registered_model_name,
+                    "registered_model_version": str(registered_version) if registered_version is not None else None,
+                    "model_uri": getattr(model_info, "model_uri", f"runs:/{run_id}/model"),
+                    "aliases": aliases_set,
                     "tags": {"stage": stage, "candidate_role": role},
+                    "data_provenance": prov,
                 }
         except Exception as e:
-            logger.warning(f"Could not connect to MLflow server at {self.mlflow_uri} ({e}). Logging locally.")
+            logger.warning(f"Could not connect to MLflow server at {self.mlflow_uri} ({e}). Logging failed.")
             return {"status": "LOCAL_FALLBACK", "error": str(e)}
 
 

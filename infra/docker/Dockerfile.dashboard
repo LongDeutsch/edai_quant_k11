@@ -1,0 +1,51 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# Quant EDAI — Standalone Cloud Chatbot UI Image (Batch B)
+# ==============================================================================
+# - Runs ONLY chatbot_app.py (isolated from local ClickHouse/Postgres/Redis pages)
+# - Multi-stage build, minimal dependencies (Streamlit + HTTPX + Pydantic)
+# - Non-root execution (appuser, UID 10001)
+# - Build for GCP x86_64 with immutable git SHA tag:
+#     make iac-push-dashboard
+# ==============================================================================
+
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip \
+    && pip install --prefix=/opt/runtime --no-cache-dir \
+        "streamlit>=1.30.0" \
+        "httpx>=0.27.0" \
+        "pydantic>=2.5.0"
+
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+
+RUN groupadd -g 10001 appgroup \
+    && useradd -u 10001 -g appgroup --no-log-init -s /usr/sbin/nologin -m appuser
+
+WORKDIR /app
+
+COPY --from=builder /opt/runtime /usr/local
+COPY src/quant_edai/__init__.py /app/src/quant_edai/__init__.py
+COPY src/quant_edai/serving/__init__.py /app/src/quant_edai/serving/__init__.py
+COPY src/quant_edai/serving/dashboard/__init__.py /app/src/quant_edai/serving/dashboard/__init__.py
+COPY src/quant_edai/serving/dashboard/chatbot_app.py /app/src/quant_edai/serving/dashboard/chatbot_app.py
+
+RUN mkdir -p /home/appuser/.streamlit \
+    && chown -R appuser:appgroup /app /home/appuser
+
+USER appuser
+
+EXPOSE 8501
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=15s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2)"]
+
+ENTRYPOINT ["streamlit", "run", "src/quant_edai/serving/dashboard/chatbot_app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]

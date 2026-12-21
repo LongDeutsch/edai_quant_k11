@@ -1,0 +1,83 @@
+# ==============================================================================
+# Quant EDAI — Live Healthcheck & Auth-Enforced Data Verification Playbook
+# ==============================================================================
+# Usage (from infra/ansible/):
+#   ansible-playbook playbooks/healthcheck.yml --vault-password-file ~/iac-secrets/ansible-vault-pass
+#   # Or interactive prompt:
+#   ansible-playbook playbooks/healthcheck.yml --ask-vault-pass
+# ==============================================================================
+
+- name: Verify running containers, /health (exempt), 401 guard, and authenticated /v1/features
+  hosts: quant_servers
+  become: true
+
+  pre_tasks:
+    - name: Check if vault.yml exists on control node
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../group_vars/vault.yml"
+      delegate_to: localhost
+      become: false
+      register: quant_vault_file
+      changed_when: false
+
+    - name: Load Ansible Vault secrets from group_vars/vault.yml
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../group_vars/vault.yml"
+      when: quant_vault_file.stat.exists
+      no_log: true
+
+  tasks:
+    - name: Check Docker Compose service status
+      ansible.builtin.command:
+        cmd: docker compose -f "{{ quant_app_dir }}/docker-compose.vm.yml" ps --format table
+      register: compose_ps
+      changed_when: false
+
+    - name: Display Docker Compose status
+      ansible.builtin.debug:
+        var: compose_ps.stdout_lines
+
+    - name: Verify GET /health (200 OK without API key & redis_connected=true)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ quant_feature_api_port }}/health"
+        method: GET
+        return_content: true
+        status_code: 200
+      register: health_resp
+      changed_when: false
+
+    - name: Assert Redis connectivity is healthy
+      ansible.builtin.assert:
+        that:
+          - health_resp.json.status == "HEALTHY"
+          - health_resp.json.redis_connected | bool
+
+    - name: Verify unauthenticated GET /v1/features/{{ quant_verify_ticker }} returns 401
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ quant_feature_api_port }}/v1/features/{{ quant_verify_ticker }}"
+        method: GET
+        status_code: 401
+      changed_when: false
+
+    - name: Verify authenticated GET /v1/features/{{ quant_verify_ticker }} returns real features
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ quant_feature_api_port }}/v1/features/{{ quant_verify_ticker }}"
+        method: GET
+        headers:
+          X-API-Key: "{{ vault_feature_api_key }}"
+        return_content: true
+        status_code: 200
+      register: feature_resp
+      changed_when: false
+      no_log: true
+
+    - name: Assert feature payload is populated
+      ansible.builtin.assert:
+        that:
+          - feature_resp.json.status == "SUCCESS"
+          - feature_resp.json.features is not none
+          - feature_resp.json.features.close_price is not none
+        success_msg: >-
+          Live Quant Feature API OK (auth enforced): {{ quant_verify_ticker }}
+          close_price={{ feature_resp.json.features.close_price }}
+          latency={{ feature_resp.json.latency_ms }}ms

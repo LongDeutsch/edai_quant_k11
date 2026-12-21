@@ -1,0 +1,18 @@
+# ==============================================================================
+# GCS Remote State Backend (Template)
+# ==============================================================================
+# Cách dùng:
+#   1. Copy thành backend.tf (đã được .gitignore chặn commit):
+#        cp backend.tf.example backend.tf
+#   2. Thay 'your-gcp-project-id' bằng PROJECT_ID thật (khớp bucket tạo ở Giai đoạn 0)
+#   3. Khởi tạo remote state:
+#        terraform init
+#        (hoặc 'terraform init -migrate-state' nếu đã có state local)
+# ==============================================================================
+
+terraform {
+  backend "gcs" {
+    bucket = "your-gcp-project-id-quant-tf-state"
+    prefix = "quant-edai/prod"
+  }
+}

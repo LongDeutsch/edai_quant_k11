@@ -29,23 +29,38 @@ test-live-e2e: ## Run comprehensive live closed-loop E2E test suite across all 8
 consistency-spark-flink: ## Spark-vs-Flink OHLCV consistency harness (SIMULATED) -> evidence/consistency/{dataset_id}/
 	PYTHONPATH=src $(PYTHON) -m quant_edai.processing.consistency.spark_flink_ohlcv --dataset-id $${DATASET_ID:-synthetic_consistency}
 
-test-property: ## Run Hypothesis property-based idempotency tests (Phase 8)
-	@echo "Notice: Target '$@' is scheduled for Phase 8 verification suite."
-	@echo "Refer to docs/plan/IMPLEMENTATION_PLAN.md#phase-8 for technical design."
-	@exit 1
+test-coverage: ## Run Web API & Core unit tests with >=90% coverage + HTML report
+	@echo "==> Running Coverage Gate (>=90%) on Web API & Core Modules..."
+	PYTHONPATH=src $(PYTHON) -m pytest \
+		tests/unit/test_ep_bva.py \
+		tests/unit/test_phase4_mlops.py \
+		tests/unit/test_mlops_workflow.py \
+		tests/unit/test_quant_metrics.py \
+		--cov --cov-report=term-missing \
+		--cov-report=html:evidence/verification/coverage_html \
+		--cov-fail-under=90
 
-test-mutation: ## Run Mutmut mutation testing on changed files (Phase 8)
-	@echo "Notice: Target '$@' is scheduled for Phase 8 verification suite."
-	@echo "Refer to docs/plan/IMPLEMENTATION_PLAN.md#phase-8 for technical design."
-	@exit 1
+test-property: ## Run Hypothesis property-based idempotency tests
+	@echo "==> Running Hypothesis Property-Based Idempotency Suite..."
+	PYTHONPATH=src $(PYTHON) -m pytest tests/unit/test_idempotency.py -v --hypothesis-show-statistics
 
-benchmark-load: ## Run Locust load test measuring throughput and SLA (Phase 8)
-	@echo "Notice: Target '$@' is scheduled for Phase 8 verification suite."
-	@echo "Refer to docs/plan/IMPLEMENTATION_PLAN.md#phase-8 for technical design."
-	@exit 1
+test-mutation: ## Run Mutmut mutation testing on Web API module (>80% target)
+	@echo "==> Running Mutmut Mutation Testing (api_feature_fetch.py)..."
+	rm -rf mutants
+	PYTHONPATH=src .venv/bin/mutmut run --max-children 4
+	.venv/bin/mutmut results --all true
+
+benchmark-load: ## Run Locust load test against local Feature Fetch API -> HTML SLA report
+	@echo "==> Running Locust Load Test (30 users, 20s) -> evidence/verification/locust_sla_report.html..."
+	PYTHONPATH=src $(PYTHON) scripts/benchmarks/run_locust_sla.py \
+		--users $${LOCUST_USERS:-30} \
+		--spawn-rate $${LOCUST_SPAWN_RATE:-5} \
+		--run-time $${LOCUST_TIME:-20s} \
+		--html evidence/verification/locust_sla_report.html \
+		--csv-prefix evidence/verification/locust_sla
 
 verify-rubric: ## Check rubric scorecard status in docs/plan/RUBRIC_TRACKER.md
 	@echo "==> Rubric Tracker Status:"
 	@head -n 28 docs/plan/RUBRIC_TRACKER.md
 
-.PHONY: test-p0 test-p1 test-p2 consistency-spark-flink test test-unit test-property test-mutation benchmark-load verify-rubric
+.PHONY: test-p0 test-p1 test-p2 consistency-spark-flink test test-unit test-coverage test-property test-mutation benchmark-load verify-rubric

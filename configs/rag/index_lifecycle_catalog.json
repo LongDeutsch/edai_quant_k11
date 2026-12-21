@@ -1,0 +1,187 @@
+{
+  "active_version": "v1.0.0-5192720081250031668",
+  "history": [
+    {
+      "version_id": "v1.0.0-5192720081250031668",
+      "status": "PUBLISHED",
+      "gold_snapshot_id": "5192720081250031668",
+      "chunker_version": "v1.0.0-hierarchical-200-20",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dim": 384,
+      "qdrant_collection": "financial_filings_en_v1",
+      "qdrant_points_count": 733,
+      "feast_feature_view": "fv_document_chunks",
+      "feast_keys_count": 733,
+      "airflow_dag_id": "dag_rag_10k_gold",
+      "airflow_run_id": "__airflow_temporary_run_2026-11-21T04:54:13.405357+00:00__",
+      "is_active": true,
+      "created_at": "2026-11-21T04:54:15.516447+00:00",
+      "validated_at": "2026-11-26T08:33:24.469649+00:00",
+      "published_at": "2026-11-26T08:33:24.471228+00:00",
+      "validation_details": {
+        "started_at": "2026-11-26T08:33:24.312399+00:00",
+        "checks": {
+          "iceberg_snapshot_alignment": {
+            "expected": "5192720081250031668",
+            "export_id": "5192720081250031668",
+            "live_id": "5192720081250031668",
+            "aligned": true
+          },
+          "qdrant_points_count": {
+            "points_count": 733,
+            "expected_min": 733
+          },
+          "redis_feature_keys": {
+            "count": 733,
+            "expected_min": 733
+          }
+        },
+        "passed": true
+      }
+    },
+    {
+      "version_id": "v_mismatch_test_99999",
+      "status": "FAILED",
+      "gold_snapshot_id": "9999999999999999999",
+      "chunker_version": "v1.0.0-hierarchical-200-20",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dim": 384,
+      "qdrant_collection": "financial_filings_en_v1",
+      "qdrant_points_count": 0,
+      "feast_feature_view": "fv_document_chunks",
+      "feast_keys_count": 0,
+      "airflow_dag_id": "dag_rag_10k_gold",
+      "airflow_run_id": null,
+      "is_active": false,
+      "created_at": "2026-11-21T05:00:07.952639+00:00",
+      "validated_at": null,
+      "published_at": null,
+      "validation_details": {
+        "started_at": "2026-11-21T05:00:07.953503+00:00",
+        "checks": {
+          "iceberg_snapshot_alignment": {
+            "expected": "9999999999999999999",
+            "export_id": "5192720081250031668",
+            "live_id": "6893717290834158627",
+            "aligned": false
+          }
+        },
+        "passed": false,
+        "error": "Snapshot mismatch: version expected 9999999999999999999, export=5192720081250031668, live=6893717290834158627"
+      }
+    },
+    {
+      "version_id": "v1.0.1-rollback-test",
+      "status": "FAILED",
+      "gold_snapshot_id": "5192720081250031668",
+      "chunker_version": "v1.0.0-hierarchical-200-20",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dim": 384,
+      "qdrant_collection": "financial_filings_en_v1",
+      "qdrant_points_count": 0,
+      "feast_feature_view": "fv_document_chunks",
+      "feast_keys_count": 0,
+      "airflow_dag_id": "dag_rag_10k_gold",
+      "airflow_run_id": null,
+      "is_active": false,
+      "created_at": "2026-11-21T05:01:26.271864+00:00",
+      "validated_at": null,
+      "published_at": null,
+      "validation_details": {
+        "started_at": "2026-11-21T05:01:26.272613+00:00",
+        "checks": {
+          "iceberg_snapshot_alignment": {
+            "expected": "5192720081250031668",
+            "export_id": "5192720081250031668",
+            "live_id": "6893717290834158627",
+            "aligned": false
+          }
+        },
+        "passed": false,
+        "error": "Snapshot mismatch: version expected 5192720081250031668, export=5192720081250031668, live=6893717290834158627"
+      }
+    },
+    {
+      "version_id": "v2.0.0-4tickers-no-nvda",
+      "status": "ROLLED_BACK",
+      "gold_snapshot_id": "5192720081250031668",
+      "chunker_version": "v1.0.0-hierarchical-200-20",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dim": 384,
+      "qdrant_collection": "financial_filings_en_v2",
+      "qdrant_points_count": 556,
+      "feast_feature_view": "fv_document_chunks",
+      "feast_keys_count": 0,
+      "airflow_dag_id": "dag_rag_10k_gold",
+      "airflow_run_id": null,
+      "is_active": false,
+      "created_at": "2026-11-21T06:42:59.321028+00:00",
+      "validated_at": null,
+      "published_at": "2026-11-21T06:43:45.770065+00:00",
+      "validation_details": {}
+    },
+    {
+      "version_id": "v1.0.0-3540242087731909976",
+      "status": "FAILED",
+      "gold_snapshot_id": "3540242087731909976",
+      "chunker_version": "v1.0.0-hierarchical-200-20",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dim": 384,
+      "qdrant_collection": "financial_filings_en_v1",
+      "qdrant_points_count": 0,
+      "feast_feature_view": "fv_document_chunks",
+      "feast_keys_count": 0,
+      "airflow_dag_id": "dag_rag_10k_gold",
+      "airflow_run_id": "scheduled__2026-11-21T00:00:00+00:00",
+      "is_active": false,
+      "created_at": "2026-11-22T03:01:08.410611+00:00",
+      "validated_at": null,
+      "published_at": null,
+      "validation_details": {
+        "started_at": "2026-11-22T03:01:08.412483+00:00",
+        "checks": {
+          "iceberg_snapshot_alignment": {
+            "expected": "3540242087731909976",
+            "export_id": "5192720081250031668",
+            "live_id": "3540242087731909976",
+            "aligned": false
+          }
+        },
+        "passed": false,
+        "error": "Snapshot mismatch: version expected 3540242087731909976, export=5192720081250031668, live=3540242087731909976"
+      }
+    },
+    {
+      "version_id": "v_mismatch_test_e2e",
+      "status": "FAILED",
+      "gold_snapshot_id": "9999999999999999999",
+      "chunker_version": "v1.0.0-hierarchical-200-20",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dim": 384,
+      "qdrant_collection": "financial_filings_en_v1",
+      "qdrant_points_count": 0,
+      "feast_feature_view": "fv_document_chunks",
+      "feast_keys_count": 0,
+      "airflow_dag_id": "dag_rag_10k_gold",
+      "airflow_run_id": null,
+      "is_active": false,
+      "created_at": "2026-11-26T07:46:40.231272+00:00",
+      "validated_at": null,
+      "published_at": null,
+      "validation_details": {
+        "started_at": "2026-11-26T07:46:40.231768+00:00",
+        "checks": {
+          "iceberg_snapshot_alignment": {
+            "expected": "9999999999999999999",
+            "export_id": "5192720081250031668",
+            "live_id": "5192720081250031668",
+            "aligned": false
+          }
+        },
+        "passed": false,
+        "error": "Snapshot mismatch: version expected 9999999999999999999, export=5192720081250031668, live=5192720081250031668"
+      }
+    }
+  ],
+  "updated_at": "2026-11-26T08:33:24.471246+00:00"
+}

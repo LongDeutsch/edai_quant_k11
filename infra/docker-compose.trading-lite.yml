@@ -56,9 +56,9 @@ services:
     ports:
     - 5432:5432
     environment:
-      POSTGRES_USER: quant
-      POSTGRES_PASSWORD: quant_password
-      POSTGRES_DB: quant_db
+      POSTGRES_USER: ${POSTGRES_USER:-quant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-quant_db}
     healthcheck:
       test:
       - CMD-SHELL
@@ -93,8 +93,8 @@ services:
     - 8123:8123
     - 9009:9000
     environment:
-      CLICKHOUSE_USER: quant
-      CLICKHOUSE_PASSWORD: quant_password
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-quant}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD required in .env}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     volumes:
     - clickhouse_data:/var/lib/clickhouse

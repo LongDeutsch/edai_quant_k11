@@ -88,6 +88,7 @@ try:
         schedule_interval=None,
         start_date=datetime(2026, 1, 1),
         catchup=False,
+        max_active_runs=1,
         tags=["master", "e2e", "orchestration", "phase3", "phase4"],
     ) as dag:
         dp1_task = TriggerDagRunOperator(

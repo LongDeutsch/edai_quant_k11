@@ -1,0 +1,102 @@
+# ==============================================================================
+# Role: docker_install — Docker CE, Compose v2, Log Rotation & Artifact Registry
+# ==============================================================================
+
+- name: Create /etc/apt/keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Download Docker official GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Determine dpkg architecture
+  ansible.builtin.command:
+    cmd: dpkg --print-architecture
+  register: dpkg_arch
+  changed_when: false
+
+- name: Add Docker CE apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.list
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      deb [arch={{ dpkg_arch.stdout }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_facts['distribution_release'] }} stable
+  register: docker_repo_file
+
+- name: Refresh apt cache after Docker repository change
+  ansible.builtin.apt:
+    update_cache: true
+  when: docker_repo_file.changed
+  
+- name: Install Docker CE and Compose v2 plugin
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+    cache_valid_time: 0
+
+- name: Configure Docker daemon.json with log rotation
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart docker
+
+- name: Ensure Docker service is running and enabled
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Add SSH user to docker group
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: docker
+    append: true
+
+- name: Flush handlers before configuring Docker registry auth
+  ansible.builtin.meta: flush_handlers
+
+- name: Check if Artifact Registry credential helper is already configured for root
+  ansible.builtin.shell: |
+    grep -q "{{ quant_region }}-docker.pkg.dev" /root/.docker/config.json 2>/dev/null
+  register: root_docker_ar_cfg
+  failed_when: false
+  changed_when: false
+
+- name: Configure Docker Artifact Registry auth for root using VM Service Account
+  ansible.builtin.command:
+    cmd: "gcloud auth configure-docker {{ quant_region }}-docker.pkg.dev --quiet"
+  environment:
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+  when: root_docker_ar_cfg.rc != 0
+
+- name: Check if Artifact Registry credential helper is already configured for SSH user
+  ansible.builtin.shell: |
+    grep -q "{{ quant_region }}-docker.pkg.dev" "/home/{{ ansible_user }}/.docker/config.json" 2>/dev/null
+  register: user_docker_ar_cfg
+  failed_when: false
+  changed_when: false
+
+- name: Configure Docker Artifact Registry auth for SSH user using VM Service Account
+  ansible.builtin.command:
+    cmd: "gcloud auth configure-docker {{ quant_region }}-docker.pkg.dev --quiet"
+  environment:
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+  become: true
+  become_user: "{{ ansible_user }}"
+  when: user_docker_ar_cfg.rc != 0

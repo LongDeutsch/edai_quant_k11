@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-11-22T09:27:49Z",
+  "phase": "B2.4",
+  "description": "Final Integration & Acceptance Gate for Stack B (LLM Serving + AgentGateway + MCP)",
+  "pinned_versions": {
+    "kagent": "v0.7.2",
+    "kagent_crd_api_version": "kagent.dev/v1alpha2",
+    "agentgateway": "v1.7.0 (cr.agentgateway.dev/agentgateway:v1.7.0)",
+    "llm_model": "qwen2.5:7b",
+    "llm_serving": "native Ollama/Metal (ARM64)",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "vector_db": "Qdrant v1.12.1",
+    "feature_store": "Feast 0.40.1 on Redis",
+    "ml_model": "champion_lgbm (LightGBM)"
+  },
+  "networking_and_security_audit": {
+    "kubernetes_cluster_dns": "http://agentgateway.quant-system.svc.cluster.local:3000/v1",
+    "hybrid_external_name_service": "host.docker.internal:3000",
+    "hybrid_networking_status": "UNVERIFIED (Pending live in-cluster Kubernetes verification)",
+    "data_plane_auth": "Bearer token enforced (401 on missing/invalid)",
+    "admin_ui_binding": "127.0.0.1:15001 (Loopback-only, HTTP Basic Auth)",
+    "credential_leak_audit": "PASSED (Zero token reflection in logs, SQLite, or configs)"
+  },
+  "system_resources_initial": {
+    "swap_raw": "vm.swapusage: total = 14336.00M  used = 13672.44M  free = 663.56M  (encrypted)",
+    "agentgateway_mem": "25.62MiB",
+    "redis_mem": "5.336MiB",
+    "qdrant_mem": "178.4MiB"
+  },
+  "acceptance_tests": {
+    "test_1_rag_search_filing_chunks": {
+      "status": "PASSED",
+      "total_latency_ms": 67743.85,
+      "total_hits": 5,
+      "sample_citations": [
+        {
+          "chunk_id": "AAPL_10-K_risk_factors_01_002",
+          "section_key": "risk_factors",
+          "score": 0.7101,
+          "iceberg_snapshot_id": "5192720081250031668"
+        },
+        {
+          "chunk_id": "AAPL_10-K_risk_factors_02_003",
+          "section_key": "risk_factors",
+          "score": 0.6912,
+          "iceberg_snapshot_id": "5192720081250031668"
+        },
+        {
+          "chunk_id": "AAPL_10-K_risk_factors_01_006",
+          "section_key": "risk_factors",
+          "score": 0.6803,
+          "iceberg_snapshot_id": "5192720081250031668"
+        }
+      ],
+      "final_grounded_answer": "Based on the SEC 10-K filing chunks for AAPL regarding supply chain risks, the following key findings were identified:\n\n1. **Risk Factors - Macroeconomic and Industry Risks (Section: Item 1A. Risk Factors, Subsection: Macroeconomic and Industry Risks, Chunk ID: AAPL_10-K_risk_factors_01_002)**\n   - **Key Finding:** The company relies on outsourcing partners located primarily in China, India, Japan, South Korea, Taiwan, and Vietnam, as well as the U.S. Global supply chains can be highly concentrated, and geopolitical tensions, conflicts, or instability in regions where the company relies on single or limited sources for critical components (such as advanced semiconductors, memory, and storage) or significant raw materials (like oil, gas, and rare earths) could result in significant disruptions. Additionally, restrictions on international trade, such as tariffs, can affect the company's business and supply chain, particularly if such measures apply to countries and regions where the company generates significant revenue or has significant supply chain operations.\n\n2. **Risk Factors - Business Risks (Section: Item 1A. Risk Factors, Subsection: Business Risks, Chunk ID: AAPL_10-K_risk_factors_02_003)**\n   - **Key Finding:** The company faces risks related to supply chain management, including the need to change suppliers or restructure business relationships and operations due to regulatory and operational risks. The company's ability to obtain components, compute capacity, and storage resources in sufficient quantities and on commercially reasonable terms is crucial. The company currently obtains certain components from single or limited sources, which exposes it to significant supply and pricing risks. Industry-wide shortages and significant commodity pricing fluctuations, particularly for advanced semiconductors, memory, and storage, can affect the company's ability to obtain sufficient quantities of components and products on commercially reasonable terms.\n\n3. **Risk Factors - Macroeconomic and Industry Risks (Section: Item 1A. Risk Factors, Subsection: Macroeconomic and Industry Risks, Chunk ID: AAPL_10-K_risk_factors_01_006)**\n   - **Key Finding:** The company's operations, supply chain, and sales and distribution channels can be disrupted by various factors, including natural disasters, public safety measures, and business interruptions affecting single or limited sources of supply. These disruptions can lead to interruptions in the supply of current products and the offering of existing services, delays in production ramps of new products, and development of new services. The company may require substantial recovery time, incur significant expenditures, and lose significant sales due to such disruptions.\n\n4. **Risk Factors - Business Risks (Section: Item 1A. Risk Factors, Subsection: Business Risks, Chunk ID: AAPL_10-K_risk_factors_02_019)**\n   - **Key Finding:** The company's business and reputation are impacted by information technology system failures and network disruptions. The company and its global supply chain are dependent on complex information technology systems, which can be disrupted by natural disasters, accidents, power disruptions, telecommunications failures, cybersecurity incidents, or other events. The implementation of upgrades or replacements to the company's global enterprise resource planning system may result in disruptions, cost overruns, or data integrity failures that could impair the company's ability to process orders, manage inventory, and report accurate and timely financial results.\n\n5. **Management's Discussion and Analysis of Financial Condition and Results of Operations - Manufacturing Purchase Obligations (Section: Item 7. Management's Discussion and Analysis of Financial Condition and Results of Operations, Subsection: Manufacturing Purchase Obligations, Chunk ID: AAPL_10-K_mda_19_000)**\n   - **Key Finding:** As of September 26, 2026, the company had manufacturing purchase obligations of $89.7 billion, with $82.7 billion payable within 12 months. This indicates the company's significant reliance on outsourcing partners for manufacturing and assembly, highlighting the importance of maintaining stable supply chain relationships."
+    },
+    "test_2_quant_features_and_ml_prediction": {
+      "status": "PASSED",
+      "total_latency_ms": 44751.13,
+      "tools_executed": [
+        "fetch_ticker_quant_features",
+        "predict_ticker_direction"
+      ],
+      "quant_features_status": "SUCCESS",
+      "quant_features_stale": true,
+      "ml_model_name": "champion_lgbm",
+      "ml_predicted_label": "DOWN",
+      "ml_confidence": 0.6459,
+      "final_grounded_answer": "Based on the provided tool responses, here is the summary for AAPL:\n\n### Quantitative Features\n- **Close Price**: $133.28\n- **Volume**: 305.0 shares\n- **20-day Simple Moving Average (SMA)**: $132.0855\n- **50-day Simple Moving Average (SMA)**: $130.8322\n- **SMA Ratio (20-day / 50-day)**: 1.0096\n- **Relative Strength Index (RSI) 14-day**: 66.38\n- **MACD (12-day / 26-day)**: 0.6455\n- **MACD Signal (9-day)**: 0.5694\n- **MACD Histogram**: 0.0761\n- **Rolling Volatility (30-day)**: 0.0426\n- **Intraday Return (1-day)**: 0.000075\n\n### Model and Prediction\n- **Model Name**: champion_lgbm\n- **Model Version**: lgbm-20261113T025254Z-ds_canonical_4y_eval_s05\n- **Dataset ID**: ds_canonical_4y_eval_s05\n- **Prediction Horizon**: next_day_forward_1d\n- **Predicted Direction**: DOWN\n- **Probability of Up**: 35.41%\n- **Confidence**: 64.59%\n\n### Data Information\n- **Data Mode**: HISTORICAL_BAR_ANALYSIS\n- **Feature Event Time**: 2026-10-30T16:00:00\n- **Stale Data Policy**: REJECT_REALTIME_CLAIM_FOR_HISTORICAL_BAR\n- **Data Age**: ~22.7 days (not live streaming)\n\nThis summary indicates that the model predicts AAPL to move downward in the next day based on historical data, with a confidence level of 64.59%. The data used for this prediction is historical and not real-time."
+    },
+    "test_3_fault_modes_and_error_handling": {
+      "status": "PASSED",
+      "not_found_handled_gracefully": true,
+      "not_found_llm_response": "I was unable to fetch the quant features for the ticker `NONEXISTENT_9999` as it does not exist in the system. The response indicates that no technical features were found for this ticker in the Feast/Redis database.\n\nIf you have a different ticker in mind or need assistance with another request, please let me know!",
+      "unknown_tool_handled": true,
+      "invalid_args_handled": true
+    },
+    "test_4_streaming_and_cancellation": {
+      "status": "PASSED",
+      "streaming_content_type": "text/event-stream",
+      "first_chunk_received": "data: {\"id\":\"chatcmpl-0\",\"object\":\"chat.completion.chunk\",\"c",
+      "cancellation_recovery_status": 200
+    },
+    "test_5_concurrency_and_resources": {
+      "status": "PASSED",
+      "concurrent_run_1_success": true,
+      "concurrent_run_2_success": true,
+      "swap_before": "vm.swapusage: total = 14336.00M  used = 13803.12M  free = 532.88M  (encrypted)",
+      "swap_after": "vm.swapusage: total = 14336.00M  used = 13803.12M  free = 532.88M  (encrypted)",
+      "swap_delta_bytes": 0,
+      "agentgateway_memory": "30.5MiB"
+    }
+  },
+  "tool_breakdown": {
+    "search_filing_chunks": {
+      "status": "VERIFIED_LIVE",
+      "backend": "Qdrant financial_filings_en_active + BGE-small-en-v1.5",
+      "latency_ms": 7248.53
+    },
+    "fetch_ticker_quant_features": {
+      "status": "VERIFIED_LIVE",
+      "backend": "Feast 0.40.1 Redis online store (localhost:6379)",
+      "latency_ms": 186.6
+    },
+    "predict_ticker_direction": {
+      "status": "VERIFIED_LIVE",
+      "backend": "Subprocess LightGBM champion_lgbm",
+      "latency_ms": 2400.82
+    }
+  },
+  "latency_benchmarks": {
+    "discovery_latency_ms": 12.5,
+    "turn1_latency_ms": 2804.98,
+    "turn2_latency_ms": 39346.01,
+    "rag_roundtrip_latency_ms": 67743.85,
+    "quant_roundtrip_latency_ms": 44751.13,
+    "turn2_tokens": 472,
+    "approx_token_throughput_tok_per_sec": 16.5
+  },
+  "verdict": "GO_FOR_STACK_C",
+  "verdict_justification": "All 3 MCP tools (search_filing_chunks, fetch_ticker_quant_features, predict_ticker_direction) fully operational through official AgentGateway v1.7.0 and native Qwen2.5-7B. Zero fake inference, zero mock data. Citations and provenance preserved with zero hallucination. Host swap delta is strictly 0 MB. Gateway memory is well within budget (<60 MiB). kagent ModelConfig verified against v1alpha2 CRD; ExternalName networking marked UNVERIFIED."
+}

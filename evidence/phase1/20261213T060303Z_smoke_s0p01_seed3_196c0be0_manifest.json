@@ -1,0 +1,1016 @@
+{
+  "dataset_id": "20261213T060303Z_smoke_s0p01_seed3_196c0be0",
+  "seed": 3,
+  "mode": "smoke",
+  "scale": 0.01,
+  "created_at": "2026-12-13T06:03:04.219993+00:00",
+  "total_files": 201,
+  "total_bytes": 2014432,
+  "files": [
+    {
+      "path": "dim_companies/dim_companies.parquet",
+      "size_bytes": 6908,
+      "sha256": "23fb8fec97bd80009d56c64c85275720c231afc962f0367e6f4e683f5e5e10f2"
+    },
+    {
+      "path": "label_ticker_daily_return/labels.parquet",
+      "size_bytes": 26425,
+      "sha256": "e53d6ae3e901027dfe3f1322c473959b04465de4894f2fd6983c52b9bb50389c"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-01/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6215,
+      "sha256": "025f3773d5edee1ad788bcd1d159cffce6b0ff70d904278d73a507bedcd87aa5"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-02/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6181,
+      "sha256": "717a0cfa26f6eaa893755f157aecf61caa7eaa216fb0c3bff4a2cecee0a11be3"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-03/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6300,
+      "sha256": "ca5c6e2a7a3845419ed333a3d16b3d438437444b122b2ce8601abe24145a2133"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-04/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6476,
+      "sha256": "af135cec8185216e82449fad453bc7a8fa5adb3acf423b1ecf19bc39f266e042"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-07/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6186,
+      "sha256": "c0f7bca113da03ee7be885649bbacd73dd0a0e3dc269d2a3d4d7b3799d8ea4aa"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-08/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 5944,
+      "sha256": "60af352463af26412cf6f1bd13f7d3278ea6bbf611cd5e712359c47c2a76cf25"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-09/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6435,
+      "sha256": "812440aa8ea722471daadd64e21daa6b7364ce1f49fa0345e29d2cbe6a613c17"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-10/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6213,
+      "sha256": "b5d02a4f8067115a6108be2e8526ec8db0b2af66866fbda0e49e471a2eed294f"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-11/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6433,
+      "sha256": "94d47a3d9cf43f5cc9c262ade61fd79886df8d5d7053e7deb7b1f577a2f45073"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-14/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6305,
+      "sha256": "23204682360e22f87cd5aa4fa4aaa060a2a845a194f9084715a32b9305ceb994"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-15/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6293,
+      "sha256": "c571ae845e8394bb43dfdee7fa113c4dabffa2f7e9a309286088986f85c2b44f"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-16/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6382,
+      "sha256": "1f80516e391d0c184268c5b6e45b29cf228ff77feaa54b2d084114cce03ba767"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-17/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6243,
+      "sha256": "e07ebc9bae3df7cd1646dceeb17be6be442a8714b75abc2b1386302554c4402e"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-18/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6204,
+      "sha256": "1bf4007905725722c0bc5b6142f3ebb61eb1d476e4986932469141b4d0d93fba"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-21/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6521,
+      "sha256": "ef5cc7c26262a359a1dc64c787900ec29f1ecba301fe123d6154e58f1f5fff4b"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-22/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6324,
+      "sha256": "e749e930c68d0c877131a9578fb075a1572d4e5f8e62d2e7b6f707831890aee9"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-23/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6204,
+      "sha256": "f7090ab6af2ceeab09263308c5226e3841416d17aac61efef24d659b7103d5cc"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-24/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6010,
+      "sha256": "f4125d44780d6fa6fc9570891ed13bf204ad8ea61ccb3083ccc5e77403681cc3"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-25/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6277,
+      "sha256": "bf23c7af06906ff43e3ca0f9501b3a24a66aa46b95756be93b87bc5b0bb4144f"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-28/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6387,
+      "sha256": "ed999848f8b36a4ab4fc2342e759566c18ee256ce53b06098d921bcba21df265"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-29/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6220,
+      "sha256": "adfac2d87ba8f6b1608488a96a6bfc43a5c49895dbba23c57722a96074779fe8"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-11-30/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6418,
+      "sha256": "417860b282273a3e07a9b8495052f8187a1e60e8cef8e8eb74f3d986e74566a1"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-01/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6570,
+      "sha256": "d401a32685a09e2f2fd23dca78f2d5665bdfc5bbc05c4ed079531d20b69eeaa1"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-02/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6191,
+      "sha256": "23a5e1ed5ed4910e9a0544a0cc25deb2ad72cfca165092c152efb9fd18230f87"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-05/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6317,
+      "sha256": "f8058267e7de4d570ab03465f5e0bf6e15a8951bd44858be43ae2059e8c18201"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-06/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6151,
+      "sha256": "9f831ca48949b697ee371f78426504d00101c362c965b19830bb74ab59d68a62"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-07/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 5807,
+      "sha256": "fd738a0f948bae797aae094ee2d0e1575e92e77c34618d55e196f6504dda3c5a"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-08/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6415,
+      "sha256": "49d5006fb280f36215030606b27cb26d1a34f7b641a9780923d831119f6fceb9"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-09/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6608,
+      "sha256": "f9cd45d11ad84495f5030601c24765f678de1bc6f5a6492ce644df2408763014"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-12/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6223,
+      "sha256": "8c4598d86dadd0f46469deeeea6ab39f9fa9c3f8820b3d45c91979ea3538accd"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-13/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6482,
+      "sha256": "9f9ea89ae61e5f8046f97f4260800e6bf5b82ec4175d3162d466a9ae107daef4"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-14/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6454,
+      "sha256": "2e31bf4916ac1560baca5fd17d345d2603b88bd9bb98154e8604b973687033dd"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-15/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6291,
+      "sha256": "8e9e4045b1504c22924cef1c60afbbbd5cac3e80a564321f19b986cbf19affd1"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-16/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6573,
+      "sha256": "aa4879dd28a30040b3c124e226854e7503989ceacae616bf2e62f815b64bf5da"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-19/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6339,
+      "sha256": "b60aa56a91435e6dd73c0f3ef687b0e7210a80410895351aab0c6eaf92b66f39"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-20/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6329,
+      "sha256": "4617a86ca64988fe2751f1603f81ae49ea563001ce3979d8c272ac05dca771fb"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-21/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 5950,
+      "sha256": "daa4c0ab84967a723a5d248789db51adc5bf84472d4d07cd9b7de4f713197509"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-22/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6021,
+      "sha256": "51607151ce74fc80455971c5d14fa41a4c39e704adbea0526071433452caceb5"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-23/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6573,
+      "sha256": "8a9f99ad294d292d170c27186f5d3c47b9c174948394d3a3021f3fe45e8685e5"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-26/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6356,
+      "sha256": "92496876b56fca789996ca1530aef54ddc6b31b84836d0397ad5ecac57d17a87"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-27/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6283,
+      "sha256": "239a3d6b1a7fa7ec0eec3a0e7716f9d5fd5b470955c3b804f36e5e28352c5a45"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-28/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6124,
+      "sha256": "fa249319c29b21d528614b7ee7b83b88aa245704ae9a2ecce97aa01cefef8a65"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-29/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6066,
+      "sha256": "7df454e0c3da773c83133b8bdd644adc77c864141849bcd01d30cbb8bacb8a91"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2022-12-30/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6678,
+      "sha256": "1e6c4a47ebee66d86812572deeb90109d28a5e570bd4372b253b20719aa7e581"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-02/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6360,
+      "sha256": "3e93da0bbc32ee0c5c96982d2bc7f368686b561d49868a772d5c137c1f7f9b1a"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-03/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6306,
+      "sha256": "21ca506000304147faa60bae6f3e0ba7195fb1772e29d5596e81dfb2932c7e68"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-04/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6382,
+      "sha256": "2456afe448fafb4fa773e6ca2d7d260068d6cd612a6e7c2304fa84d3f719ef63"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-05/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6000,
+      "sha256": "357666c3b470e54de7b10d9806322e6ad0ff87afc53b44df4fd7257a46355623"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-06/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6086,
+      "sha256": "14b9f4cd6c8627fb835b8d140b7d4866f6cc41c526e7feb0ecfdb533263de923"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-09/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6286,
+      "sha256": "397cf4d801b606775c28b4248955a9f86f4c7a554013fb944477cd2b2f653e99"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-10/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6052,
+      "sha256": "24887d5861a29cdc9932ab2a3efb5c1521e1e2b4ee16e44b0d984878fd8140a1"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-11/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 5904,
+      "sha256": "124ac82917592d2a6c08de584b47c30709470a37aceb9eed37c1b5798736d003"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-12/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 5963,
+      "sha256": "9ce2888f67a083f9900d4bb159f9d927741c8357aafba5e3b68b80e437d006d4"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-13/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6520,
+      "sha256": "d0ffa31f1debf73d74aa9ec31bac6dca1989065b85465de579679fd8bab9ce6f"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-16/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6458,
+      "sha256": "f7e79aa9f7af125974c2e34ad7a789dfec37eb19fb51b9465aa0f64b51ade90a"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-17/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6176,
+      "sha256": "b7620c6e4b95769b2a8cc9e36f54f6cfca450b5a086c03130fa4f069a94470fc"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-18/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6273,
+      "sha256": "b6774fbdb6ee5fbf1af613816889c6910f82c3366783ac8782c2b73e0835fd3e"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-19/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6245,
+      "sha256": "56563063c4cd80b657946af851b882ee49ae710dbf5babd77d5e47aad1e37806"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-20/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6069,
+      "sha256": "077dc902a9764d7022ba72203869533afc9c05ade69f0dba556e6f8c5378ac74"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-23/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6312,
+      "sha256": "3775b3c01ffd149b4885590852c6fc07ee6b8f9adb6d53f7f885512f88ff8b86"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-24/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6265,
+      "sha256": "f561b7310b83ee328a22df063ee6dee57d17ae570ad9c5725cedf08a7a0bb441"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-25/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6611,
+      "sha256": "9b793a508d3d98e24bdd11d2708f81acd5c0499be9e71beae2bf8a13b4427b44"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-26/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 5985,
+      "sha256": "5ab830faf51a5750dd7754687f08c7ea880dfe4db79e28fe9cbe0be3bc722d72"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-27/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6225,
+      "sha256": "0e24fdac1db05303593354ea45f2f4b096b48f232e2807ef5c063f7ca4ec214e"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-30/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 5994,
+      "sha256": "6f71af6c32daf8ba7150a0cff35cf834571ace93e62582a497097bfe12df8d87"
+    },
+    {
+      "path": "raw_financial_news/publish_date=2023-01-31/530b40c0f2d546f1913741a238ba33b8-0.parquet",
+      "size_bytes": 6426,
+      "sha256": "87edb572ddff107580d5586c560a865018fce2e9ca6ae8ad68835b0ef2631b0f"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-01/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9627,
+      "sha256": "e46dc4b2829d2bbef145259b9f133989393a9755a381d25df37a833304c3b933"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-02/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9639,
+      "sha256": "f5d13a720b04f9cc1ef9c4cc3aaa7cf1ccd638f5690e66fdf0c7fade61f2fa32"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-03/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9645,
+      "sha256": "245155b9f85b2302a8aeae2545577b78037302b667b80d2d209e6f49b0d078a9"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-04/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9654,
+      "sha256": "f0cd8e523db32326115d8aca087a3fbb57f287318e2c79ac9992f828eafaa562"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-07/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9647,
+      "sha256": "16c316dea1f126fbc7358bd5927fe90a3b56202f762b3f3ca768065fde448dc3"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-08/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9651,
+      "sha256": "a3fd81ac25ae28c47dbc89a81ccb615e35334ee287628a479e592a92e25d8efa"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-09/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9634,
+      "sha256": "21e72ec15f639a11791cde107ffbf1a6f09bfa765bd083e4b11f885bdb123b62"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-10/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9648,
+      "sha256": "ddfc3e2a26b6c2eadd71b63ec7e8b3a36d98fad143a4315d5cc9d03d702e6f8d"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-11/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9639,
+      "sha256": "466aa0db01e4becd861654c34de0e5d67e2ab5f3675cdb2dec508fcd7f353e2e"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-14/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9659,
+      "sha256": "a665f94b7e01b18126bec10121f79b81eac6d5b4a11ef8b3b28b25c9a211914d"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-15/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9665,
+      "sha256": "60b4412ca520f75690c93de63f4604bcbdbcc8fdfb164d9c0409ebcdf1dfe5af"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-16/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9651,
+      "sha256": "fc5dc45f39da3e0829f1e86590510daa0b10543510ba87b821a1972edd83f3f6"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-17/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9656,
+      "sha256": "cc504c8ca441d9bbd4e4b5b5a3c31e6c6cfdbaaae0c6af1a7bb4f7cbb95bd1ec"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-18/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9642,
+      "sha256": "a6b4228c3e8a29c1d4cc7312fec03fa8d8274657bdb236bb4e88831cd5da85f8"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-21/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9650,
+      "sha256": "690ffe3c0ecef17b17cdec7278b6bbb4ed740f08476fac219205bd05dc98dd23"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-22/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9635,
+      "sha256": "cac92cfe1f1739766e237d7496df57a511fc5665236980228d7c975d60a2a117"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-23/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9645,
+      "sha256": "f78952ed23cec7649dde9c1c5cb7aa2c83d79331a69b3fc23cea3ab2845a6a7a"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-24/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9641,
+      "sha256": "221e2bb203b8d0d0ce55b31e00fe24f9547788ae1d40aa1031d1709e2ddbdc40"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-25/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9652,
+      "sha256": "c98df3aa2230091f23c758c5ec956e34f4d90177155af82b0ff05a6b7a1a1926"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-28/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9653,
+      "sha256": "f3985206cc9015a5f5a4447577ec124b373d62e648c174b214b302828afca75a"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-29/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9646,
+      "sha256": "a4187ba999b66a8d49743353794023259efd7bfb72a098eb1a1721830fc39de2"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-11-30/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9653,
+      "sha256": "a1e9ac618b2156beffdf96a9f38a9db5d17419b65c0b00962e1378033d63431c"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-01/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9663,
+      "sha256": "4eb2a377ade668b57be3fff2ee60dc61badb7fa9b7ca6d707c3a19ece69a77d0"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-02/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9671,
+      "sha256": "0da1bc77052c837ba8e8cab8bd691fcacc250da9df91863923c0361b4b136a78"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-05/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9659,
+      "sha256": "e6fc65fb6925edd6275ee38d961c9f2964d441eb3d58c4aa513ba3843ac9b44d"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-06/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9647,
+      "sha256": "91d3b6599596cf585a80dda0d45b8db6e36689f89d52696bf1a3f51e6541001b"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-07/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9644,
+      "sha256": "3daac110ff0dc532f1bb95496de1ce00da632ad5292c202a942590cd3a87e304"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-08/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9639,
+      "sha256": "99960d0a1d24456c63e93115f9959cf5a152bb30201e3d2a5592310cfb7e7743"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-09/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9658,
+      "sha256": "6ca45e0b2da6cebee69e27b199b52a35b35310ce602c880ca29b3f5a84000d29"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-12/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9667,
+      "sha256": "56915c53c83a6d8a020f9aa59eba20b351d3c9011f09fca2ca9936ce06f5a2ec"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-13/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9648,
+      "sha256": "c77fadceb36b7a5b732bdca4bdb1c766cf7f283534c86fa57556f3211e24feb9"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-14/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9653,
+      "sha256": "25423d96fbf8e6f9ad1e949512bab6d022d17bd975e66d0a31d718b2708bee59"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-15/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9622,
+      "sha256": "98b2a47f3714cf4e1757b7c5f67afe09bed19ffd17c89ad31d014fd08ec98bd3"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-16/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9645,
+      "sha256": "84bd3d66c803c75cf3dbd6f513aae6afec5f670fac247c14556bab7638dbc35d"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-19/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9658,
+      "sha256": "06bbdbe2b6a99b2cc24423d6a1b0688a4863af00af695e8fdda8816ea48929ed"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-20/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9662,
+      "sha256": "84aa26d0a8610da7b789383687173c44b94e68189c9b131feb6ce53ddf50135d"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-21/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9635,
+      "sha256": "4f1c32534a2f41155834b81ce98ce792ca5d845ffbd712e8d7010afcbdaa84f9"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-22/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9657,
+      "sha256": "8e36110fcd80a61b0692969650c8eb68f65d3826a294d8ec84c0cba93cf2148e"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-23/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9650,
+      "sha256": "aa236397fc6603449ea9455f0702fff8569bb2dc7b7921e7b00b3491b97bd175"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-26/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9623,
+      "sha256": "9c6415678ff4a58bc0a15c85dc151d27f481fb0109a332eba70c7ed6b7a7b5d3"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-27/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9660,
+      "sha256": "f9fc4f4bb1174099ca6ecec38393ae960aaa857d56e2544ef7a5c60ee0322e2d"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-28/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9645,
+      "sha256": "b4136260d58266e611cf52a52380edab4486379926b0f9cc681704a5f753ab25"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-29/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9646,
+      "sha256": "e3997ec5634bdfc8b35d1999b8a4fe6ea2431f1f8c540fbcf348df449d32a6a2"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2022-12-30/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9646,
+      "sha256": "5726baa2911597283ac05b5d15f105c55fe25d27ce599124852b18519e9bb79b"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-02/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9643,
+      "sha256": "26b6bc4bce62256075814226250daf3c10e9adba8ab43acea91eb346c08af493"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-03/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9648,
+      "sha256": "00778ff72bc60ce973acedd573e8ffbdb5dded4466197864a23e057c6f984f54"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-04/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9671,
+      "sha256": "ca6b2bf8ae33ca3dee91058851a2b503a547855bb1f4e3a343a8c4d04e94f617"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-05/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9622,
+      "sha256": "63fca207c2745bd8c1e02648b65b0857a4408c8a76d10b91454572f49e11922b"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-06/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9654,
+      "sha256": "45c451234e489bb278be5d37cea245009494de31d0d160b1274c7d7f782738c6"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-09/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9656,
+      "sha256": "dafebfbbac54794c0835419197f020164667169bc7f5df53b36bbf12e74bb361"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-10/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9642,
+      "sha256": "9f971d2bbe5ed8bd183d506552218b8aa45683fa7eb4dce3a2cadf620685fc3b"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-11/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9652,
+      "sha256": "89d93499af1995dc687dec7c15d60bfee7b5461c4cdc48e9575135af99edefda"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-12/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9640,
+      "sha256": "4f8d9608d361ff749391dfa97af554e0a5b6fa71b274287d07e2b8bed68d5b55"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-13/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9638,
+      "sha256": "4d8d3fcef31b8f4146f3c1abe684b54476174b5356acfe3a8f78b253af513a1f"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-16/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9648,
+      "sha256": "9a686ea928cd6626106ee838fc08cc657da8623e218417783d7dbe2503ab609f"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-17/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9669,
+      "sha256": "86611a1a5a4d45d03d8ee1557255e58624e913ac6fb9f7f16b4a091ae8eb239d"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-18/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9647,
+      "sha256": "9ee078c28f4209c677454da18f94adae0b432c17c3fc340016453933f535e068"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-19/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9651,
+      "sha256": "5e2a9a3b176e4a4edaca396e708b98d1e27d566669daed572f6c426bc8fd4a6d"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-20/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9628,
+      "sha256": "72aef0cd956234b6d44672c47be40c425b8fd5cec8f514661d8176f4c5e2bf29"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-23/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9652,
+      "sha256": "bbe53ba7e005cab97dfe30253efe170b15b694da38073e0f2181cc0179578e21"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-24/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9633,
+      "sha256": "0a08ab694308caad5244ee3a77092f3586c7b6faef4b2514fd91a67ba71d5a50"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-25/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9647,
+      "sha256": "539f3de595f3606390658bc89fa035a6c61649a7371d210dcec0b31ceeadaad1"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-26/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9666,
+      "sha256": "744177f4ecaa98012dab0e2423a9d1ea0bd3a71c272c15ec98427945dbb3435f"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-27/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9639,
+      "sha256": "66232b4f65ea3601ce1b3f901fa26d2560ac90ac76dacb39e406e608bab2bfb4"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-30/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9675,
+      "sha256": "cd958ac1f8ed5bb52c81da3ebea24d26938fae9eb4d66c27177f8eb5f386c859"
+    },
+    {
+      "path": "raw_market_ohlcv/trade_date=2023-01-31/cf951c03f5dc48298d781943cbefb65b-0.parquet",
+      "size_bytes": 9666,
+      "sha256": "307f26974cdea23ed8b8ba5b2c084163e1054e0fe22037fcad3b2c9ea080633a"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-01/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 15828,
+      "sha256": "c9263b2640cceecb187c7944f6eb26a63c856e2c5dce0539def5047968459dd3"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-02/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13090,
+      "sha256": "0c6b1859fb73fdf21d7063c3645c132eb5bbce3f99289f43e68d51d82e090d95"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-03/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 15140,
+      "sha256": "1fcdcc229df3c5f788e1db1ddaba93a82b01db97535bad0a335ae036a9632f2b"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-04/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14878,
+      "sha256": "9fe77f327985e2e3a7bd3e21f34c391d435d68a15586e5102e1cb88fab326143"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-07/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14472,
+      "sha256": "869e6a873c1b6b15094a17bdd29ad701a82a30e2b7b83821683ddf0b79634e29"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-08/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13829,
+      "sha256": "4b178bb15b64d0387a0cf759f7464478dc3355329f873c64ddd74be20147bff0"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-09/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 12875,
+      "sha256": "f414b06e1aa5475843df8043636f6eb99d98f1d2f1b6f91622acd4cfb1f76f59"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-10/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13842,
+      "sha256": "d98967c9f5a2029c83c0a0f65381363cbac96ac084b71d83d87f869db8d1f42d"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-11/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14793,
+      "sha256": "893b607f01bc72494847450072d80b6307ebaa70a9c2769b398591fccf52c127"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-14/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14674,
+      "sha256": "f8cd64997d797866eba3f7b0e6245eae99122e039e63b1f40e7e210506627204"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-15/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13390,
+      "sha256": "8ee3c2153b5784651e098de8ecee40cae60aa478bbefa4678bd891e8b3c5f9c6"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-16/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13138,
+      "sha256": "65803ad41791d931d3cdd9b23f587ce033bddc4cc77df06f40d078724e8b0dba"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-17/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13001,
+      "sha256": "0abf345b929edf815903bcff1cf9acea55c16e5c9de89d7fe6121bf9c906156f"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-18/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14604,
+      "sha256": "47f144b7330a14612e898032dea3c0157913fad1fa6634b8b111b6f5081ccaa0"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-21/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14707,
+      "sha256": "c27ed14484caa862d81f245fff24c390ffec6af4ec716d06bae6adfe9b32e951"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-22/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14266,
+      "sha256": "c18c2691526fb2902f801203aa8cf735ff015671f6dc5cf7b8731c3a60f0c00d"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-23/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 12954,
+      "sha256": "ebdf8f90b03f2b712094ec26c6c0a53ca25e5d4bcdf2387451d971062171dcd9"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-24/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13343,
+      "sha256": "3ad32135d8745ec173d95ab7ce1e0636a374d8c28da44023f3f508f6dd841e45"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-25/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13918,
+      "sha256": "6cb0ea1f2c72cf7ed53eefa4006c7f0e0a6b0bb05bea581a4c00aafd1c59ff12"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-28/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13454,
+      "sha256": "7071edff01eb14d5c8a0285fdefafd0adb2d3a352efc8b68bab5eaf739987e02"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-29/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 15418,
+      "sha256": "78ea902b3e6b70f1c385d47582462f7cedc04ce57f9eb93112b3ddec1f826e3b"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-11-30/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 15472,
+      "sha256": "4dbbe131f4633b8e1cf3ca750809cfa567af35fd34e76e2b7aa9b86921eb7b12"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-01/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14650,
+      "sha256": "7482f2419f55f0bc96b10a1c1cadd7b2b24ea2815c5f956e3076f118a3acd17d"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-02/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14452,
+      "sha256": "709361ff530a5d9c46f6e42f802089b69b8fc7ebd58814441920cd0a9a61349f"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-05/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13498,
+      "sha256": "a6fdd3dc056cb1904012d551e0a51392e4694992f4528a68316b0d9a9cc2fcfd"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-06/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14750,
+      "sha256": "1ad6861e0d201a948e0a8fadac307767cb2aef55896532046640d069f86fc3d2"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-07/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 15104,
+      "sha256": "e00f26bb557faa797a707fb5f325c5fa5f3f4fec073d406e2de1ff41d662175b"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-08/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13383,
+      "sha256": "25fc0dcaea6a012a7795daae3433b2755e57e202ac00f017662413834c1fefc7"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-09/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14838,
+      "sha256": "773ed643a2b1e4dba9f59e2d0a46990fbaa83093d61f397639a68271a9489e2b"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-12/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14087,
+      "sha256": "ee89ee9667b24c19b1d4a0b217719a351ad375be865c7da5605ce1524e3658d4"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-13/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14682,
+      "sha256": "10fc503703e853cb56de30f501adab23994e3710a1c56192a928c3f6ff595a57"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-14/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13493,
+      "sha256": "21d9adbb5da08e2a8543b7c363c0393ab918941d17930f7d8d798adac9d8d446"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-15/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 12869,
+      "sha256": "a6759a1039d16a129e63d7f057f196ef80e6e86546de95db2e143d576e62fae9"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-16/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14621,
+      "sha256": "793405082c53362ce9a8f7364ed7969da9e5c61b96cc314b6b150d7884fe7676"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-19/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13653,
+      "sha256": "5cb7cb3ddaf20355d61a235aa82c252d981b5b7e75913d8c43cd81e887d4d619"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-20/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13777,
+      "sha256": "282afdc026af4791ffe6271c1ff8c7bf57498784d59179a96776a65aa22dfd9e"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-21/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 12960,
+      "sha256": "2ee6852926acbaab1b4571b4b12961509d9448f0fddd8ad364c4ce8300aa3d6b"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-22/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13331,
+      "sha256": "029688cba5db7dc78598afb7bdcac5bb3dd76571b527b72e7c517b61f5c485d7"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-23/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13669,
+      "sha256": "4311aa2030a0471c942f3838992e6f85bd67079783fced12fc29b564cfa279a0"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-26/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14011,
+      "sha256": "59374fd5fba35e440f9efa47afbe0a6acb3e5f5c36ea5fc26c0c10c6fd07f0f5"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-27/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 12992,
+      "sha256": "c050c70311ac4a301c262118d3f08d854570cd09a6b699f56f8911c1af1851df"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-28/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13708,
+      "sha256": "6836c22b121b2881be6451f3b464f6a630d59e9e15c4533863e1a4f9ad4da04b"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-29/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13447,
+      "sha256": "d26d8d34945a3b8c34930fecbb20b5bfa6d5c5db3c7db434a5054e4753489b71"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2022-12-30/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13720,
+      "sha256": "2b1730795036d26e566b7eed8a8ef86acfae2b29b96f8f8df5a4e81dac531d71"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-02/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14884,
+      "sha256": "4ed4bd1d5a515c22c2f42f5d24cec74508b87b9a0588cb2fafdee62b8648b700"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-03/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14609,
+      "sha256": "42875d032045d3eb987752ed96ea2a21c66c7fe1d9d8ed86637725a6201319ed"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-04/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14838,
+      "sha256": "a7bce768d8bffc7a750c0c67b875a56ccc47471644976450854e62b9f1b32649"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-05/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13339,
+      "sha256": "d6dc7d4fb3851d1b4127c79e9d2b57f1442552e9372d79959e12bb883f9c75d9"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-06/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14197,
+      "sha256": "c450f36f64472a1df95de23c9159001d64087a7314b572547bda1212ad53723a"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-09/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 15301,
+      "sha256": "82f1718512d980a8e22c82ecd7624ffe839cad61b9da7ab8b13604edb483b3cc"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-10/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 16349,
+      "sha256": "68d7935b6e7b31d238d9e521b1a77e46a77b7d8c619dd54a5c6c3e160a23f776"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-11/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13830,
+      "sha256": "9e6bbdc16881f40fa713873b2e199d6d3446c0c0036581714e4ef6cd4af99a7e"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-12/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13111,
+      "sha256": "beacc58517bf4fd0a9ad37652a1b3d01baa4808ca809d2f3c8b7d67522f0a996"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-13/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14106,
+      "sha256": "6a4d66e87bdd3cc868a6bc24e929607e165765923ded27a564e7ae98f0666736"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-16/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14162,
+      "sha256": "5aa2afccd189e7b783131cc75601cf99567ed787c2c64952bb8551f54e71d3d6"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-17/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13508,
+      "sha256": "96e988fcaa1546268542abc4a174b489b07a34fe283e25774d3391522d14145f"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-18/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13794,
+      "sha256": "ea9db42ca43835c8ef13acdfa2abf6b5b139515cc84a4eff49be5d468f422f8e"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-19/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13651,
+      "sha256": "18d129b62e93aefa314f31ca160a5c16ee7416e4599cdf8ac5766d10643fe79c"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-20/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14950,
+      "sha256": "78827bb0f41fd09782c6068b980d61181f22efb660ce976df2b8ff8b81de918b"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-23/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13263,
+      "sha256": "fd9a8ee903922c6b4cc37467ed4a321556690ff61f28cf86ed427c69893b4cec"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-24/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13382,
+      "sha256": "d7e354e9fc85a204b31910b98b56b39460494a60acebe1f3944e284104062d16"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-25/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 12945,
+      "sha256": "f1c0259717b1bbf094f59ec5739fa9d5a2397548af585dda36831ee5d347fa86"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-26/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13972,
+      "sha256": "dd888d98ac0089aea7b6a87940c0eac45c11d1834f9e6b0d698c0b7fbe0d0819"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-27/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14026,
+      "sha256": "656511f761f4cf2eb8b8f11ce23477c4ab1760e31a54e5e7f42bb31798c89b49"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-30/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 13820,
+      "sha256": "86c2eadace184c8e51a6449f172a4d534e53a681468bcc7695f2ef7be6543da5"
+    },
+    {
+      "path": "raw_market_ticks/trade_date=2023-01-31/0ccd8c3d44b4426e9974337684d7430d-0.parquet",
+      "size_bytes": 14901,
+      "sha256": "b910b84f28acb38a078de834a7b3eb3992050760aeee5a0e177d1ca5761c4dae"
+    },
+    {
+      "path": "split_manifest.json",
+      "size_bytes": 2693,
+      "sha256": "958698dd5344bcc25f5724f3ec66892e23e1d9e0330b3e06e50841b74c943e5d"
+    }
+  ]
+}

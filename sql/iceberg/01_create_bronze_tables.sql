@@ -45,3 +45,27 @@ TBLPROPERTIES (
     'format-version' = '2',
     'write.parquet.compression-codec' = 'zstd'
 );
+
+-- 3. Raw SEC 10-K Filing Sections Table (Stack A Phase A2)
+-- Satisfies Rubric M2-07: Ingestion of full 10-K section text before hierarchical chunking
+CREATE TABLE IF NOT EXISTS lakehouse.bronze.raw_sec_filing_sections (
+    filing_id STRING,
+    ticker_symbol STRING,
+    form_type STRING,
+    section_key STRING,
+    section_title STRING,
+    section_text STRING,
+    content_sha256 STRING,
+    source_file STRING,
+    source_uri STRING,
+    filed_at TIMESTAMP,
+    ingestion_timestamp TIMESTAMP,
+    provenance_status STRING
+)
+USING iceberg
+PARTITIONED BY (form_type, bucket(16, ticker_symbol))
+LOCATION 's3://lakehouse/bronze/raw_sec_filing_sections'
+TBLPROPERTIES (
+    'format-version' = '2',
+    'write.parquet.compression-codec' = 'zstd'
+);

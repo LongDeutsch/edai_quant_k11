@@ -1,0 +1,87 @@
+{
+  "benchmark": "Financial Filing Retrieval Service (A4.3)",
+  "timestamp": "2026-11-20T14:15:23.744778+00:00",
+  "total_benchmark_duration_seconds": 6.67,
+  "model_startup_ms": 5623.76,
+  "readiness_info": {
+    "status": "ready",
+    "model_initialized": true,
+    "qdrant_reachable": true,
+    "collection_name": "financial_filings_en_v1",
+    "points_count": 733,
+    "export_snapshot_id": "5192720081250031668",
+    "live_iceberg_snapshot_id": "5192720081250031668",
+    "snapshot_consistent": true,
+    "startup_duration_ms": 5623.76,
+    "timestamp": "2026-11-20T14:15:22.798522+00:00"
+  },
+  "sequential_warm_queries": {
+    "query_count": 15,
+    "mean_ms": 43.94,
+    "median_p50_ms": 45.05,
+    "p90_ms": 53.07,
+    "p95_ms": 63.61,
+    "p99_ms": 63.61,
+    "min_ms": 32.72,
+    "max_ms": 63.61
+  },
+  "concurrency_benchmark": {
+    "total_requests": 10,
+    "concurrency_workers": 5,
+    "total_batch_duration_ms": 282.6,
+    "throughput_req_per_sec": 35.39,
+    "mean_latency_ms": 139.86,
+    "p50_latency_ms": 139.03,
+    "p95_latency_ms": 152.03,
+    "min_latency_ms": 127.35,
+    "max_latency_ms": 152.03
+  },
+  "sample_query_evidence": [
+    {
+      "ticker": "AAPL",
+      "section": "risk_factors",
+      "query": "What are the key risk factors regarding supply chain disruptions and component shortages?",
+      "top_score": 0.8006088,
+      "top_chunk_id": "AAPL_10-K_risk_factors_01_005",
+      "citation_title": "AAPL 10-K - Item 1A. Risk Factors: Macroeconomic and Industry Risks"
+    },
+    {
+      "ticker": "AMZN",
+      "section": "business",
+      "query": "What are the primary sources of revenue for AWS cloud and e-commerce stores?",
+      "top_score": 0.696144,
+      "top_chunk_id": "AMZN_10-K_business_03_000",
+      "citation_title": "AMZN 10-K - Item 1. Business: Sellers"
+    },
+    {
+      "ticker": "NVDA",
+      "section": "business",
+      "query": "How does accelerated computing and GPUs drive AI datacenter growth?",
+      "top_score": 0.7663887,
+      "top_chunk_id": "NVDA_10-K_business_00_000",
+      "citation_title": "NVDA 10-K - Item 1. Business: Our Company"
+    },
+    {
+      "ticker": "GOOGL",
+      "section": "mda",
+      "query": "What are the capital expenditures and research investments in cloud and AI?",
+      "top_score": 0.7275028,
+      "top_chunk_id": "GOOGL_10-K_mda_01_001",
+      "citation_title": "GOOGL 10-K - Item 7. Management's Discussion and Analysis of Financial Condition and Results of Operations: Trends in Our Business and Financial Effect"
+    },
+    {
+      "ticker": "MSFT",
+      "section": "business",
+      "query": "How does enterprise cloud and productivity software drive segment revenue?",
+      "top_score": 0.7209297,
+      "top_chunk_id": "MSFT_10-K_business_04_000",
+      "citation_title": "MSFT 10-K - Item 1. Business: OPERATING SEGMENTS"
+    }
+  ],
+  "sla_assessment": {
+    "warm_query_mean_under_100ms": true,
+    "warm_query_p95_under_150ms": true,
+    "concurrency_success_rate": 1.0,
+    "status": "PASS"
+  }
+}

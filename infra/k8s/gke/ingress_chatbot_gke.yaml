@@ -1,0 +1,48 @@
+# ==============================================================================
+# Quant EDAI — NGINX Ingress for Quant Chatbot UI (Batch B)
+# ==============================================================================
+# - Exposes quant-chatbot-ui (ClusterIP :8501) over HTTPS (Self-Signed TLS default
+#   for 4 GB e2-medium; optional Let's Encrypt cert-manager on e2-standard-2)
+# - Enforces Basic Auth ('chatbot-basic-auth' Secret) & Rate Limit (HTTP 429)
+# - Enables WebSocket upgrade & 180s timeout for Streamlit + LLM responses
+#
+# Deploy via:
+#   bash infra/iac/deploy-chatbot-ingress-gke.sh
+# Teardown BEFORE `make iac-destroy`:
+#   bash infra/iac/teardown-ingress-gke.sh
+# ==============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: quant-chatbot-ingress
+  namespace: quant-system
+  labels:
+    app: quant-chatbot-ui
+    project: quant-edai
+  annotations:
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: chatbot-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Quant EDAI Research Chatbot"
+    nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - quant.__LB_IP__.sslip.io
+      secretName: quant-chatbot-tls
+  rules:
+    - host: quant.__LB_IP__.sslip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: quant-chatbot-ui
+                port:
+                  number: 8501

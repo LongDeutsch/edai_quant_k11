@@ -1,0 +1,176 @@
+{
+  "version": "1.0.0",
+  "index_version": "v1.0.0-5192720081250031668",
+  "emitted_at": "2026-11-26T08:40:31.414903+00:00",
+  "environment": "PROD",
+  "orchestrator": "Apache Airflow (dag_rag_10k_gold)",
+  "airflow_run_id": "test_integration_audit",
+  "iceberg_snapshot_id": "5192720081250031668",
+  "dataset_nodes": [
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:sec_edgar,sec_10k_filings_raw,PROD)",
+      "name": "sec_10k_filings_raw",
+      "layer": "Source Data",
+      "platform": "sec_edgar",
+      "type": "JSON_FILES",
+      "description": "5 SEC Form 10-K filings (AAPL, AMZN, GOOGL, MSFT, NVDA) with SHA-256 integrity hashes",
+      "properties": {
+        "tickers": [
+          "AAPL",
+          "AMZN",
+          "GOOGL",
+          "MSFT",
+          "NVDA"
+        ],
+        "forms": [
+          "10-K"
+        ],
+        "total_files": 5,
+        "manifest_path": "configs/seeds/filing_manifest.json"
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.bronze.raw_sec_filing_sections,PROD)",
+      "name": "lakehouse.bronze.raw_sec_filing_sections",
+      "layer": "Lakehouse Bronze",
+      "platform": "iceberg",
+      "type": "ICEBERG_TABLE",
+      "description": "Raw unparsed text sections with filed_at clocks and ingestion timestamps",
+      "properties": {
+        "total_records": 15,
+        "sections": [
+          "business",
+          "risk_factors",
+          "mda"
+        ],
+        "partition_spec": "identity(form_type), bucket(16, ticker_symbol)",
+        "catalog_endpoint": "http://localhost:8181"
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.silver.stg_filing_sections,PROD)",
+      "name": "lakehouse.silver.stg_filing_sections",
+      "layer": "Lakehouse Silver",
+      "platform": "iceberg",
+      "type": "ICEBERG_TABLE",
+      "description": "Cleaned, standardized sections with 235 extracted subsection headings",
+      "properties": {
+        "total_records": 15,
+        "total_subsections": 235,
+        "chunker_rules": "Hierarchical 4-level parsing"
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.gold.feat_document_chunks,PROD)",
+      "name": "lakehouse.gold.feat_document_chunks",
+      "layer": "Lakehouse Gold",
+      "platform": "iceberg",
+      "type": "ICEBERG_TABLE",
+      "description": "733 atomic chunks (200w/20w) with BAAI/bge-small-en-v1.5 normalized 384d vector embeddings",
+      "properties": {
+        "total_records": 733,
+        "iceberg_snapshot_id": "5192720081250031668",
+        "embedding_dimension": 384,
+        "embedding_model": "BAAI/bge-small-en-v1.5",
+        "chunker_version": "v1.0.0-hierarchical-200-20",
+        "location": "s3://lakehouse/gold/feat_document_chunks"
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:feast,redis_rag_doc_chunks,PROD)",
+      "name": "redis_rag_doc_chunks",
+      "layer": "Online Feature Store",
+      "platform": "feast",
+      "type": "KEY_VALUE_STORE",
+      "description": "Feast 0.67.0 Redis online feature store for sub-10ms chunk lookup by chunk_id",
+      "properties": {
+        "entity": "chunk_id",
+        "feature_view": "fv_document_chunks",
+        "total_keys": 733,
+        "key_prefix": "rag:doc_chunks:",
+        "latency_p95_ms": 9.13
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:qdrant,financial_filings_en_v1,PROD)",
+      "name": "financial_filings_en_v1",
+      "layer": "Vector Database",
+      "platform": "qdrant",
+      "type": "VECTOR_COLLECTION",
+      "description": "Qdrant vector collection with Scoped UUID v5 deterministic IDs and 11 payload indexes",
+      "properties": {
+        "points_count": 733,
+        "vector_size": 384,
+        "distance_metric": "Cosine",
+        "reconciliation_status": "100% MATCH",
+        "payload_indexes": 11,
+        "index_version": "v1.0.0-5192720081250031668"
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:fastapi,retrieval_service_search_hits,PROD)",
+      "name": "retrieval_service_search_hits",
+      "layer": "Serving & Retrieval",
+      "platform": "fastapi",
+      "type": "ASYNC_REST_API",
+      "description": "FastAPI Retrieval Service exposing /v1/retrieval/search with Citation & Freshness contracts",
+      "properties": {
+        "endpoint": "POST /v1/retrieval/search",
+        "p95_latency_ms": 63.61,
+        "throughput_req_per_sec": 35.39,
+        "active_index_version": "v1.0.0-5192720081250031668"
+      }
+    }
+  ],
+  "lineage_edges": [
+    {
+      "pipeline": "dag_rag_10k_gold",
+      "task": "ingest_raw_to_bronze",
+      "run_id": "test_integration_audit",
+      "source": "urn:li:dataset:(urn:li:dataPlatform:sec_edgar,sec_10k_filings_raw,PROD)",
+      "destination": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.bronze.raw_sec_filing_sections,PROD)",
+      "transformation": "Manifest Validation & Scoped Raw Ingestion"
+    },
+    {
+      "pipeline": "dag_rag_10k_gold",
+      "task": "process_bronze_to_silver",
+      "run_id": "test_integration_audit",
+      "source": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.bronze.raw_sec_filing_sections,PROD)",
+      "destination": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.silver.stg_filing_sections,PROD)",
+      "transformation": "Text Cleaning & 4-Level Subsection Extraction"
+    },
+    {
+      "pipeline": "dag_rag_10k_gold",
+      "task": "chunk_and_embed_silver_to_gold",
+      "run_id": "test_integration_audit",
+      "source": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.silver.stg_filing_sections,PROD)",
+      "destination": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.gold.feat_document_chunks,PROD)",
+      "transformation": "Hierarchical Chunking (200w/20w) & BGE Embeddings Generation"
+    },
+    {
+      "pipeline": "feast_manager",
+      "task": "materialize-rag",
+      "run_id": "test_integration_audit",
+      "source": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.gold.feat_document_chunks,PROD)",
+      "destination": "urn:li:dataset:(urn:li:dataPlatform:feast,redis_rag_doc_chunks,PROD)",
+      "transformation": "Feast Offline-to-Online Materialization (Array[Float32] 384d)"
+    },
+    {
+      "pipeline": "qdrant_sync",
+      "task": "sync-rag-qdrant",
+      "run_id": "test_integration_audit",
+      "source": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.gold.feat_document_chunks,PROD)",
+      "destination": "urn:li:dataset:(urn:li:dataPlatform:qdrant,financial_filings_en_v1,PROD)",
+      "transformation": "Deterministic UUID v5 Generation & 11-Payload Index Upsert"
+    },
+    {
+      "pipeline": "retrieval_service",
+      "task": "semantic_search_execution",
+      "run_id": "test_integration_audit",
+      "source": "urn:li:dataset:(urn:li:dataPlatform:qdrant,financial_filings_en_v1,PROD)",
+      "destination": "urn:li:dataset:(urn:li:dataPlatform:fastapi,retrieval_service_search_hits,PROD)",
+      "transformation": "BGE Query Embedding + Qdrant Top-K Filtered Cosine Retrieval"
+    }
+  ],
+  "status": "EMITTED"
+}

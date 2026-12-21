@@ -1,0 +1,136 @@
+==> Deploying Quant EDAI stack to GCP VM via Ansible...
+
+PLAY [Harden VM, install Docker CE, and deploy Quant EDAI serving stack] *******
+
+TASK [Gathering Facts] *********************************************************
+ok: [quant-edai-app-vm]
+
+TASK [Check if encrypted vault.yml exists on control node] *********************
+ok: [quant-edai-app-vm -> localhost]
+
+TASK [Load Ansible Vault secrets from group_vars/vault.yml] ********************
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Update apt cache (cached 1h for idempotency) and install baseline packages] ***
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Allocate 2 GB swapfile (OOM guard for 8 GB VM)] *******
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Enforce strict permissions (0600) on /swapfile] *******
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Check whether /swapfile is already formatted as swap] ***
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Format /swapfile as swap space] ***********************
+skipping: [quant-edai-app-vm]
+
+TASK [common_hardening : Check active swap devices] ****************************
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Enable /swapfile] *************************************
+skipping: [quant-edai-app-vm]
+
+TASK [common_hardening : Persist /swapfile in /etc/fstab] **********************
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Apply kernel sysctl tuning (Redis overcommit & conservative swappiness)] ***
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Check UFW status] *************************************
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Configure baseline UFW rules (GCP Firewall remains primary layer for Docker ports)] ***
+skipping: [quant-edai-app-vm]
+
+TASK [docker_install : Create /etc/apt/keyrings directory] *********************
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Download Docker official GPG key] ***********************
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Determine dpkg architecture] ****************************
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Add Docker CE apt repository] ***************************
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Refresh apt cache after Docker repository change] *******
+skipping: [quant-edai-app-vm]
+
+TASK [docker_install : Install Docker CE and Compose v2 plugin] ****************
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Configure Docker daemon.json with log rotation] *********
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Ensure Docker service is running and enabled] ***********
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Add SSH user to docker group] ***************************
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Flush handlers before configuring Docker registry auth] ***
+
+TASK [docker_install : Check if Artifact Registry credential helper is already configured for root] ***
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Configure Docker Artifact Registry auth for root using VM Service Account] ***
+skipping: [quant-edai-app-vm]
+
+TASK [docker_install : Check if Artifact Registry credential helper is already configured for SSH user] ***
+ok: [quant-edai-app-vm]
+
+TASK [docker_install : Configure Docker Artifact Registry auth for SSH user using VM Service Account] ***
+skipping: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Verify required vault secrets are loaded] ***********
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Create application and data directories on VM] ******
+ok: [quant-edai-app-vm] => (item=/opt/quant_edai)
+ok: [quant-edai-app-vm] => (item=/opt/quant_edai/data)
+
+TASK [quant_stack_deploy : Render .env file with strict permissions (0600)] ****
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Render production-like docker-compose.vm.yml] *******
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Deploy Quant EDAI stack via community.docker.docker_compose_v2 (idempotent)] ***
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Inspect existing Kafka topics for idempotent topic initialization] ***
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Provision Kafka streaming topics via one-shot kafka-init (only when missing)] ***
+skipping: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Inspect current Redis key count (DBSIZE) for idempotent bootstrap check] ***
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Record whether GCS -> Redis feature bootstrap is required] ***
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Download Gold Parquet features from GCS Lakehouse bucket (using VM SA, no gcsfs)] ***
+skipping: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Materialize Gold Parquet features into Redis via one-shot serving container] ***
+skipping: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Verify FastAPI /health returns 200 OK with live Redis connection] ***
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Verify live business endpoint GET /v1/features/AAPL returns real data] ***
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Assert returned feature payload is non-empty] *******
+ok: [quant-edai-app-vm] => {
+    "changed": false,
+    "msg": "Verified live feature serving for AAPL (latency=0.99ms)"
+}
+
+PLAY RECAP *********************************************************************
+quant-edai-app-vm          : ok=32   changed=0    unreachable=0    failed=0    skipped=9    rescued=0    ignored=0   
+

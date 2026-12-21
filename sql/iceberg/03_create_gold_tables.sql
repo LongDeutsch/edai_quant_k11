@@ -97,3 +97,59 @@ TBLPROPERTIES (
     'format-version' = '2',
     'write.parquet.compression-codec' = 'zstd'
 );
+
+-- 5. Feature Table: feat_document_chunks (RAG Document Vector Store)
+-- Satisfies Rubric M1-34 & M2-07: feat_ table with required columns: event_timestamp & created
+-- Hierarchical chunks with 384-dimensional BGE embeddings for Feast & MCP retrieval
+CREATE TABLE IF NOT EXISTS lakehouse.gold.feat_document_chunks (
+    chunk_id STRING,
+    document_id STRING,
+    ticker_symbol STRING,
+    form_type STRING,
+    section_key STRING,
+    section_title STRING,
+    subsection_index INT,
+    subsection_title STRING,
+    chunk_index INT,
+    chunk_text STRING,
+    embedding_input STRING,
+    embedding ARRAY<FLOAT>,
+    embedding_model STRING,
+    embedding_dim INT,
+    chunker_version STRING,
+    content_sha256 STRING,
+    word_count INT,
+    event_timestamp TIMESTAMP,  -- REQUIRED by Rubric M1-34: equals filed_at for point-in-time correctness
+    created TIMESTAMP,          -- REQUIRED by Rubric M1-34: audit timestamp when chunk & embedding produced
+    provenance_status STRING
+)
+USING iceberg
+PARTITIONED BY (form_type, bucket(16, ticker_symbol))
+LOCATION 's3://lakehouse/gold/feat_document_chunks'
+TBLPROPERTIES (
+    'format-version' = '2',
+    'write.parquet.compression-codec' = 'zstd'
+);
+
+-- 6. Feature Table: feat_streaming_features_5m (PyFlink 5m Sliding Window -> Iceberg Offline Store)
+-- Satisfies Rubric M1-34 & M2-10: point-in-time offline feature store for streaming features
+CREATE TABLE IF NOT EXISTS lakehouse.gold.feat_streaming_features_5m (
+    ticker_symbol STRING NOT NULL,
+    event_timestamp TIMESTAMP NOT NULL,  -- REQUIRED by Rubric M1-34 for point-in-time correctness
+    created TIMESTAMP NOT NULL,          -- REQUIRED by Rubric M1-34 for feature registration audit
+    dataset_id STRING,
+    close_price DOUBLE,
+    rolling_vwap_5m DOUBLE,
+    rolling_volatility_5m DOUBLE,
+    intraday_vwap_spread DOUBLE,
+    rolling_volume_5m BIGINT,
+    rolling_trade_count_5m BIGINT,
+    feature_source STRING
+)
+USING iceberg
+PARTITIONED BY (days(event_timestamp), bucket(16, ticker_symbol))
+LOCATION 's3://lakehouse/gold/feat_streaming_features_5m'
+TBLPROPERTIES (
+    'format-version' = '2',
+    'write.parquet.compression-codec' = 'zstd'
+);

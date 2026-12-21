@@ -4,7 +4,7 @@
   "tables": {
     "dim_companies": {
       "rows_final": 353,
-      "rows_raw": 385,
+      "rows_raw": 417,
       "has_data": true
     },
     "market_daily_ohlcv": {
@@ -14,11 +14,16 @@
     },
     "feat_technical_indicators": {
       "rows_final": 65508,
-      "rows_raw": 82212,
+      "rows_raw": 98916,
+      "has_data": true
+    },
+    "market_intraday_bars": {
+      "rows_final": 39438,
+      "rows_raw": 45887,
       "has_data": true
     }
   },
   "isolation_verified": true,
-  "timestamp": "2026-11-14T01:15:24.942048",
+  "timestamp": "2026-12-16T01:00:09.034331",
   "status": "SUCCESS"
 }

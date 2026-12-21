@@ -1,8 +1,8 @@
 {
-  "model_version": "lgbm-20261113T025254Z-ds_canonical_4y_eval_s05",
+  "model_version": "lgbm-20261212T094051Z-ds_canonical_4y_eval_s05",
   "dataset_id": "ds_canonical_4y_eval_s05",
   "feature_source": "/tmp/lakehouse_source/runs/ds_canonical_4y_eval_s05/gold_features/feat_ticker_technical_indicators.parquet",
-  "trained_at": "2026-11-13T02:52:55.304318+00:00",
+  "trained_at": "2026-12-12T09:41:02.276595+00:00",
   "features": [
     "close_price",
     "sma_20",
@@ -14,5 +14,10 @@
     "macd_histogram",
     "rolling_volatility_30d",
     "intraday_return_1d"
-  ]
+  ],
+  "candidate_role": "champion",
+  "training_data_sha256": "a8289423b1eb2559c17c7cf238d06f1bcb49c4d5e17edbac971e2943156dbd1d",
+  "iceberg_snapshot_id": 5991585558103984107,
+  "train_rows": 1544384,
+  "oos_rows": 1680
 }

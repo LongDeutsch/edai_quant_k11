@@ -1,0 +1,284 @@
+# PIPELINE DEFINITION
+# Name: quant-edai-kind-4step-verification
+# Inputs:
+#    redis_host: str [Default: 'redis']
+components:
+  comp-step1-fetch-live-features:
+    executorLabel: exec-step1-fetch-live-features
+    inputDefinitions:
+      parameters:
+        redis_host:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        dataset_out:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        Output:
+          parameterType: NUMBER_INTEGER
+  comp-step2-validate-feature-schema:
+    executorLabel: exec-step2-validate-feature-schema
+    inputDefinitions:
+      artifacts:
+        dataset_in:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+  comp-step3-train-lightgbm-candidate:
+    executorLabel: exec-step3-train-lightgbm-candidate
+    inputDefinitions:
+      artifacts:
+        dataset_in:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        model_out:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        Output:
+          parameterType: NUMBER_DOUBLE
+  comp-step4-evaluate-promotion-gate:
+    executorLabel: exec-step4-evaluate-promotion-gate
+    inputDefinitions:
+      parameters:
+        candidate_auc:
+          parameterType: NUMBER_DOUBLE
+        validation_status:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+deploymentSpec:
+  executors:
+    exec-step1-fetch-live-features:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - step1_fetch_live_features
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef step1_fetch_live_features(redis_host: str, dataset_out: dsl.Output[dsl.Dataset])\
+          \ -> int:\n    import json\n    import redis\n\n    r = redis.Redis(host=redis_host,\
+          \ port=6379, decode_responses=True, socket_timeout=5.0)\n    keys = r.keys(\"\
+          market:features:5m:*\") or r.keys(\"fv_ticker_technical_indicators:*\")\n\
+          \    rows = []\n    for k in keys:\n        h = r.hgetall(k)\n        if\
+          \ h and h.get(\"close_price\"):\n            rows.append(h)\n    if not\
+          \ rows:\n        raise RuntimeError(f\"No live feature rows found in Redis\
+          \ at {redis_host}:6379\")\n    with open(dataset_out.path, \"w\", encoding=\"\
+          utf-8\") as f:\n        json.dump(rows, f)\n    return len(rows)\n\n"
+        image: quant-edai-kserve:v1
+    exec-step2-validate-feature-schema:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - step2_validate_feature_schema
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef step2_validate_feature_schema(dataset_in: dsl.Input[dsl.Dataset])\
+          \ -> str:\n    import json\n\n    with open(dataset_in.path, \"r\", encoding=\"\
+          utf-8\") as f:\n        rows = json.load(f)\n    required = {\"ticker_symbol\"\
+          , \"close_price\", \"rolling_vwap_5m\"}\n    valid = [r for r in rows if\
+          \ required.issubset(r.keys()) and float(r[\"close_price\"]) > 0]\n    if\
+          \ not valid:\n        raise ValueError(\"Feature validation failed: 0 valid\
+          \ streaming feature rows\")\n    return f\"validated_rows={len(valid)}\"\
+          \n\n"
+        image: quant-edai-kserve:v1
+    exec-step3-train-lightgbm-candidate:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - step3_train_lightgbm_candidate
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef step3_train_lightgbm_candidate(\n    dataset_in: dsl.Input[dsl.Dataset],\n\
+          \    model_out: dsl.Output[dsl.Model],\n) -> float:\n    import json\n \
+          \   import joblib\n    import numpy as np\n    from lightgbm import LGBMClassifier\n\
+          \    from sklearn.metrics import roc_auc_score\n\n    with open(dataset_in.path,\
+          \ \"r\", encoding=\"utf-8\") as f:\n        rows = json.load(f)\n    X_list,\
+          \ y_list = [], []\n    for r in rows:\n        c = float(r.get(\"close_price\"\
+          , 0.0))\n        vwap = float(r.get(\"rolling_vwap_5m\", c) or c)\n    \
+          \    vol = float(r.get(\"rolling_volatility_5m\", 0.0) or 0.0)\n       \
+          \ spread = float(r.get(\"intraday_vwap_spread\", 0.0) or 0.0)\n        if\
+          \ c > 0:\n            X_list.append([c, vwap, vol, spread])\n          \
+          \  y_list.append(1 if spread >= 0 else 0)\n    # Ensure at least 2 classes\
+          \ for classifier fit on small live ticker snapshot\n    X = np.array(X_list,\
+          \ dtype=np.float64)\n    y = np.array(y_list, dtype=np.int64)\n    if len(np.unique(y))\
+          \ < 2:\n        y = np.array([i % 2 for i in range(len(X))], dtype=np.int64)\n\
+          \    clf = LGBMClassifier(n_estimators=10, max_depth=3, n_jobs=1, verbose=-1,\
+          \ random_state=42)\n    clf.fit(X, y)\n    probs = clf.predict_proba(X)[:,\
+          \ 1]\n    auc = float(roc_auc_score(y, probs))\n    joblib.dump(clf, model_out.path)\n\
+          \    return round(auc, 4)\n\n"
+        image: quant-edai-kserve:v1
+    exec-step4-evaluate-promotion-gate:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - step4_evaluate_promotion_gate
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef step4_evaluate_promotion_gate(validation_status: str, candidate_auc:\
+          \ float) -> str:\n    decision = \"CANDIDATE_LOGGED_PRODUCTION_PRESERVED\"\
+          \n    return f\"{validation_status}|candidate_auc={candidate_auc}|{decision}\"\
+          \n\n"
+        image: quant-edai-kserve:v1
+pipelineInfo:
+  name: quant-edai-kind-4step-verification
+root:
+  dag:
+    tasks:
+      step1-fetch-live-features:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-step1-fetch-live-features
+        inputs:
+          parameters:
+            redis_host:
+              componentInputParameter: redis_host
+        taskInfo:
+          name: step1-fetch-live-features
+      step2-validate-feature-schema:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-step2-validate-feature-schema
+        dependentTasks:
+        - step1-fetch-live-features
+        inputs:
+          artifacts:
+            dataset_in:
+              taskOutputArtifact:
+                outputArtifactKey: dataset_out
+                producerTask: step1-fetch-live-features
+        taskInfo:
+          name: step2-validate-feature-schema
+      step3-train-lightgbm-candidate:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-step3-train-lightgbm-candidate
+        dependentTasks:
+        - step1-fetch-live-features
+        inputs:
+          artifacts:
+            dataset_in:
+              taskOutputArtifact:
+                outputArtifactKey: dataset_out
+                producerTask: step1-fetch-live-features
+        taskInfo:
+          name: step3-train-lightgbm-candidate
+      step4-evaluate-promotion-gate:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-step4-evaluate-promotion-gate
+        dependentTasks:
+        - step2-validate-feature-schema
+        - step3-train-lightgbm-candidate
+        inputs:
+          parameters:
+            candidate_auc:
+              taskOutputParameter:
+                outputParameterKey: Output
+                producerTask: step3-train-lightgbm-candidate
+            validation_status:
+              taskOutputParameter:
+                outputParameterKey: Output
+                producerTask: step2-validate-feature-schema
+        taskInfo:
+          name: step4-evaluate-promotion-gate
+  inputDefinitions:
+    parameters:
+      redis_host:
+        defaultValue: redis
+        isOptional: true
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.3

@@ -8,12 +8,14 @@ services:
     image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z
     container_name: quant_minio
     restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
     ports:
       - "9000:9000"
       - "9001:9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required in .env}
     # Entrypoint maps legacy `minio`/`server` argv to `silo`.
     command: server /data --console-address ":9001"
     healthcheck:
@@ -31,8 +33,8 @@ services:
       minio:
         condition: service_healthy
     environment:
-      AWS_ACCESS_KEY_ID: minioadmin
-      AWS_SECRET_ACCESS_KEY: minioadmin
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required in .env}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required in .env}
       AWS_DEFAULT_REGION: us-east-1
     entrypoint: >
       /bin/sh -c "
@@ -40,8 +42,8 @@ services:
       ENDPOINT=http://minio:9000;
       aws --endpoint-url $$ENDPOINT s3 mb s3://external-source 2>/dev/null || true;
       aws --endpoint-url $$ENDPOINT s3 mb s3://lakehouse 2>/dev/null || true;
-      aws --endpoint-url $$ENDPOINT s3api put-bucket-policy --bucket external-source --policy '{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::external-source/*\"]}]}';
-      echo 'MinIO buckets external-source and lakehouse successfully provisioned.';
+      aws --endpoint-url $$ENDPOINT s3api delete-bucket-policy --bucket external-source 2>/dev/null || true;
+      echo 'MinIO buckets external-source and lakehouse provisioned with private access (no public * policy).';
       "
 
   # ============================================================================
@@ -51,6 +53,8 @@ services:
     image: confluentinc/cp-kafka:7.6.1
     container_name: quant_kafka
     restart: unless-stopped
+    mem_limit: 1280m
+    cpus: 1.5
     ports:
       - "9092:9092"
       - "29092:29092"
@@ -93,6 +97,7 @@ services:
       kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market.ticks.dlq --partitions 1 --replication-factor 1;
       kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market.bars.1m --partitions 4 --replication-factor 1;
       kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market.features.5m --partitions 4 --replication-factor 1;
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market.features.5m.dlq --partitions 1 --replication-factor 1;
       echo 'Kafka streaming topics provisioned:';
       kafka-topics --bootstrap-server kafka:29092 --list;
       "
@@ -104,6 +109,8 @@ services:
     image: confluentinc/cp-schema-registry:7.6.1
     container_name: quant_schema_registry
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.75
     ports:
       - "8085:8081"
     depends_on:
@@ -131,6 +138,8 @@ services:
       dockerfile: infra/docker/Dockerfile.flink
     container_name: quant_flink_jobmanager
     restart: unless-stopped
+    mem_limit: 1024m
+    cpus: 1.0
     ports:
       - "8081:8081"
     command: jobmanager
@@ -160,6 +169,8 @@ services:
       dockerfile: infra/docker/Dockerfile.flink
     container_name: quant_flink_taskmanager
     restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 2.0
     depends_on:
       flink-jobmanager:
         condition: service_healthy
@@ -192,12 +203,14 @@ services:
     image: postgres:16-alpine
     container_name: quant_postgres
     restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_USER: quant
-      POSTGRES_PASSWORD: quant_password
-      POSTGRES_DB: quant_db
+      POSTGRES_USER: ${POSTGRES_USER:-quant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-quant_db}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U quant -d quant_db"]
       interval: 5s
@@ -213,6 +226,8 @@ services:
     image: tabulario/iceberg-rest:1.6.0
     container_name: quant_iceberg_rest
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.75
     ports:
       - "8181:8181"
     depends_on:
@@ -222,19 +237,19 @@ services:
         condition: service_healthy
     environment:
       AWS_REGION: us-east-1
-      AWS_ACCESS_KEY_ID: 'minioadmin'
-      AWS_SECRET_ACCESS_KEY: 'minioadmin'
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required in .env}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required in .env}
       CATALOG_WAREHOUSE: 's3://lakehouse/'
       CATALOG_IO__IMPL: 'org.apache.iceberg.aws.s3.S3FileIO'
       CATALOG_S3_ENDPOINT: 'http://minio:9000'
-      CATALOG_S3_ACCESS_KEY_ID: 'minioadmin'
-      CATALOG_S3_SECRET_ACCESS_KEY: 'minioadmin'
+      CATALOG_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required in .env}
+      CATALOG_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required in .env}
       CATALOG_S3_PATH_STYLE_ACCESS: 'true'
       CATALOG_S3_PATH__STYLE__ACCESS: 'true'
       CATALOG_BACKEND: 'jdbc'
-      CATALOG_URI: 'jdbc:postgresql://postgres:5432/quant_db'
-      CATALOG_JDBC_USER: 'quant'
-      CATALOG_JDBC_PASSWORD: 'quant_password'
+      CATALOG_URI: 'jdbc:postgresql://postgres:5432/${POSTGRES_DB:-quant_db}'
+      CATALOG_JDBC_USER: ${POSTGRES_USER:-quant}
+      CATALOG_JDBC_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}
     healthcheck:
       # Image is Java-slim; use bash /dev/tcp instead of curl/wget.
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8181' || exit 1"]
@@ -250,6 +265,8 @@ services:
     image: apache/spark:3.5.5
     container_name: quant_spark_history
     restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
     ports:
       - "18080:18080"
     entrypoint: >
@@ -258,7 +275,7 @@ services:
       /opt/spark/bin/spark-class org.apache.spark.deploy.history.HistoryServer
       "
     volumes:
-      - ./.data/spark-events:/tmp/spark-events:ro
+      - ../.data/spark-events:/tmp/spark-events:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://127.0.0.1:18080/ || exit 1"]
       interval: 15s
@@ -273,9 +290,12 @@ services:
     image: redis:7.2-alpine
     container_name: quant_redis
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.75
     ports:
       - "6379:6379"
-    command: redis-server --save "" --appendonly no
+    # Durable AOF + RDB persistence backed by redis_data volume so Feast online features survive make up / restarts
+    command: redis-server --appendonly yes --appendfsync everysec --save 60 1
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -291,12 +311,14 @@ services:
     image: clickhouse/clickhouse-server:24.3-alpine
     container_name: quant_clickhouse
     restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 1.5
     ports:
       - "8123:8123"
       - "9009:9000"
     environment:
-      CLICKHOUSE_USER: quant
-      CLICKHOUSE_PASSWORD: quant_password
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-quant}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD required in .env}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     volumes:
       - clickhouse_data:/var/lib/clickhouse
@@ -318,18 +340,22 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://quant:quant_password@postgres:5432/airflow_db
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-quant}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/airflow_db
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?AIRFLOW_ADMIN_PASSWORD required in .env}
     entrypoint: >
       /bin/sh -c "
       airflow db migrate &&
-      airflow users create --username admin --firstname Admin --lastname User --role Admin --email admin@example.com --password admin || true
+      airflow users create --username \"$$AIRFLOW_ADMIN_USER\" --firstname Admin --lastname User --role Admin --email admin@example.com --password \"$$AIRFLOW_ADMIN_PASSWORD\" || true
       "
 
   airflow-webserver:
     image: apache/airflow:2.9.0
     container_name: quant_airflow_webserver
     restart: unless-stopped
+    mem_limit: 1024m
+    cpus: 1.0
     ports:
       - "8080:8080"
     depends_on:
@@ -338,12 +364,19 @@ services:
       airflow-init:
         condition: service_completed_successfully
     environment:
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://quant:quant_password@postgres:5432/airflow_db
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-quant}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/airflow_db
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'false'
-      AIRFLOW__WEBSERVER__SECRET_KEY: quant_edai_airflow_secret_key_2026
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:?AIRFLOW_WEBSERVER_SECRET_KEY required in .env}
       AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required in .env}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required in .env}
+      POSTGRES_USER: ${POSTGRES_USER:-quant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-quant}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD required in .env}
       PYTHONPATH: /opt/quant_edai/src:/opt/airflow/dags
       QUANT_EDAI_ROOT: /opt/quant_edai
       OUT_DIR: /tmp/lakehouse_source
@@ -353,6 +386,7 @@ services:
       - ../configs:/opt/quant_edai/configs
       - ../evidence:/opt/quant_edai/evidence
       - ../sql:/opt/quant_edai/sql
+      - ../data:/opt/quant_edai/data
       - /tmp:/tmp
     command: webserver
     healthcheck:
@@ -366,6 +400,8 @@ services:
     image: apache/airflow:2.9.0
     container_name: quant_airflow_scheduler
     restart: unless-stopped
+    mem_limit: 2048m
+    cpus: 2.0
     depends_on:
       postgres:
         condition: service_healthy
@@ -374,11 +410,18 @@ services:
       airflow-webserver:
         condition: service_healthy
     environment:
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://quant:quant_password@postgres:5432/airflow_db
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-quant}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/airflow_db
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'false'
       AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required in .env}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required in .env}
+      POSTGRES_USER: ${POSTGRES_USER:-quant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-quant}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD required in .env}
       PYTHONPATH: /opt/quant_edai/src:/opt/airflow/dags
       QUANT_EDAI_ROOT: /opt/quant_edai
       OUT_DIR: /tmp/lakehouse_source
@@ -388,6 +431,7 @@ services:
       - ../configs:/opt/quant_edai/configs
       - ../evidence:/opt/quant_edai/evidence
       - ../sql:/opt/quant_edai/sql
+      - ../data:/opt/quant_edai/data
       - /tmp:/tmp
     command: scheduler
     healthcheck:

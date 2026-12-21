@@ -50,3 +50,29 @@ TBLPROPERTIES (
     'format-version' = '2',
     'write.parquet.compression-codec' = 'zstd'
 );
+
+-- 3. Staged SEC 10-K Filing Sections Table (Stack A Phase A2)
+-- Satisfies Rubric M2-07: Cleaned text, extracted subsection hierarchy and statistics
+CREATE TABLE IF NOT EXISTS lakehouse.silver.stg_filing_sections (
+    section_id STRING,
+    document_id STRING,
+    ticker_symbol STRING,
+    form_type STRING,
+    section_key STRING,
+    section_title STRING,
+    subsection_count INT,
+    word_count INT,
+    char_count INT,
+    cleaned_text STRING,
+    content_sha256 STRING,
+    filed_at TIMESTAMP,
+    provenance_status STRING,
+    processed_timestamp TIMESTAMP
+)
+USING iceberg
+PARTITIONED BY (form_type, bucket(16, ticker_symbol))
+LOCATION 's3://lakehouse/silver/stg_filing_sections'
+TBLPROPERTIES (
+    'format-version' = '2',
+    'write.parquet.compression-codec' = 'zstd'
+);

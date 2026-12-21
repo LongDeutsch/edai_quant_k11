@@ -1,0 +1,196 @@
+# ==============================================================================
+# Quant EDAI — AgentGateway v1.7.0 on GKE (Batch B — OpenAI gpt-4o-mini)
+# ==============================================================================
+# - Namespace: quant-system
+# - Service: ClusterIP :3000 (matches configs/llm/model_config.yaml)
+# - Admin UI :15001 locked strictly to 127.0.0.1 & NOT exposed via Service
+# - Sole pod holding OPENAI_API_KEY (mapped to LLM_UPSTREAM_API_KEY via Secret)
+# - replicas: 1 + strategy: Recreate (safe for SQLite /config/data/agentgateway.db)
+#
+# Deploy via:
+#   bash infra/iac/deploy-llm-gateway-gke.sh
+# ==============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quant-system
+  labels:
+    project: quant-edai
+    managed-by: iac
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentgateway-config
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    project: quant-edai
+data:
+  config.yaml: |
+    config:
+      database:
+        url: sqlite:///config/data/agentgateway.db
+      session:
+        key: ${SESSION_KEY}
+
+    gateways:
+      data_plane:
+        port: 3000
+        bindAddress: "0.0.0.0"
+
+      ui_gateway:
+        port: 15001
+        bindAddress: "${ADMIN_UI_BIND_ADDR}"
+        apiKey:
+          mode: strict
+          keys:
+            - key: ${ADMIN_UI_API_KEY}
+              metadata:
+                role: admin
+
+    ui:
+      gateways:
+        - ui_gateway
+
+    llm:
+      gateways:
+        - data_plane
+      policies:
+        apiKey:
+          mode: strict
+          keys:
+            - key: ${GATEWAY_API_KEY}
+              metadata:
+                client: quant-agent-client
+      models:
+        - name: "${LLM_ROUTE_NAME}"
+          provider: "openai"
+          params:
+            baseUrl: "${LLM_BASE_URL}"
+            model: "${LLM_UPSTREAM_MODEL}"
+            apiKey: "${LLM_UPSTREAM_API_KEY}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentgateway
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    tier: llm-gateway
+    project: quant-edai
+    platform: gke
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agentgateway
+  template:
+    metadata:
+      labels:
+        app: agentgateway
+        tier: llm-gateway
+        platform: gke
+    spec:
+      securityContext:
+        fsGroup: 65532
+      containers:
+        - name: agentgateway
+          image: cr.agentgateway.dev/agentgateway:v1.7.0
+          imagePullPolicy: IfNotPresent
+          args: ["-f", "/config/config.yaml"]
+          ports:
+            - containerPort: 3000
+              name: http
+          env:
+            # Non-secret cloud routing configuration (explicitly declared)
+            - name: LLM_BASE_URL
+              value: "https://api.openai.com/v1"
+            - name: LLM_ROUTE_NAME
+              value: "gpt-4o-mini"
+            - name: LLM_UPSTREAM_MODEL
+              value: "gpt-4o-mini"
+            - name: ADMIN_UI_BIND_ADDR
+              value: "127.0.0.1"
+            # Secrets injected strictly from K8s Secret 'agentgateway-secrets'
+            - name: LLM_UPSTREAM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: llm_upstream_api_key
+            - name: GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: gateway_api_key
+            - name: ADMIN_UI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: admin_ui_api_key
+            - name: SESSION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: session_key
+          volumeMounts:
+            - name: config-vol
+              mountPath: /config/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: data-vol
+              mountPath: /config/data
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+          resources:
+            # e2-medium chỉ allocatable ~940m CPU; GKE system đã giữ phần lớn.
+            # Request 100m để 4 pod Batch B + ingress vẫn schedule được trên 2 node.
+            requests:
+              cpu: "100m"
+              memory: "192Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+      volumes:
+        - name: config-vol
+          configMap:
+            name: agentgateway-config
+        - name: data-vol
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    project: quant-edai
+spec:
+  type: ClusterIP
+  selector:
+    app: agentgateway
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Production Pre-Commit Security Guard (Quant EDAI Platform)
+# 1. Blocks accidentally staged sensitive/binary IaC & credential files
+#    (e.g., tfplan*, *.tfstate*, *.tfvars, .env*, *.pem, *.key, vault.yml).
+# 2. Runs Gitleaks staged secret scanner (native CLI or pinned Docker image).
+#
+# Enable locally (once per clone):
+#   git config core.hooksPath .githooks
+# ==============================================================================
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+CONFIG_FILE="${REPO_ROOT}/.gitleaks.toml"
+
+STAGED_FILES="$(git diff --cached --name-only --diff-filter=ACMR)"
+if [[ -z "${STAGED_FILES}" ]]; then
+  exit 0
+fi
+
+# ------------------------------------------------------------------------------
+# Stage 1: Block forbidden sensitive / binary files (Gitleaks skips zips/bins)
+# ------------------------------------------------------------------------------
+BLOCKED_FILES=()
+while IFS= read -r file; do
+  [[ -z "${file}" ]] && continue
+  base="$(basename "${file}")"
+
+  # Allow explicitly safe *.example templates
+  if [[ "${base}" == *.example ]]; then
+    continue
+  fi
+
+  case "${base}" in
+    .env|.env.*|tfplan|tfplan*|*.tfplan|*.tfstate|*.tfstate.*|*.tfvars|\
+    *.pem|*.key|*.p12|*.pfx|*.jks|*kubeconfig*|.vault_pass*|vault_pass*|\
+    00-env.sh|vault.yml|inventory.gcp.yml|inventory.ini)
+      BLOCKED_FILES+=("${file}")
+      continue
+      ;;
+  esac
+
+  case "${file}" in
+    infra/terraform/*/backend.tf|infra/terraform/*/*/backend.tf|infra/ansible/secrets/*.json)
+      BLOCKED_FILES+=("${file}")
+      ;;
+  esac
+done <<< "${STAGED_FILES}"
+
+if (( ${#BLOCKED_FILES[@]} > 0 )); then
+  echo "[PRE-COMMIT BLOCKED] Sensitive or binary IaC file(s) staged for commit:" >&2
+  for f in "${BLOCKED_FILES[@]}"; do
+    echo "  - ${f}" >&2
+  done
+  echo "Unstage with: git reset HEAD <file>" >&2
+  exit 1
+fi
+
+# ------------------------------------------------------------------------------
+# Stage 2: Gitleaks staged secret scan (fail-closed)
+# ------------------------------------------------------------------------------
+if command -v gitleaks >/dev/null 2>&1; then
+  echo "==> [pre-commit] Running Gitleaks CLI on staged changes..."
+  gitleaks protect \
+    --source "${REPO_ROOT}" \
+    --staged \
+    --redact \
+    --config "${CONFIG_FILE}"
+  exit 0
+fi
+
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  echo "==> [pre-commit] Running Gitleaks Docker scanner on staged changes..."
+  bash "${REPO_ROOT}/scripts/security/scan_secrets.sh" --staged
+  exit 0
+fi
+
+echo "[PRE-COMMIT BLOCKED] Cannot run Gitleaks: neither 'gitleaks' CLI nor running Docker daemon was found." >&2
+echo "  - Option A (recommended, fastest): brew install gitleaks" >&2
+echo "  - Option B: start Docker Desktop so scripts/security/scan_secrets.sh --staged can run" >&2
+exit 1

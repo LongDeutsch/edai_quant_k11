@@ -1,0 +1,406 @@
+{
+  "dataset_id": "ds_idemp_0080bd",
+  "run_id": "ds_idemp_0080bd",
+  "profile": "smoke",
+  "execution_mode": "SIMULATED",
+  "status": "SUCCESS",
+  "mode": "smoke",
+  "scale": 0.01,
+  "scale_mode": "tick_budget",
+  "ohlcv_volume_scaled_by_scale": false,
+  "seed": 42,
+  "start_date": "2024-01-02",
+  "end_date": "2024-01-19",
+  "offline_start": "2024-01-02",
+  "offline_end": "2024-01-19",
+  "span_years": 0.05,
+  "trading_days": 14,
+  "total_raw_ticks": 1730,
+  "total_raw_volume": 717961162,
+  "splits": {
+    "is_ticks": 1730,
+    "oos_ticks": 0,
+    "tr_ticks": 0,
+    "is_sessions": 14,
+    "oos_sessions": 0,
+    "tr_sessions": 0,
+    "is_density_avg": 123.57,
+    "oos_density_avg": 0.0,
+    "tr_density_avg": 0.0
+  },
+  "volume_skew_ratio": 0.799,
+  "offline_duplicate_rate": 0.0194,
+  "schema_evolution_boundary": "2024-06-01",
+  "schema_evolution_populated_ticks": 0,
+  "schema_evolved_rows": 0,
+  "offline_duplicates_count": 33,
+  "regime_drift_boundary": "2024-08-01",
+  "schema_before_evolution": [
+    "trade_id",
+    "ticker_symbol",
+    "trade_date",
+    "price",
+    "size",
+    "event_timestamp",
+    "ingestion_timestamp",
+    "exchange"
+  ],
+  "schema_after_evolution": [
+    "trade_id",
+    "ticker_symbol",
+    "trade_date",
+    "price",
+    "size",
+    "event_timestamp",
+    "ingestion_timestamp",
+    "exchange",
+    "quote_condition",
+    "bid_price",
+    "ask_price"
+  ],
+  "cardinality_profile": {
+    "raw_market_ticks": {
+      "trade_id": {
+        "unique_values": 1697,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.980925,
+        "category": "HIGH"
+      },
+      "ticker_symbol": {
+        "unique_values": 16,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.009249,
+        "category": "LOW"
+      },
+      "trade_date": {
+        "unique_values": 14,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.008092,
+        "category": "LOW"
+      },
+      "price": {
+        "unique_values": 1685,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.973988,
+        "category": "HIGH"
+      },
+      "size": {
+        "unique_values": 840,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.485549,
+        "category": "MEDIUM"
+      },
+      "event_timestamp": {
+        "unique_values": 1697,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.980925,
+        "category": "HIGH"
+      },
+      "ingestion_timestamp": {
+        "unique_values": 1730,
+        "total_rows": 1730,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "exchange": {
+        "unique_values": 2,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.001156,
+        "category": "LOW"
+      },
+      "dataset_id": {
+        "unique_values": 1,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.000578,
+        "category": "ULTRA_LOW"
+      },
+      "split_id": {
+        "unique_values": 1,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.000578,
+        "category": "ULTRA_LOW"
+      },
+      "market_regime": {
+        "unique_values": 1,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.000578,
+        "category": "ULTRA_LOW"
+      },
+      "quote_condition": {
+        "unique_values": 1,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.000578,
+        "category": "ULTRA_LOW"
+      },
+      "bid_price": {
+        "unique_values": 1,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.000578,
+        "category": "ULTRA_LOW"
+      },
+      "ask_price": {
+        "unique_values": 1,
+        "total_rows": 1730,
+        "cardinality_ratio": 0.000578,
+        "category": "ULTRA_LOW"
+      }
+    },
+    "market_ohlcv": {
+      "trade_id": {
+        "unique_values": 224,
+        "total_rows": 224,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "ticker_symbol": {
+        "unique_values": 16,
+        "total_rows": 224,
+        "cardinality_ratio": 0.071429,
+        "category": "MEDIUM"
+      },
+      "trade_date": {
+        "unique_values": 14,
+        "total_rows": 224,
+        "cardinality_ratio": 0.0625,
+        "category": "MEDIUM"
+      },
+      "open_price": {
+        "unique_values": 220,
+        "total_rows": 224,
+        "cardinality_ratio": 0.982143,
+        "category": "HIGH"
+      },
+      "high_price": {
+        "unique_values": 219,
+        "total_rows": 224,
+        "cardinality_ratio": 0.977679,
+        "category": "HIGH"
+      },
+      "low_price": {
+        "unique_values": 217,
+        "total_rows": 224,
+        "cardinality_ratio": 0.96875,
+        "category": "HIGH"
+      },
+      "close_price": {
+        "unique_values": 222,
+        "total_rows": 224,
+        "cardinality_ratio": 0.991071,
+        "category": "HIGH"
+      },
+      "volume": {
+        "unique_values": 224,
+        "total_rows": 224,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "exchange": {
+        "unique_values": 2,
+        "total_rows": 224,
+        "cardinality_ratio": 0.008929,
+        "category": "LOW"
+      },
+      "ingestion_timestamp": {
+        "unique_values": 224,
+        "total_rows": 224,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "market_regime": {
+        "unique_values": 1,
+        "total_rows": 224,
+        "cardinality_ratio": 0.004464,
+        "category": "LOW"
+      },
+      "vwap": {
+        "unique_values": 224,
+        "total_rows": 224,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "trade_count": {
+        "unique_values": 22,
+        "total_rows": 224,
+        "cardinality_ratio": 0.098214,
+        "category": "MEDIUM"
+      },
+      "split_id": {
+        "unique_values": 1,
+        "total_rows": 224,
+        "cardinality_ratio": 0.004464,
+        "category": "LOW"
+      }
+    },
+    "financial_news": {
+      "article_id": {
+        "unique_values": 84,
+        "total_rows": 84,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "ticker_symbol": {
+        "unique_values": 15,
+        "total_rows": 84,
+        "cardinality_ratio": 0.178571,
+        "category": "MEDIUM"
+      },
+      "publish_date": {
+        "unique_values": 14,
+        "total_rows": 84,
+        "cardinality_ratio": 0.166667,
+        "category": "MEDIUM"
+      },
+      "published_ts": {
+        "unique_values": 84,
+        "total_rows": 84,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "headline": {
+        "unique_values": 66,
+        "total_rows": 84,
+        "cardinality_ratio": 0.785714,
+        "category": "MEDIUM"
+      },
+      "summary": {
+        "unique_values": 15,
+        "total_rows": 84,
+        "cardinality_ratio": 0.178571,
+        "category": "MEDIUM"
+      },
+      "sentiment_score": {
+        "unique_values": 84,
+        "total_rows": 84,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "source_outlet": {
+        "unique_values": 4,
+        "total_rows": 84,
+        "cardinality_ratio": 0.047619,
+        "category": "LOW"
+      }
+    },
+    "dim_companies": {
+      "company_key": {
+        "unique_values": 32,
+        "total_rows": 32,
+        "cardinality_ratio": 1.0,
+        "category": "HIGH"
+      },
+      "ticker_symbol": {
+        "unique_values": 16,
+        "total_rows": 32,
+        "cardinality_ratio": 0.5,
+        "category": "MEDIUM"
+      },
+      "company_name": {
+        "unique_values": 16,
+        "total_rows": 32,
+        "cardinality_ratio": 0.5,
+        "category": "MEDIUM"
+      },
+      "sector": {
+        "unique_values": 8,
+        "total_rows": 32,
+        "cardinality_ratio": 0.25,
+        "category": "MEDIUM"
+      },
+      "industry": {
+        "unique_values": 13,
+        "total_rows": 32,
+        "cardinality_ratio": 0.40625,
+        "category": "MEDIUM"
+      },
+      "market_cap_category": {
+        "unique_values": 4,
+        "total_rows": 32,
+        "cardinality_ratio": 0.125,
+        "category": "MEDIUM"
+      },
+      "valid_from_ts": {
+        "unique_values": 2,
+        "total_rows": 32,
+        "cardinality_ratio": 0.0625,
+        "category": "MEDIUM"
+      },
+      "valid_to_ts": {
+        "unique_values": 2,
+        "total_rows": 32,
+        "cardinality_ratio": 0.0625,
+        "category": "MEDIUM"
+      },
+      "is_current": {
+        "unique_values": 2,
+        "total_rows": 32,
+        "cardinality_ratio": 0.0625,
+        "category": "MEDIUM"
+      }
+    },
+    "labels": {
+      "ticker_symbol": {
+        "unique_values": 16,
+        "total_rows": 208,
+        "cardinality_ratio": 0.076923,
+        "category": "MEDIUM"
+      },
+      "label_date": {
+        "unique_values": 13,
+        "total_rows": 208,
+        "cardinality_ratio": 0.0625,
+        "category": "MEDIUM"
+      },
+      "close_price": {
+        "unique_values": 206,
+        "total_rows": 208,
+        "cardinality_ratio": 0.990385,
+        "category": "HIGH"
+      },
+      "next_day_close": {
+        "unique_values": 206,
+        "total_rows": 208,
+        "cardinality_ratio": 0.990385,
+        "category": "HIGH"
+      },
+      "daily_return_fwd": {
+        "unique_values": 206,
+        "total_rows": 208,
+        "cardinality_ratio": 0.990385,
+        "category": "HIGH"
+      },
+      "direction_label": {
+        "unique_values": 2,
+        "total_rows": 208,
+        "cardinality_ratio": 0.009615,
+        "category": "LOW"
+      },
+      "split_id": {
+        "unique_values": 1,
+        "total_rows": 208,
+        "cardinality_ratio": 0.004808,
+        "category": "LOW"
+      }
+    }
+  },
+  "total_data_volume_bytes": 434933,
+  "total_data_volume_mb": 0.41,
+  "total_market_rows": 224,
+  "total_volume": 717961162,
+  "mega_cap_volume": 573671567,
+  "total_news_articles": 84,
+  "total_label_rows": 208,
+  "total_dimension_rows": 32,
+  "gold_features_written": false,
+  "bronze_immutable": true,
+  "lakehouse_bronze_uri": "s3a://lakehouse/bronze/runs/ds_idemp_0080bd",
+  "paths": {
+    "base_out_dir": "/private/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/pytest-of-nguyenbuihoanglong/pytest-531/test_dp2_double_run_idempotenc0",
+    "run_root": "/private/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/pytest-of-nguyenbuihoanglong/pytest-531/test_dp2_double_run_idempotenc0/runs/ds_idemp_0080bd",
+    "raw_market_ticks": "/private/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/pytest-of-nguyenbuihoanglong/pytest-531/test_dp2_double_run_idempotenc0/runs/ds_idemp_0080bd/raw_market_ticks",
+    "raw_market_ohlcv": "/private/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/pytest-of-nguyenbuihoanglong/pytest-531/test_dp2_double_run_idempotenc0/runs/ds_idemp_0080bd/raw_market_ohlcv",
+    "dim_companies": "/private/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/pytest-of-nguyenbuihoanglong/pytest-531/test_dp2_double_run_idempotenc0/runs/ds_idemp_0080bd/dim_companies/dim_companies.parquet",
+    "financial_news": "/private/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/pytest-of-nguyenbuihoanglong/pytest-531/test_dp2_double_run_idempotenc0/runs/ds_idemp_0080bd/raw_financial_news",
+    "labels": "/private/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/pytest-of-nguyenbuihoanglong/pytest-531/test_dp2_double_run_idempotenc0/runs/ds_idemp_0080bd/label_ticker_daily_return/labels.parquet",
+    "split_manifest": "/private/var/folders/df/p7lmy0917s36_bmbrvhq4tn00000gp/T/pytest-of-nguyenbuihoanglong/pytest-531/test_dp2_double_run_idempotenc0/runs/ds_idemp_0080bd/split_manifest.json"
+  }
+}

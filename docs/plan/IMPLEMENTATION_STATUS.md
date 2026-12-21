@@ -3,7 +3,7 @@
 > **Audit Date**: November 2026  
 > **Repository**: `quant_edai` (Quant AI Engineering Platform)  
 > **Coursework**: EDAI K11 (Engineering for Data and AI)  
-> **Scope**: US Equities Market Intelligence, Medallion Lakehouse, ML & Multi-Agent Alpha Platform
+> **Scope**: US Equities Market Intelligence, Medallion Lakehouse, ML Platform, and Financial Research Agent (Stack 8 foundation)
 
 ---
 
@@ -42,7 +42,7 @@ The table below classifies every system component into one of four states:
 | System Layer | Sub-Component / Module | Status | Code Path (Planned vs Actual) | Evidence & Proof Status | Gap / Required Action |
 |---|---|---|---|---|---|
 | **Documentation & Domain** | Coursework Proposal | **[Designed]** | `coursework_proposal.md` (Exists) | N/A (Doc only) | Complete domain alignment |
-| | Master System Architecture | **[Designed]** | `docs/ARCHITECTURE_BLUEPRINT.md` (Exists) | N/A (Doc only) | Aligned with Medallion + ML + Agents |
+| | Master System Architecture | **[Designed]** | `docs/ARCHITECTURE_BLUEPRINT.md` (Exists) | N/A (Doc only) | Stack 8 aligned to mandatory multi-agent design in `domain/quant/03_llm_agent_platform.md` |
 | | Data Problems & Skew Spec | **[Designed]** | `docs/DATA_PROBLEMS_AND_SKEW.md` (Exists) | Illustrative numbers only | Code & benchmark runs required in Phase 2 |
 | | Storage & Lakehouse Spec | **[Designed]** | `docs/STORAGE_AND_LAKEHOUSE.md` (Exists) | Illustrative queries only | DDL & compaction job code needed in Phase 2 |
 | | Verification & Testing Spec | **[Designed]** | `docs/VERIFICATION_AND_TESTING.md` (Exists) | Illustrative SLA table only | Test harness & Locust tests needed in Phase 8 |
@@ -79,12 +79,11 @@ The table below classifies every system component into one of four states:
 | | KServe v2 Canary Serving (80/20) | **[Tested with Evidence]** | `src/quant_edai/serving/mock_kserve_v2.py` | `evidence/phase4/kserve_canary_routing.log` | Completed & verified (FastAPI mock v2 protocol + 80/20 canary split log) |
 | | FastAPI Async Feature Fetch API | **[Tested with Evidence]** | `src/quant_edai/serving/api_feature_fetch.py` | `evidence/phase4/api_feature_fetch_response.json` | Completed & verified (FastAPI + Pydantic validation + async batch fetch) |
 | | Real-Time Drift Detection API | **[Tested with Evidence]** | `src/quant_edai/ml/drift_api.py`, `dag_drift_retrain.py` | `evidence/phase4/drift_detection_metrics.json` | Completed & verified (Kolmogorov-Smirnov + PSI with retrain trigger hook) |
-| **LLM & Multi-Agent** | vLLM / LiteLLM Inference Platform | **[Designed]** | `src/quant_edai/llm/` (Not created) | None | Setup LiteLLM proxy / mock OpenAI server |
-| | AgentGateway (A2A + MCP) | **[Designed]** | `src/quant_edai/llm/gateway/` | None | Configure AgentGateway or FastAPI router |
-| | MCP Tool: Quant Feature Fetcher | **[Designed]** | `src/quant_edai/llm/mcp/tool_features.py` | Schema spec in doc only | Implement FastAPI MCP endpoint |
-| | MCP Tool: Direction Predictor | **[Designed]** | `src/quant_edai/llm/mcp/tool_predictor.py` | Schema spec in doc only | Implement FastAPI KServe proxy tool |
-| | MCP Tool: News Vector Search RAG | **[Designed]** | `src/quant_edai/llm/mcp/tool_news_rag.py` | Schema spec in doc only | Implement Qdrant / pgvector RAG tool |
-| | Multi-Agent Fleet (Coord/Tech/News) | **[Designed]** | `src/quant_edai/llm/agents/` | None | Implement LangGraph / CrewAI fleet |
+| **Financial Research Agent** | Domain contract sketch | **[Source Code]** / unwired | `src/quant_edai/research_agent/{contracts,ports,composition}.py` | `tests/unit/test_research_agent_contracts.py` | Types and tests only. Not the runtime and not an integration constraint. |
+| | llm-d, agentgateway, kagent, MCP, RAG catalog | **[Designed]** / mandatory, not built | Not created | None | `domain/quant/03_llm_agent_platform.md` |
+| | aregistry | **[Designed]** / mandatory, not built | Not created | None | Helm release, exposed Service, Web UI. Empty catalog is the deploy gate. |
+| | Coordinator + two workers | **[Designed]** / mandatory, not built | `src/quant_edai/llm/agents/` does not exist | None | Publish only after the registry UI is up |
+| | Historical filenames `mcp_tools_api.py`, `coordinator_agent.py`, `rag_pipeline.py` | Not in the repo | Not in repository | None | Do not treat those names as code that exists |
 | **Quant Alpha & Simulation** | Quant Alpha Backtester | **[Designed]** | `src/quant_edai/quant/backtester.py` | Illustrative tear sheet only | Implement vector backtest (IC, Sharpe, MDD) |
 | | Paper Trading Simulator | **[Designed]** | `src/quant_edai/quant/paper_trading.py`| Schemas & sequence only | Implement Kafka consumer + atomic accounting |
 | **Developer Experience & DX** | Unified Makefile | **[Missing]** | `Makefile` (Not created) | None | Design & implement single entry point |
@@ -106,7 +105,7 @@ The table below documents all quantitative metrics currently stated in repositor
 | **Docker Multi-Stage Reduction** | 81.8% reduction (1.18GB $\to$ 215MB) | None (No Dockerfile exists) | **Unverified Target** | Phase 1 & Phase 8 (`make phase8`) |
 | **Pytest Unit Coverage** | Coverage $\ge$ 90% | None (No tests exist) | **Unverified Target** | Phase 8 (`make test`) |
 | **Mutation Testing Score** | Score $> 80\%$ via `mutmut` | None (No tests or mutmut configs exist) | **Unverified Target** | Phase 8 (`make verify-rubric`) |
-| **Locust Load Test SLA** | 542 req/s, p50 8.4ms, p95 18.2ms | None (No Locust script or HTML output exists) | **Unverified Target** | Phase 8 (`make benchmark`) |
+| **Locust Load Test SLA** | 542 req/s, p50 8.4ms, p95 18.2ms (MCP `/mcp/predict_ticker_direction`) | None — no Locust script, no MCP server | **OBSOLETE claim / Unverified** | Do not cite as evidence |
 | **Quant Alpha Strategy IC** | Information Coefficient $+0.048$ | `evidence/phase5/backtest_summary.json` | **Verified** | Phase 5 (`make phase5`, achieved +0.148) |
 | **Quant Alpha Strategy Sharpe** | Sharpe Ratio $1.23$ vs SPY $0.53$ | `evidence/phase5/backtest_summary.json` | **Verified** | Phase 5 (`make phase5`, achieved 2.65 vs SPY 0.51) |
 | **Quant Alpha Strategy MDD** | Max Drawdown $-11.8\%$ vs SPY $-19.4\%$ | `evidence/phase5/backtest_summary.json` | **Verified** | Phase 5 (`make phase5`, achieved -11.5% vs SPY -16.0%) |

@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+
+config:
+  database:
+    url: sqlite:///config/data/agentgateway.db
+  session:
+    key: ${SESSION_KEY}
+
+gateways:
+  data_plane:
+    port: 3000
+    bindAddress: "0.0.0.0"
+
+  ui_gateway:
+    port: 15001
+    bindAddress: "${ADMIN_UI_BIND_ADDR}"
+    apiKey:
+      mode: strict
+      keys:
+        - key: ${ADMIN_UI_API_KEY}
+          metadata:
+            role: admin
+
+ui:
+  gateways:
+    - ui_gateway
+
+llm:
+  gateways:
+    - data_plane
+  policies:
+    apiKey:
+      mode: strict
+      keys:
+        - key: ${GATEWAY_API_KEY}
+          metadata:
+            client: quant-agent-client
+  models:
+    # Local Ollama route (Stack 8B — preserved for local Metal dev & integration tests)
+    - name: "qwen2.5:7b"
+      provider: "openai"
+      params:
+        baseUrl: "${OLLAMA_BASE_URL}"
+        model: "qwen2.5:7b-ctx8k"
+    # Cloud / OpenAI-compatible parameterized route (Batch B — gpt-4o-mini)
+    - name: "${LLM_ROUTE_NAME}"
+      provider: "openai"
+      params:
+        baseUrl: "${LLM_BASE_URL}"
+        model: "${LLM_UPSTREAM_MODEL}"
+        apiKey: "${LLM_UPSTREAM_API_KEY}"

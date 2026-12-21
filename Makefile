@@ -19,6 +19,7 @@ MAKE_MODULES := \
     $(MAKE_DIR)/06_agents.mk \
     $(MAKE_DIR)/07_quant.mk \
     $(MAKE_DIR)/08_test.mk \
-    $(MAKE_DIR)/09_phases.mk
+    $(MAKE_DIR)/09_phases.mk \
+    $(MAKE_DIR)/10_iac.mk
 
 include $(MAKE_MODULES)

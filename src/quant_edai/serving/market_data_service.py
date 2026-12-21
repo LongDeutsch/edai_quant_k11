@@ -284,10 +284,13 @@ class MarketDataService:
         sqlite_path: Optional[str] = None,
         lakehouse_dir: str = "/tmp/lakehouse_source",
     ) -> None:
+        from quant_edai.common.secrets import get_clickhouse_credentials
+
+        env_ch_user, env_ch_pass = get_clickhouse_credentials(required=False)
         self.ch_host = os.getenv("CLICKHOUSE_HOST", "localhost")
         self.ch_port = os.getenv("CLICKHOUSE_PORT", "8123")
-        self.ch_user = os.getenv("CLICKHOUSE_USER", "quant")
-        self.ch_password = os.getenv("CLICKHOUSE_PASSWORD", "quant_password")
+        self.ch_user = env_ch_user
+        self.ch_password = env_ch_pass
         self.ch_url = clickhouse_url or f"http://{self.ch_host}:{self.ch_port}/"
         self.sqlite_path = sqlite_path or os.getenv("SQLITE_PAPER_DB", "paper_trading.db")
         self.lakehouse_dir = lakehouse_dir

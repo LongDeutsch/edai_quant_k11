@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 import pandas as pd
 
+from airflow_config import get_dag_param, get_minio_credentials
 from quant_paths import repo_path, repo_root
 
 logger = logging.getLogger("DP2_Silver_Gold")
@@ -30,14 +31,6 @@ default_args = {
     "retry_delay": timedelta(minutes=1),
     "execution_timeout": timedelta(minutes=15),
 }
-
-
-def get_dag_param(kwargs: dict, key: str, default: Any = None) -> Any:
-    """Extract runtime parameter prioritizing dag_run.conf over os.environ."""
-    dag_run = kwargs.get("dag_run")
-    if dag_run and getattr(dag_run, "conf", None) and key in dag_run.conf:
-        return dag_run.conf[key]
-    return os.environ.get(key, default)
 
 
 def _dataset_root(kwargs: dict | None = None) -> str:
@@ -81,30 +74,45 @@ def task_resample_gold_bars(**kwargs) -> dict:
     stats = job.run(engine=engine)
 
     # Capture Iceberg snapshot IDs for lineage and audit
+    mode = str(get_dag_param(kwargs, "MODE", "smoke")).strip().lower()
+    is_integration = mode in {"integration", "full"}
     try:
         from pyiceberg.catalog import load_catalog
-        rest_url = os.environ.get("ICEBERG_REST_URL", "http://iceberg-rest:8181")
-        minio_url = os.environ.get("MINIO_ENDPOINT", "http://minio:9000")
+
+        rest_url = get_dag_param(kwargs, "ICEBERG_REST_URL", "http://iceberg-rest:8181")
+        minio_cfg = get_minio_credentials(kwargs)
         cat = load_catalog("rest", **{
             "type": "rest",
             "uri": rest_url,
-            "s3.endpoint": minio_url,
-            "s3.access-key-id": "quant_admin",
-            "s3.secret-access-key": "quant_minio_password",
+            "s3.endpoint": minio_cfg["endpoint"],
+            "s3.access-key-id": minio_cfg["access_key"],
+            "s3.secret-access-key": minio_cfg["secret_key"],
         })
         snap_map = {}
+        table_errors = {}
         for tbl_name in ["silver.stg_market_ticks", "gold.fact_daily_ohlcv", "gold.fact_market_bars_1m"]:
             try:
                 t = cat.load_table(tbl_name)
                 curr = t.current_snapshot()
                 if curr:
                     snap_map[tbl_name] = curr.snapshot_id
-            except Exception:
-                pass
+            except Exception as tbl_err:
+                table_errors[tbl_name] = str(tbl_err)
+                logger.warning(f"Could not read Iceberg snapshot for {tbl_name}: {tbl_err}")
         stats["iceberg_snapshots"] = snap_map
+        if table_errors:
+            stats["iceberg_snapshot_errors"] = table_errors
         logger.info(f"Recorded Iceberg snapshot IDs: {snap_map}")
+        if is_integration and not snap_map:
+            raise RuntimeError(
+                f"Iceberg snapshot capture produced 0 snapshots in MODE={mode} "
+                f"(errors={table_errors})"
+            )
     except Exception as e:
-        logger.warning(f"Could not capture Iceberg snapshots via pyiceberg: {e}")
+        logger.error(f"Could not capture Iceberg snapshots via pyiceberg: {e}")
+        if is_integration:
+            raise
+        stats["iceberg_snapshot_error"] = str(e)
 
     return stats
 
@@ -206,26 +214,31 @@ try:
         schedule_interval="@daily",
         start_date=datetime(2026, 1, 1),
         catchup=False,
+        max_active_runs=1,
         tags=["phase3", "silver", "gold", "scd2", "compaction", "gx"],
     ) as dag:
         dedup_task = PythonOperator(
             task_id="dedup_and_evolve_schema",
             python_callable=task_dedup_and_evolve,
+            pool="spark_pool",
         )
 
         resample_task = PythonOperator(
             task_id="resample_gold_bars",
             python_callable=task_resample_gold_bars,
+            pool="spark_pool",
         )
 
         scd2_task = PythonOperator(
             task_id="scd2_dimension_builder",
             python_callable=task_scd2_dimension,
+            pool="spark_pool",
         )
 
         compaction_task = PythonOperator(
             task_id="iceberg_binpack_compaction",
             python_callable=task_iceberg_compaction,
+            pool="spark_pool",
         )
 
         quality_task = PythonOperator(

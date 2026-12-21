@@ -84,6 +84,12 @@ def get_spark_session(
     from quant_edai.common.execution_status import is_integration_mode
 
     # Keep driver/worker on the same interpreter (uv/.venv vs system python mismatch).
+    if "JAVA_HOME" not in os.environ:
+        for candidate in ["/usr/lib/jvm/java-17-openjdk-arm64", "/usr/lib/jvm/default-java", "/opt/java/openjdk"]:
+            if Path(candidate).exists():
+                os.environ["JAVA_HOME"] = candidate
+                break
+
     os.environ["PYSPARK_PYTHON"] = sys.executable
     os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
     os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
@@ -130,9 +136,12 @@ def get_spark_session(
     s3_endpoint = os.environ.get("MINIO_ENDPOINT") or cfg.get("s3a", {}).get("endpoint") or default_s3
 
     if enable_s3a:
+        from quant_edai.common.secrets import get_minio_credentials
+
         s3_cfg = cfg.get("s3a", {})
-        s3_access = s3_cfg.get("access_key", "minioadmin")
-        s3_secret = s3_cfg.get("secret_key", "minioadmin")
+        env_access, env_secret = get_minio_credentials(required=must_s3a)
+        s3_access = env_access or s3_cfg.get("access_key") or ""
+        s3_secret = env_secret or s3_cfg.get("secret_key") or ""
         s3_impl = s3_cfg.get("impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
         builder = (
             builder

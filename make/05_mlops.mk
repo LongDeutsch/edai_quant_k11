@@ -16,6 +16,11 @@ feast-materialize: ## Incrementally materialize feature snapshots to Redis (Phas
 	@mkdir -p evidence/phase4
 	PYTHONPATH=src $(PYTHON) -c "from quant_edai.ml.feast.feast_manager import FeastFeatureStoreManager; m = FeastFeatureStoreManager(); print(m.materialize())"
 
+feast-stream-consumer: ## Consume Kafka market.features.5m and push to Feast Online (Redis) & Offline store
+	@echo "==> Starting Feast streaming feature consumer (market.features.5m -> Redis + Offline)..."
+	@mkdir -p evidence/phase4
+	PYTHONPATH=src $(PYTHON) -m quant_edai.ml.feast.stream_feature_consumer --out-file evidence/phase4/feast_stream_push_metrics.json
+
 mlflow-up: ## Start on-demand MLflow tracking server container on :5000 (Phase 4)
 	@echo "==> Starting MLflow tracking server on http://localhost:5000..."
 	@nohup $(PYTHON) -m mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root ./mlruns --host 0.0.0.0 --port 5000 > /tmp/mlflow_server.log 2>&1 &
@@ -29,7 +34,7 @@ mlflow-down: ## Stop on-demand MLflow tracking server container (Phase 4)
 
 mlflow-status: ## Check MLflow experiment tracking runs & model registry (Phase 4)
 	@echo "==> Inspecting MLflow tracking status and registered models..."
-	PYTHONPATH=src $(PYTHON) -c "import mlflow; mlflow.set_tracking_uri('sqlite:///mlflow.db'); exp = mlflow.get_experiment_by_name('quant_equity_direction_prediction'); print('Experiment ID:', exp.experiment_id if exp else 'Not Found'); runs = mlflow.search_runs(experiment_names=['quant_equity_direction_prediction']) if exp else []; print(f'Total Runs: {len(runs)}'); print('Champion Model Stage: production')"
+	PYTHONPATH=src $(PYTHON) -c "import mlflow; from mlflow.tracking import MlflowClient; mlflow.set_tracking_uri('sqlite:///mlflow.db'); client = MlflowClient('sqlite:///mlflow.db'); exp = mlflow.get_experiment_by_name('quant_equity_direction_prediction'); print('Experiment ID:', exp.experiment_id if exp else 'Not Found'); runs = mlflow.search_runs(experiment_names=['quant_equity_direction_prediction']) if exp else []; print(f'Total Runs: {len(runs)}'); rm = client.get_registered_model('quant_equity_direction_lgbm'); print('Registered Model:', rm.name); print('Aliases:', dict(rm.aliases))"
 
 kfp-run: ## Execute 4-step ML training pipeline (MODE=local by default) (Phase 4)
 	@echo "==> Executing Kubeflow 4-Step Pipeline (MODE=$(MODE))..."
@@ -66,4 +71,14 @@ ml-train-live: ## Run point-in-time ML model training on live Gold features with
 	mkdir -p evidence/phase4 models; \
 	PYTHONPATH=src $(PYTHON) -m quant_edai.ml.trainer --out-file evidence/phase4/mlflow_model_summary.json
 
-.PHONY: feast-apply feast-materialize mlflow-up mlflow-down mlflow-status kfp-run kserve-deploy kserve-infer-test test-api test-drift ml-train-live
+kind-mlops-up: ## Provision idempotent Kind edai-cluster with cert-manager, Knative/Kourier, KServe & KFP v2
+	@bash scripts/k8s/setup_kind_mlops.sh
+
+kind-mlops-verify: ## Verify live KServe 80/20 canary + rollback, KFP v2 run, and K8s readiness probes on Kind
+	@PYTHONPATH=src $(PYTHON) scripts/k8s/verify_kind_mlops.py
+
+kind-mlops-down: ## Delete KServe/FeatureAPI workloads on Kind without deleting the cluster
+	@kubectl --context kind-edai-cluster delete -f infra/k8s/kserve/inference_service.yaml --ignore-not-found
+	@kubectl --context kind-edai-cluster delete -f infra/k8s/serving/feature_fetch_api.yaml --ignore-not-found
+
+.PHONY: feast-apply feast-materialize mlflow-up mlflow-down mlflow-status kfp-run kserve-deploy kserve-infer-test test-api test-drift ml-train-live kind-mlops-up kind-mlops-verify kind-mlops-down

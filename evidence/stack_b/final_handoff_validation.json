@@ -1,0 +1,241 @@
+{
+  "artifact": "final_stack_ab_handoff_validation",
+  "generated_at_utc": "2026-11-26T08:42:00+00:00",
+  "host_environment": {
+    "machine": "Apple Silicon M1 (32 GB Host RAM)",
+    "docker_vm_memory_limit_gib": 7.748,
+    "stack_b_inference_modified": false
+  },
+  "verdict": {
+    "stack_c1_agent_runtime": "GO",
+    "stack_c0_kubernetes_planning": "GO",
+    "summary": "All remaining Stack A/B handoff verification gaps closed empirically: real Airflow dag_rag_10k_gold 2x unchanged reruns are idempotent (0 new Iceberg snapshots across Bronze/Silver/Gold), changed-input creates a genuine new Iceberg snapshot and triggers IndexLifecycleManager validation/publish guards while preserving all snapshots and active Qdrant alias, Redis AOF survives genuine container recreation byte-for-byte with prefixes/values/TTLs intact, and DataHub GMS live API test passes 7/7."
+  },
+  "validation_1_airflow_unchanged_reruns": {
+    "dag_id": "dag_rag_10k_gold",
+    "bug_discovered_and_fixed": {
+      "file": "src/quant_edai/rag/datahub_rag_lineage.py",
+      "issue": "Task 5 (emit_datahub_lineage_and_lifecycle) raised TypeError: emit_rag_lineage() got an unexpected keyword argument 'snapshot_id' on handoff_clean_run_1.",
+      "fix": "Added snapshot_id: str = DEFAULT_SNAPSHOT_ID parameter to emit_rag_lineage() and forwarded it to DataHubRAGLineageEmitter(snapshot_id=snapshot_id)."
+    },
+    "operational_note": "Initial startup of quant_airflow_scheduler launched 3 concurrent DAG runs (2 missed daily runs + 1 manual trigger), hitting Linux OOM (-9) inside the 7.748 GiB Docker VM. Clearing concurrent runs and executing sequentially eliminated contention (~101.7s per full 5-task run).",
+    "baseline_snapshots_before_runs": {
+      "bronze.raw_sec_filing_sections": {
+        "current_snapshot_id": "8859685035151819357",
+        "total_snapshots": 12
+      },
+      "silver.stg_filing_sections": {
+        "current_snapshot_id": "8743225311518270408",
+        "total_snapshots": 12
+      },
+      "gold.feat_document_chunks": {
+        "current_snapshot_id": "5192720081250031668",
+        "total_snapshots": 17
+      }
+    },
+    "runs": [
+      {
+        "run_id": "handoff_verified_run_1",
+        "state": "success",
+        "wall_seconds": 101.7,
+        "tasks": {
+          "validate_manifest_and_provenance": {"state": "success", "try_number": 1, "duration_s": 2.13},
+          "ingest_raw_to_bronze": {"state": "success", "try_number": 1, "duration_s": 12.97},
+          "process_bronze_to_silver": {"state": "success", "try_number": 1, "duration_s": 12.01},
+          "chunk_and_embed_silver_to_gold": {"state": "success", "try_number": 1, "duration_s": 64.89},
+          "emit_datahub_lineage_and_lifecycle": {"state": "success", "try_number": 1, "duration_s": 2.31}
+        },
+        "snapshots_after_run": {
+          "bronze.raw_sec_filing_sections": {"current_snapshot_id": "8859685035151819357", "total_snapshots": 12},
+          "silver.stg_filing_sections": {"current_snapshot_id": "8743225311518270408", "total_snapshots": 12},
+          "gold.feat_document_chunks": {"current_snapshot_id": "5192720081250031668", "total_snapshots": 17}
+        }
+      },
+      {
+        "run_id": "handoff_verified_run_2",
+        "state": "success",
+        "wall_seconds": 101.7,
+        "tasks": {
+          "validate_manifest_and_provenance": {"state": "success", "try_number": 1, "duration_s": 1.99},
+          "ingest_raw_to_bronze": {"state": "success", "try_number": 1, "duration_s": 11.66},
+          "process_bronze_to_silver": {"state": "success", "try_number": 1, "duration_s": 12.0},
+          "chunk_and_embed_silver_to_gold": {"state": "success", "try_number": 1, "duration_s": 64.77},
+          "emit_datahub_lineage_and_lifecycle": {"state": "success", "try_number": 1, "duration_s": 2.37}
+        },
+        "snapshots_after_run": {
+          "bronze.raw_sec_filing_sections": {"current_snapshot_id": "8859685035151819357", "total_snapshots": 12},
+          "silver.stg_filing_sections": {"current_snapshot_id": "8743225311518270408", "total_snapshots": 12},
+          "gold.feat_document_chunks": {"current_snapshot_id": "5192720081250031668", "total_snapshots": 17}
+        }
+      }
+    ],
+    "new_snapshots_created": 0,
+    "retrieval_readiness_after_reruns": {
+      "http_status": 200,
+      "status": "ready",
+      "model_initialized": true,
+      "qdrant_reachable": true,
+      "collection_name": "financial_filings_en_active",
+      "points_count": 733,
+      "export_snapshot_id": "5192720081250031668",
+      "live_iceberg_snapshot_id": "5192720081250031668",
+      "snapshot_consistent": true,
+      "active_index_version": "v1.0.0-5192720081250031668"
+    },
+    "passed": true
+  },
+  "validation_2_changed_input_and_lifecycle": {
+    "modified_chunk_id": "GOOGL_10-K_business_00_000",
+    "original_content_sha256": "80a4bd7f26a4a4debabecbeff662f3d33a430c2472d06a511fc5b6727a3588f5",
+    "changed_content_sha256": "d8dcd5498a9054cac8744c2150f52a9440127346ba87ac3997b7c541d00b0b5d",
+    "pre_snapshot_id": "5192720081250031668",
+    "pre_snapshot_count": 17,
+    "new_snapshot_id": "6053860339318462359",
+    "post_write_snapshot_count": 19,
+    "alignment_check_during_mismatch": {
+      "aligned": false,
+      "export_id": "5192720081250031668",
+      "live_id": "6053860339318462359"
+    },
+    "lifecycle_negative_guard": {
+      "candidate_version_id": "v1.0.1-6053860339318462359",
+      "validate_returned": false,
+      "status": "FAILED",
+      "error": "Snapshot mismatch: version expected 6053860339318462359, export=5192720081250031668, live=6053860339318462359",
+      "publish_blocked": true,
+      "publish_exception": "IndexConsistencyError: Cannot publish version v1.0.1-6053860339318462359 with status 'FAILED'. Version must be in 'VALIDATED' state before publication."
+    },
+    "atomic_iceberg_ref_rollback": {
+      "method": "POST /v1/namespaces/gold/tables/feat_document_chunks (set-snapshot-ref main -> 5192720081250031668)",
+      "restored_snapshot_id": "5192720081250031668",
+      "total_snapshots_preserved": 19,
+      "new_snapshot_preserved_in_history": true,
+      "all_prior_snapshots_preserved": true
+    },
+    "lifecycle_positive_aligned_check": {
+      "validate_returned": true,
+      "publish_status": "PUBLISHED",
+      "qdrant_points_count": 733,
+      "feast_keys_count": 733
+    },
+    "qdrant_active_alias_preserved": [
+      {
+        "alias_name": "financial_filings_en_active",
+        "collection_name": "financial_filings_en_v1"
+      }
+    ],
+    "passed": true
+  },
+  "validation_3_redis_aof_container_recreation": {
+    "recreation_command": "docker compose -f infra/docker-compose.yml up -d --force-recreate redis",
+    "container_id_before": "50eff798cad7",
+    "container_id_after": "5f52bf219ede",
+    "container_recreated": true,
+    "volume_name": "infra_redis_data",
+    "volume_mount_path": "/data",
+    "same_volume_reattached": true,
+    "aof_config": {
+      "appendonly": "yes",
+      "appendfilename": "appendonly.aof",
+      "appendfsync": "everysec",
+      "appenddirname": "appendonlydir"
+    },
+    "on_disk_files_after": [
+      "/data/dump.rdb (2787235 bytes)",
+      "/data/appendonlydir/appendonly.aof.1.base.rdb (89 bytes)",
+      "/data/appendonlydir/appendonly.aof.1.incr.aof (3583772 bytes)",
+      "/data/appendonlydir/appendonly.aof.manifest (88 bytes)"
+    ],
+    "dbsize_before": 770,
+    "dbsize_after": 770,
+    "prefix_counts_before_and_after": {
+      "feast_rag_chunk_id (protobuf)": 733,
+      "fv_ticker_technical_indicators:*": 32,
+      "rag:*": 5
+    },
+    "full_db_sha256_before": "b6ebc8da5cbbacc4a5998145732fc9232efa93367461fc24b188a529441b2929",
+    "full_db_sha256_after": "b6ebc8da5cbbacc4a5998145732fc9232efa93367461fc24b188a529441b2929",
+    "full_db_byte_for_byte_match": true,
+    "sample_values_verified": {
+      "fv_ticker_technical_indicators:AAPL": {
+        "type": "hash",
+        "ttl_before": -1,
+        "ttl_after": -1,
+        "close_price": "133.28",
+        "rsi_14d": "66.38115631691655",
+        "feature_event_time": "2026-10-30T16:00:00",
+        "dataset_id": "ds_canonical_4y_pilot"
+      },
+      "sample_feast_rag_chunk_AAPL_10-K_mda_00_000": {
+        "type": "hash",
+        "field_count": 18,
+        "value_sha256": "ac17a581e039a876df9f3dddc49e02c379019a10437ac53d8b46e19c0ccc1742",
+        "ttl_before_s": 600779,
+        "ttl_after_s": 600775
+      }
+    },
+    "ttl_summary": {
+      "persistent_keys_ttl_minus_1": 37,
+      "finite_ttl_keys_feast_7d": 733,
+      "explicit_canary_ttl_before_s": 3600,
+      "explicit_canary_ttl_after_s": 3598,
+      "canary_cleaned_up": true
+    },
+    "passed": true
+  },
+  "validation_4_datahub_live_gms_api": {
+    "gms_health_url": "http://localhost:8082/health",
+    "gms_startup_seconds": 25.1,
+    "gms_http_status": 200,
+    "container_memory_during_test": {
+      "quant_datahub_gms": "904.2MiB / 7.748GiB (11.40%)",
+      "quant_datahub_opensearch": "891.6MiB / 7.748GiB (11.24%)"
+    },
+    "pytest_suite": "tests/integration/test_datahub_and_index_lifecycle.py",
+    "pytest_result": "7 passed in 11.28s",
+    "target_test": "test_datahub_live_gms_api_and_evidence_export",
+    "target_test_status": "PASSED",
+    "gms_persisted_entity_check": {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:iceberg,lakehouse.gold.feat_document_chunks,PROD)",
+      "aspect_count": 5,
+      "verified": true
+    },
+    "passed": true
+  },
+  "final_regression_and_backend_state": {
+    "final_pytest_command": "PYTHONPATH=src .venv/bin/pytest tests/integration/test_retrieval_service.py tests/integration/test_catalog_persistence_and_recovery.py -v",
+    "final_pytest_result": "15 passed in 16.37s",
+    "iceberg_final_state": {
+      "bronze.raw_sec_filing_sections": {"current_snapshot_id": "8859685035151819357", "total_snapshots": 12},
+      "silver.stg_filing_sections": {"current_snapshot_id": "8743225311518270408", "total_snapshots": 12},
+      "gold.feat_document_chunks": {"current_snapshot_id": "5192720081250031668", "total_snapshots": 19}
+    },
+    "qdrant_final_state": {
+      "active_alias": "financial_filings_en_active -> financial_filings_en_v1",
+      "points_count": 733
+    },
+    "redis_final_state": {
+      "container_id": "5f52bf219ede",
+      "dbsize": 770,
+      "aof_enabled": true
+    },
+    "container_hygiene_note": "quant_airflow_webserver, quant_airflow_scheduler, quant_datahub_gms, and quant_datahub_opensearch were stopped after verification to preserve ~4.3 GiB free RAM inside the 7.748 GiB Docker Desktop VM on Apple M1; all metadata/snapshots/lineage remain persisted on Docker volumes (postgres_data, minio_data, redis_data)."
+  },
+  "remaining_limitations_deferred_to_stack_c": [
+    {
+      "item": "Kubernetes kagent v0.7.2 ModelConfig live deployment & ExternalName hybrid networking",
+      "status": "UNVERIFIED_IN_CLUSTER",
+      "owner_phase": "Stack C0 (Kubernetes Foundation)"
+    },
+    {
+      "item": "End-to-end shared async deadline propagation & long-duration cancellation/memory leak soak test",
+      "status": "DEFERRED_TO_RUNTIME_STABILITY_GATE",
+      "owner_phase": "Stack C1/C2 (Agent Runtime Stability Gate)"
+    },
+    {
+      "item": "Airflow dag_rag_10k_gold max_active_runs=1 concurrency cap for low-RAM Docker VM environments",
+      "status": "OPERATIONAL_RECOMMENDATION",
+      "owner_phase": "Stack C/Ops Hardening (sequential execution verified cleanly at 101.7s/run; 3 concurrent PyTorch+Spark runs OOM inside 7.75 GiB Docker VM)"
+    }
+  ]
+}

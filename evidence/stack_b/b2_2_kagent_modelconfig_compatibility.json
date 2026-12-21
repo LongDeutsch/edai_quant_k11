@@ -1,0 +1,46 @@
+{
+  "timestamp": "2026-11-22T08:35:57Z",
+  "phase": "B2.2",
+  "description": "kagent ModelConfig CRD Schema, Security Audits, and Gateway Resilience",
+  "pinned_versions": {
+    "kagent": "v0.7.2",
+    "kagent_crd_api_version": "kagent.dev/v1alpha2",
+    "agentgateway": "v1.7.0",
+    "llm_model": "qwen2.5:7b",
+    "llm_serving": "native Ollama/Metal"
+  },
+  "networking_strategy": {
+    "kubernetes_internal_url": "http://agentgateway.quant-system.svc.cluster.local:3000/v1",
+    "docker_to_ollama_url": "http://host.docker.internal:11434/v1",
+    "hybrid_bridge": "Service type ExternalName mapping cluster DNS to host gateway",
+    "k8s_default_uses_host_docker_internal": false
+  },
+  "credential_injection_strategy": {
+    "k8s_secret_name": "agentgateway-credentials",
+    "k8s_secret_key": "api-key",
+    "source": "Injected from .env / Vault / SealedSecrets into Kubernetes Secret",
+    "hardcoded_secrets_in_repo": false
+  },
+  "checks": {
+    "model_config_crd_schema_valid": true,
+    "companion_manifests_valid": true,
+    "no_token_leak_in_logs": true,
+    "no_token_leak_in_db": true,
+    "no_token_reflection_in_error": true,
+    "secrets_untracked_in_git": true,
+    "admin_ui_isolated_to_loopback": true,
+    "internal_admin_15000_closed": true,
+    "missing_model_404_handled": true,
+    "memory_swap_stability_passed": true
+  },
+  "benchmarks": {
+    "memory_stability": {
+      "agentgateway_memory": "41.28MiB",
+      "swap_before": "vm.swapusage: total = 13312.00M  used = 12411.00M  free = 901.00M  (encrypted)",
+      "swap_after": "vm.swapusage: total = 13312.00M  used = 12411.00M  free = 901.00M  (encrypted)",
+      "benchmark_duration_ms": 4179.26,
+      "memory_stable_under_100mib": true
+    }
+  },
+  "verdict": "GO"
+}

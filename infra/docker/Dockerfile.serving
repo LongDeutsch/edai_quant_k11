@@ -1,0 +1,56 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# Quant EDAI — Clean Production Serving Image (FastAPI Feature Fetch API)
+# ==============================================================================
+# - Multi-stage build, minimal dependencies (FastAPI + Redis + Feast/Parquet)
+# - Non-root execution (appuser, UID 10001)
+# - Zero local model artifacts baked in, zero mock services
+# - Build for GCP x86_64 from Apple Silicon:
+#     docker buildx build --platform linux/amd64 \
+#       -f infra/docker/Dockerfile.serving \
+#       -t <region>-docker.pkg.dev/<project>/quant-edai/feature-api:v1 --push .
+# ==============================================================================
+
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip \
+    && pip install --prefix=/opt/runtime --no-cache-dir \
+        "fastapi>=0.100.0" \
+        "uvicorn>=0.20.0" \
+        "pydantic>=2.5.0" \
+        "redis>=5.0.0" \
+        "numpy>=1.26.0" \
+        "pandas>=2.1.0" \
+        "pyarrow>=14.0.0" \
+        "ruamel.yaml>=0.17.0"
+
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src \
+    REDIS_ENABLED=1
+
+RUN groupadd -g 10001 appgroup \
+    && useradd -u 10001 -g appgroup --no-log-init -s /usr/sbin/nologin -m appuser
+
+WORKDIR /app
+
+COPY --from=builder /opt/runtime /usr/local
+COPY src/ /app/src/
+COPY configs/feast/ /app/configs/feast/
+
+RUN chown -R appuser:appgroup /app
+
+USER appuser
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
+
+ENTRYPOINT ["python", "-m", "quant_edai.serving.api_feature_fetch"]
+CMD ["--host", "0.0.0.0", "--port", "8000"]
