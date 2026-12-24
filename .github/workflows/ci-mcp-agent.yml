@@ -97,7 +97,7 @@ jobs:
           docker build -f infra/docker/Dockerfile.serving -t quant-edai/feature-api:ci .
 
       - name: Trivy scan Feature API image
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "quant-edai/feature-api:ci"
           format: "table"
@@ -110,7 +110,7 @@ jobs:
           docker build -f infra/docker/Dockerfile.dashboard -t quant-edai/chatbot-ui:ci .
 
       - name: Trivy scan Chatbot UI image
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "quant-edai/chatbot-ui:ci"
           format: "table"
