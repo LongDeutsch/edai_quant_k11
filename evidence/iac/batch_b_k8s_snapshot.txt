@@ -1,0 +1,27 @@
+=== Timestamp: 2026-12-22T04:01:11Z ===
+=== Nodes ===
+NAME                                               STATUS   ROLES    AGE     VERSION               INTERNAL-IP   EXTERNAL-IP     OS-IMAGE                             KERNEL-VERSION      CONTAINER-RUNTIME
+gke-quant-edai-gke-quant-spot-pool-b8cdfa8d-jpdw   Ready    <none>   56m     v1.36.6-gke.1146000   10.10.0.5     34.87.139.119   Container-Optimized OS from Google   6.12.114+ (amd64)   containerd://2.2.7
+gke-quant-edai-gke-quant-spot-pool-b8cdfa8d-m9wc   Ready    <none>   4m29s   v1.36.6-gke.1146000   10.10.0.6     34.87.12.177    Container-Optimized OS from Google   6.12.114+ (amd64)   containerd://2.2.7
+=== Batch B Pods/Svc/Ingress ===
+NAME                                    READY   STATUS    RESTARTS   AGE     IP          NODE                                               NOMINATED NODE   READINESS GATES
+pod/agentgateway-cdd5988f-khlm5         1/1     Running   0          4m24s   10.20.1.2   gke-quant-edai-gke-quant-spot-pool-b8cdfa8d-m9wc   <none>           <none>
+pod/quant-chatbot-ui-56984cd46d-lcvf6   1/1     Running   0          5m34s   10.20.1.3   gke-quant-edai-gke-quant-spot-pool-b8cdfa8d-m9wc   <none>           <none>
+
+NAME                       TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/agentgateway       ClusterIP   10.30.2.152   <none>        3000/TCP   6m9s    app=agentgateway
+service/quant-chatbot-ui   ClusterIP   10.30.11.86   <none>        8501/TCP   5m33s   app=quant-chatbot-ui
+
+NAME                                              CLASS   HOSTS                          ADDRESS         PORTS     AGE
+ingress.networking.k8s.io/quant-chatbot-ingress   nginx   quant.34.177.109.93.sslip.io   34.177.109.93   80, 443   104s
+NAME                                           READY   STATUS    RESTARTS   AGE     IP          NODE                                               NOMINATED NODE   READINESS GATES
+pod/quant-feature-fetch-api-56ddfbd95d-4rbkh   1/1     Running   0          4m25s   10.20.1.4   gke-quant-edai-gke-quant-spot-pool-b8cdfa8d-m9wc   <none>           <none>
+
+NAME                              TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/quant-feature-fetch-api   ClusterIP   10.30.10.74   <none>        8000/TCP   6m47s   app=quant-feature-fetch-api
+NAME                                            READY   STATUS    RESTARTS   AGE     IP          NODE                                               NOMINATED NODE   READINESS GATES
+pod/ingress-nginx-controller-5fd796cccd-tn8kf   1/1     Running   0          2m38s   10.20.1.7   gke-quant-edai-gke-quant-spot-pool-b8cdfa8d-m9wc   <none>           <none>
+
+NAME                                         TYPE           CLUSTER-IP    EXTERNAL-IP     PORT(S)                      AGE     SELECTOR
+service/ingress-nginx-controller             LoadBalancer   10.30.3.160   34.177.109.93   80:31673/TCP,443:32253/TCP   2m39s   app.kubernetes.io/component=controller,app.kubernetes.io/instance=ingress-nginx,app.kubernetes.io/name=ingress-nginx
+service/ingress-nginx-controller-admission   ClusterIP      10.30.5.98    <none>          443/TCP                      2m39s   app.kubernetes.io/component=controller,app.kubernetes.io/instance=ingress-nginx,app.kubernetes.io/name=ingress-nginx

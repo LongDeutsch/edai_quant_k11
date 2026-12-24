@@ -1,0 +1,117 @@
+name: CI — MCP Server, Chatbot UI & Container Security
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/quant_edai/mcp_server/**"
+      - "src/quant_edai/llm/**"
+      - "src/quant_edai/serving/dashboard/chatbot_app.py"
+      - "src/quant_edai/serving/api_feature_fetch.py"
+      - "configs/llm/**"
+      - "infra/docker/Dockerfile.serving"
+      - "infra/docker/Dockerfile.dashboard"
+      - "tests/unit/test_chatbot_app.py"
+      - ".github/workflows/ci-mcp-agent.yml"
+  pull_request:
+    paths:
+      - "src/quant_edai/mcp_server/**"
+      - "src/quant_edai/llm/**"
+      - "src/quant_edai/serving/dashboard/chatbot_app.py"
+      - "src/quant_edai/serving/api_feature_fetch.py"
+      - "configs/llm/**"
+      - "infra/docker/Dockerfile.serving"
+      - "infra/docker/Dockerfile.dashboard"
+      - "tests/unit/test_chatbot_app.py"
+      - ".github/workflows/ci-mcp-agent.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mcp-unit-and-contract-checks:
+    name: MCP 3-Tool Contract, Chatbot UI & Secret Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" mcp fastapi httpx redis streamlit requests
+
+      - name: Verify MCP Server 3 tools registration & llm.agents package
+        env:
+          PYTHONPATH: src
+        run: |
+          python - <<'PY'
+          import asyncio
+          import quant_edai.llm.agents as llm_agents
+          from quant_edai.mcp_server.server import create_mcp_server
+
+          server = create_mcp_server()
+          tools = asyncio.run(server.list_tools())
+          names = sorted(t.name for t in tools)
+          expected = [
+              "fetch_ticker_quant_features",
+              "predict_ticker_direction",
+              "search_filing_chunks",
+          ]
+          assert names == expected, f"Expected {expected}, got {names}"
+          print(f"[OK] MCP tools verified: {names}")
+          print(f"[OK] llm.agents package exports: {llm_agents.__all__}")
+          PY
+
+      - name: Run Chatbot UI & Research Agent contract tests
+        env:
+          PYTHONPATH: src
+        run: |
+          pytest tests/unit/test_chatbot_app.py tests/unit/test_research_agent_contracts.py -v
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  container-build-and-trivy:
+    name: Build Serving & Dashboard Images + Trivy Vulnerability Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Feature API image (Dockerfile.serving)
+        run: |
+          docker build -f infra/docker/Dockerfile.serving -t quant-edai/feature-api:ci .
+
+      - name: Trivy scan Feature API image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: "quant-edai/feature-api:ci"
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Build Chatbot UI image (Dockerfile.dashboard)
+        run: |
+          docker build -f infra/docker/Dockerfile.dashboard -t quant-edai/chatbot-ui:ci .
+
+      - name: Trivy scan Chatbot UI image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: "quant-edai/chatbot-ui:ci"
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          exit-code: "0"

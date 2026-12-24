@@ -179,4 +179,5 @@ make feast-stream-consumer                                        # Kafka market
 - [Quant Alpha & Paper Trading](docs/PAPER_TRADING_SIMULATION.md)
 - [Verification & Testing Guide](docs/VERIFICATION_AND_TESTING.md)
 - [GCP Infrastructure as Code (Terraform + Ansible)](docs/IAC_GCP_ARCHITECTURE.md)
+- [LLM Serving & Cloud Deployment Runbook](docs/LLM_SERVING_RUNBOOK.md)
 - [Rubric Verification Scorecard](docs/plan/RUBRIC_TRACKER.md)

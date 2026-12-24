@@ -1,0 +1,30 @@
+=== Timestamp: 2026-12-24T09:04:30Z ===
+=== Vault Namespace Pods ===
+NAME                                        READY   STATUS    RESTARTS   AGE   IP           NODE                                               NOMINATED NODE   READINESS GATES
+pod/vault-0                                 1/1     Running   0          67s   10.20.0.18   gke-quant-edai-gke-quant-spot-pool-2559f994-k3bk   <none>           <none>
+pod/vault-agent-injector-59cf7695fd-sq7dn   1/1     Running   0          67s   10.20.0.17   gke-quant-edai-gke-quant-spot-pool-2559f994-k3bk   <none>           <none>
+
+NAME                               TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)             AGE   SELECTOR
+service/vault                      ClusterIP   10.30.10.51    <none>        8200/TCP,8201/TCP   67s   app.kubernetes.io/instance=vault,app.kubernetes.io/name=vault,component=server
+service/vault-agent-injector-svc   ClusterIP   10.30.15.178   <none>        443/TCP             67s   app.kubernetes.io/instance=vault,app.kubernetes.io/name=vault-agent-injector,component=webhook
+service/vault-internal             ClusterIP   None           <none>        8200/TCP,8201/TCP   67s   app.kubernetes.io/instance=vault,app.kubernetes.io/name=vault,component=server
+
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/data-vault-0   Bound    pvc-eec0d3ef-6277-46b1-8161-a16880213a08   1Gi        RWO            standard-rwo   <unset>                 67s   Filesystem
+
+=== Feature API Vault Injection Proof (redacted) ===
+export FEATURE_API_KEY_SET=true
+export REDIS_URL_SET=true
+=== AgentGateway Vault Agent Init Log (distroless-safe proof) ===
+2026-12-24T09:04:19.277Z [INFO]  agent: (runner) rendered "(dynamic)" => "/vault/secrets/agentgateway.env"
+
+=== Chatbot UI Vault Injection Proof (redacted lengths) ===
+GATEWAY_KEY_LEN=48
+FEATURE_KEY_LEN=32
+=== Verify NO VAULT_TOKEN / root token in any app pod spec ===
+[OK] No VAULT_TOKEN in kserve-inference/quant-feature-fetch-api
+[OK] No VAULT_TOKEN in quant-system/agentgateway
+[OK] No VAULT_TOKEN in quant-system/quant-chatbot-ui
+
+=== Least-Privilege Negative Test: chatbot-ui-sa MUST be denied reading agentgateway secret ===
+[OK] chatbot-ui-role correctly DENIED (403 permission denied) from reading secret/quant-edai/agentgateway

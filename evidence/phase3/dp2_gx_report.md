@@ -1,5 +1,5 @@
 # Great Expectations Data Docs: suite_gold_market_data
-> Evaluated at: `2026-12-20T09:03:56.437286+00:00` | Status: **PASSED**
+> Evaluated at: `2026-12-21T14:49:48.089081+00:00` | Status: **PASSED**
 
 - **Evaluated Records**: 2
 - **Scorecard**: 6 / 6 expectations (100.0%)

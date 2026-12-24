@@ -1,0 +1,19 @@
+{
+  "stage": "stage2_hashicorp_vault_gke",
+  "timestamp_utc": "2026-12-24T09:04:36.654020+00:00",
+  "vault_mode": "standalone_non_dev",
+  "auth_method": "kubernetes",
+  "policies": [
+    "feature-api-read",
+    "agentgateway-read",
+    "chatbot-ui-read"
+  ],
+  "injected_workloads": [
+    "kserve-inference/quant-feature-fetch-api",
+    "quant-system/agentgateway",
+    "quant-system/quant-chatbot-ui"
+  ],
+  "no_root_token_in_app_pods": true,
+  "least_privilege_cross_read_denied": true,
+  "live_verified": true
+}

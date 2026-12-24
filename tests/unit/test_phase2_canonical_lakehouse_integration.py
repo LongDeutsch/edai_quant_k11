@@ -17,11 +17,19 @@ from quant_edai.serving.clickhouse_sync import ClickHouseSyncManager, align_to_s
 CANONICAL_DIR = Path("/tmp/lakehouse_source/runs/ds_canonical_4y_pilot")
 
 
+def _has_parquet_files(path: Path) -> bool:
+    return path.exists() and any(path.rglob("*.parquet"))
+
+
 @pytest.fixture(scope="module")
 def canonical_pilot_dir():
-    """Verifies that ds_canonical_4y_pilot exists; if not, skips tests."""
-    if not CANONICAL_DIR.exists():
-        pytest.skip(f"Canonical pilot directory {CANONICAL_DIR} does not exist. Run Phase 1 generator first.")
+    """Verifies that ds_canonical_4y_pilot exists with actual parquet data; otherwise skips."""
+    raw_ticks_dir = CANONICAL_DIR / "raw_market_ticks"
+    if not _has_parquet_files(raw_ticks_dir):
+        pytest.skip(
+            f"Canonical pilot parquet data missing under {raw_ticks_dir}. "
+            "Run Phase 1 canonical pilot generator first."
+        )
     return CANONICAL_DIR
 
 

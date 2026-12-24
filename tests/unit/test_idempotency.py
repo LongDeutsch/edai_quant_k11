@@ -139,6 +139,9 @@ def test_feature_fetch_api_idempotency(monkeypatch: pytest.MonkeyPatch, raw_tick
     mgr = MagicMock()
     mgr.get_online_features.return_value = {"records": [record]}
     monkeypatch.setattr(api_feature_fetch, "manager", mgr)
+    # This test checks response idempotency. Keep it independent of a
+    # FEATURE_API_KEY that another test or local .env may have loaded.
+    monkeypatch.delenv("FEATURE_API_KEY", raising=False)
     client = TestClient(api_feature_fetch.app)
 
     resp_raw = client.get(f"/v1/features/{raw_ticker}")
@@ -160,20 +163,30 @@ def test_feature_fetch_api_idempotency(monkeypatch: pytest.MonkeyPatch, raw_tick
 
 _CHAMPION_PATH = Path("models/champion_model.joblib")
 _SCALER_PATH = Path("models/scaler.joblib")
-_BUNDLE = joblib.load(_CHAMPION_PATH) if _CHAMPION_PATH.exists() else None
-if isinstance(_BUNDLE, dict):
-    _LOADED_MODEL = _BUNDLE.get("model")
-    _LOADED_SCALER = _BUNDLE.get("scaler") or (joblib.load(_SCALER_PATH) if _SCALER_PATH.exists() else None)
-    _FEATURE_NAMES = _BUNDLE.get("features")
-else:
-    _LOADED_MODEL = _BUNDLE
-    _LOADED_SCALER = joblib.load(_SCALER_PATH) if _SCALER_PATH.exists() else None
-    _FEATURE_NAMES = None
+_MODEL_CACHE: Dict[str, Any] = {}
+
+
+def _load_champion_bundle():
+    """Lazy-load LightGBM champion model & scaler on demand (never at pytest collection time)."""
+    if "loaded" not in _MODEL_CACHE:
+        bundle = joblib.load(_CHAMPION_PATH) if _CHAMPION_PATH.exists() else None
+        if isinstance(bundle, dict):
+            model = bundle.get("model")
+            scaler = bundle.get("scaler") or (
+                joblib.load(_SCALER_PATH) if _SCALER_PATH.exists() else None
+            )
+            feature_names = bundle.get("features")
+        else:
+            model = bundle
+            scaler = joblib.load(_SCALER_PATH) if _SCALER_PATH.exists() else None
+            feature_names = None
+        _MODEL_CACHE["loaded"] = (model, scaler, feature_names)
+    return _MODEL_CACHE["loaded"]
 
 
 @pytest.mark.skipif(
-    _LOADED_MODEL is None or _LOADED_SCALER is None,
-    reason="Trained champion_model.joblib / scaler.joblib not found in models/",
+    not _CHAMPION_PATH.exists(),
+    reason="Trained champion_model.joblib not found in models/",
 )
 @settings(max_examples=40, deadline=None)
 @given(
@@ -187,18 +200,22 @@ def test_trained_model_prediction_idempotency(features: List[float]):
     """Model inference on the same 10-feature vector must produce identical probabilities across runs."""
     import pandas as pd
 
-    if _FEATURE_NAMES and len(_FEATURE_NAMES) == len(features):
-        x_in = pd.DataFrame([features], columns=_FEATURE_NAMES)
-        x_in_copy = pd.DataFrame([list(features)], columns=_FEATURE_NAMES)
+    loaded_model, loaded_scaler, feature_names = _load_champion_bundle()
+    if loaded_model is None or loaded_scaler is None:
+        pytest.skip("Trained champion_model.joblib / scaler.joblib could not be loaded")
+
+    if feature_names and len(feature_names) == len(features):
+        x_in = pd.DataFrame([features], columns=feature_names)
+        x_in_copy = pd.DataFrame([list(features)], columns=feature_names)
     else:
         x_in = np.asarray([features], dtype=float)
         x_in_copy = x_in.copy()
 
-    x_scaled = _LOADED_SCALER.transform(x_in)
+    x_scaled = loaded_scaler.transform(x_in)
 
-    p1 = _LOADED_MODEL.predict_proba(x_scaled)
-    p2 = _LOADED_MODEL.predict_proba(x_scaled)
-    p3 = _LOADED_MODEL.predict_proba(_LOADED_SCALER.transform(x_in_copy))
+    p1 = loaded_model.predict_proba(x_scaled)
+    p2 = loaded_model.predict_proba(x_scaled)
+    p3 = loaded_model.predict_proba(loaded_scaler.transform(x_in_copy))
 
     assert np.array_equal(p1, p2)
     assert np.array_equal(p1, p3)

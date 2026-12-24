@@ -218,13 +218,23 @@ def test_deterministic_ids_and_idempotency(chunker):
         assert c1["word_count"] == c2["word_count"]
 
 
-def test_medallion_pipeline_e2e_traceability():
+def test_medallion_pipeline_e2e_traceability(tmp_path: Path, embedder: BGEEmbedder):
     """Test full pipeline execution, parquet schema, and Gold-to-Manifest traceability."""
     import pandas as pd
 
-    bronze_p = Path("/tmp/lakehouse_source/bronze/raw_sec_filing_sections.parquet")
-    silver_p = Path("/tmp/lakehouse_source/silver/stg_filing_sections.parquet")
-    gold_p = Path("/tmp/lakehouse_source/gold/feat_document_chunks.parquet")
+    lakehouse_dir = tmp_path / "lakehouse"
+    evidence_dir = tmp_path / "evidence"
+    pipeline = RAGMedallionPipeline(
+        out_lakehouse_dir=lakehouse_dir,
+        evidence_dir=evidence_dir,
+        embedder=embedder,
+    )
+    summary = pipeline.execute_pipeline(sync_iceberg=False)
+    assert summary.status == "SUCCESS"
+
+    bronze_p = lakehouse_dir / "bronze" / "raw_sec_filing_sections.parquet"
+    silver_p = lakehouse_dir / "silver" / "stg_filing_sections.parquet"
+    gold_p = lakehouse_dir / "gold" / "feat_document_chunks.parquet"
 
     assert bronze_p.exists()
     assert silver_p.exists()

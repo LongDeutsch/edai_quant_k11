@@ -1,0 +1,65 @@
+name: CI — Infrastructure as Code (Terraform + Ansible)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/terraform/**"
+      - "infra/ansible/**"
+      - "infra/k8s/gke/**"
+      - "infra/iac/**"
+      - "make/10_iac.mk"
+      - ".github/workflows/ci-iac.yml"
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - "infra/ansible/**"
+      - "infra/k8s/gke/**"
+      - "infra/iac/**"
+      - "make/10_iac.mk"
+      - ".github/workflows/ci-iac.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  iac-validate:
+    name: Terraform Validate, Ansible Syntax, Shell Check & Gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform fmt & validate (offline)
+        run: |
+          terraform -chdir=infra/terraform fmt -check -recursive
+          terraform -chdir=infra/terraform/environments/prod init -backend=false -input=false
+          terraform -chdir=infra/terraform/environments/prod validate
+
+      - name: Install Ansible & check playbook syntax
+        run: |
+          python -m pip install --upgrade pip
+          pip install ansible-core
+          cd infra/ansible
+          ansible-playbook -i localhost, --syntax-check playbooks/site.yml
+          ansible-playbook -i localhost, --syntax-check playbooks/healthcheck.yml
+
+      - name: Verify shell scripts syntax
+        run: |
+          for s in infra/iac/*.sh; do
+            bash -n "$s"
+          done
+          echo "[OK] All infra/iac/*.sh syntax checks passed."
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

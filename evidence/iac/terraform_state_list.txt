@@ -1,10 +1,12 @@
 module.artifact_registry.google_artifact_registry_repository.docker_repo
 module.compute_vm.google_artifact_registry_repository_iam_member.ar_reader
+module.compute_vm.google_compute_disk_resource_policy_attachment.vm_boot_snapshot[0]
 module.compute_vm.google_compute_instance.app_vm
+module.compute_vm.google_compute_resource_policy.daily_snapshot[0]
 module.compute_vm.google_project_iam_member.log_writer
 module.compute_vm.google_project_iam_member.metric_writer
 module.compute_vm.google_service_account.vm_sa
-module.compute_vm.google_storage_bucket_iam_member.lakehouse_admin
+module.compute_vm.google_storage_bucket_iam_member.lakehouse_viewer
 module.gke[0].google_artifact_registry_repository_iam_member.gke_ar_reader
 module.gke[0].google_container_cluster.primary
 module.gke[0].google_container_node_pool.spot_pool
@@ -13,8 +15,9 @@ module.gke[0].google_project_iam_member.gke_metric_writer
 module.gke[0].google_project_iam_member.gke_monitoring_viewer
 module.gke[0].google_service_account.gke_sa
 module.network.google_compute_firewall.allow_fastapi
+module.network.google_compute_firewall.allow_internal_icmp
+module.network.google_compute_firewall.allow_internal_ollama
 module.network.google_compute_firewall.allow_internal_redis
-module.network.google_compute_firewall.allow_internal_vpc
 module.network.google_compute_firewall.allow_ssh
 module.network.google_compute_network.vpc
 module.network.google_compute_subnetwork.primary

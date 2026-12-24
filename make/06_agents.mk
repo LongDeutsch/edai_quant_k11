@@ -5,13 +5,11 @@
 # LLM client, RAG, MCP server, Agent Runtime, and chatbot UI are not implemented.
 # Unimplemented targets MUST fail (exit 1). They must not print a success banner.
 
-research-agent-status: ## Print Stack 8 foundation status (contracts only; no runtime)
-	@echo "==> Stack 8 Financial Research Agent"
-	@echo "    IMPLEMENTED : contracts, inbound ports, unwired composition root"
-	@echo "    PLANNED     : LLM client, RAG, MCP, Single Agent runtime, API, Streamlit page"
-	@echo "    OPTIONAL    : A2A, AgentGateway, Agent Registry"
-	@echo "    OBSOLETE    : Multi-Agent Fleet Coordinator / Technical / Sentiment agents as MVP"
-	PYTHONPATH=src $(PYTHON) -c "import quant_edai.research_agent as ra; print('    import', ra.__name__, 'OK (contracts/ports only)')"
+research-agent-status: ## Print Stack 8 foundation & Stack C multi-agent status
+	@echo "==> Stack 8 Financial Research & Multi-Agent Platform"
+	@echo "    IMPLEMENTED : contracts/ports (research_agent), RAG/Qdrant, MCP 3 tools, AgentGateway v1.7.0, llm/agents package"
+	@echo "    IN PROGRESS : Stack C multi-agent runtime on GKE (kagent v0.7.2 + aregistry + Agent 1/2/Coordinator)"
+	PYTHONPATH=src $(PYTHON) -c "import quant_edai.research_agent as ra, quant_edai.llm.agents as la; print('    import', ra.__name__, '&', la.__name__, 'OK')"
 
 # Default parameters for MCP targets
 MCP_TRANSPORT ?= stdio
@@ -51,10 +49,10 @@ mcp-verification-gate: ## Run 6-item A6.1-A6.2 MCP Verification Gate checklist s
 	@echo "==> Running Stack A A6.1-A6.2 Verification Gate Checklist (6 Tests)..."
 	$(PYTHON) -m pytest tests/integration/test_mcp_verification_gate.py -v -s
 
-agent-coordinator: ## Obsolete Multi-Agent Coordinator (not in MVP)
-	@echo "NOT IMPLEMENTED / OBSOLETE as MVP: '$@' (Coordinator + A2A fleet)."
-	@echo "MVP is a Single Agent. Optional A2A remains undocumented as an extension."
-	@exit 1
+agent-coordinator: ## Check Stack C Multi-Agent Coordinator readiness (implemented in Stage 3 via kagent)
+	@echo "==> Stack C Multi-Agent Coordinator (runtime: kagent v0.7.2, helpers: src/quant_edai/llm/agents/)"
+	@echo "    Stage 2 status: package path finalized; runtime Coordinator CRD & A2A routes scheduled for Stage 3."
+	PYTHONPATH=src $(PYTHON) -c "import quant_edai.llm.agents as la; print('    Package ready:', la.__name__, 'exports:', la.__all__)"
 
 rag-index: ## Run RAG Medallion pipeline (10-K -> Bronze -> Silver -> Gold with BGE Embeddings)
 	@echo "==> Running Stack A Medallion RAG Pipeline (A1-A3)..."

@@ -1,0 +1,78 @@
+name: CI — Streaming Features & Feature Store
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/quant_edai/serving/api_feature_fetch.py"
+      - "src/quant_edai/ml/feast/**"
+      - "src/quant_edai/ingestion/**"
+      - "configs/feast/**"
+      - "tests/unit/test_feast_stream_consumer.py"
+      - "tests/unit/test_intraday_vectorized_and_flink_redis.py"
+      - "tests/unit/test_feature_api_auth.py"
+      - "tests/unit/test_streaming_producer.py"
+      - "tests/unit/test_schema_registry_and_avro.py"
+      - "tests/unit/test_idempotency.py"
+      - ".github/workflows/ci-stream-features.yml"
+  pull_request:
+    paths:
+      - "src/quant_edai/serving/api_feature_fetch.py"
+      - "src/quant_edai/ml/feast/**"
+      - "src/quant_edai/ingestion/**"
+      - "configs/feast/**"
+      - "tests/unit/test_feast_stream_consumer.py"
+      - "tests/unit/test_intraday_vectorized_and_flink_redis.py"
+      - "tests/unit/test_feature_api_auth.py"
+      - "tests/unit/test_streaming_producer.py"
+      - "tests/unit/test_schema_registry_and_avro.py"
+      - "tests/unit/test_idempotency.py"
+      - ".github/workflows/ci-stream-features.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stream-feature-tests:
+    name: Kafka/Redis/Feast Consumer, Feature API & Schema Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,kafka]" redis fastapi httpx uvicorn scipy scikit-learn
+
+      - name: Verify clean unit test collection (no LightGBM import crash)
+        env:
+          PYTHONPATH: src
+        run: |
+          pytest tests/unit --collect-only -q
+
+      - name: Run streaming consumer, Feature API auth & schema tests
+        env:
+          PYTHONPATH: src
+        run: |
+          pytest \
+            tests/unit/test_feast_stream_consumer.py \
+            tests/unit/test_intraday_vectorized_and_flink_redis.py \
+            tests/unit/test_feature_api_auth.py \
+            tests/unit/test_streaming_producer.py \
+            tests/unit/test_schema_registry_and_avro.py \
+            -v
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -13,7 +13,7 @@ IAC_VAULT_PASS_DEFAULT := $(HOME)/iac-secrets/ansible-vault-pass
 
 .PHONY: tf-validate ansible-lint iac-check iac-refresh-admin-cidr iac-init iac-plan iac-apply \
         iac-push-image iac-push-dashboard iac-seed-gcs iac-inventory iac-deploy iac-verify \
-        iac-deploy-chatbot-gke iac-verify-chatbot iac-teardown-ingress \
+        iac-deploy-chatbot-gke iac-verify-chatbot iac-deploy-vault iac-teardown-ingress \
         iac-destroy iac-cleanup-check
 
 iac-refresh-admin-cidr: ## Detect local public IPv4 and refresh admin_cidr=/32 before deploy
@@ -214,6 +214,10 @@ iac-verify-chatbot: ## [Batch B] Refresh admin_cidr, then verify live GKE pods, 
 	bash infra/iac/refresh-admin-cidr.sh --sync-cloud
 	@echo "==> [Batch B] Running live Chatbot / Gateway / Ingress verification..."
 	bash infra/iac/verify-batch-b.sh --live
+
+iac-deploy-vault: ## [Stage 2] Deploy HashiCorp Vault (standalone + K8s Auth + Agent Injector) on GKE Cloud-B
+	@echo "==> [Stage 2] Deploying HashiCorp Vault & injecting runtime secrets on GKE..."
+	bash infra/iac/deploy-vault-gke.sh
 
 iac-teardown-ingress: ## [Batch B] Remove NGINX Ingress & GCP Load Balancer BEFORE running make iac-destroy
 	@bash infra/iac/teardown-ingress-gke.sh

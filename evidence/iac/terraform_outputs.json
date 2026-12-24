@@ -1,4 +1,9 @@
 {
+  "admin_cidr": {
+    "sensitive": false,
+    "type": "string",
+    "value": "42.119.193.75/32"
+  },
   "artifact_repo_url": {
     "sensitive": false,
     "type": "string",
@@ -9,6 +14,11 @@
     "type": "string",
     "value": "quant-edai-gke"
   },
+  "gke_cluster_zone": {
+    "sensitive": false,
+    "type": "string",
+    "value": "asia-southeast1-b"
+  },
   "gke_get_credentials_cmd": {
     "sensitive": false,
     "type": "string",
@@ -18,6 +28,11 @@
     "sensitive": false,
     "type": "string",
     "value": "my-k8s-lab-2026-516613-quant-lakehouse"
+  },
+  "project_id": {
+    "sensitive": false,
+    "type": "string",
+    "value": "my-k8s-lab-2026-516613"
   },
   "ssh_user": {
     "sensitive": false,
@@ -32,12 +47,12 @@
   "vm_external_ip": {
     "sensitive": false,
     "type": "string",
-    "value": "136.85.44.211"
+    "value": "34.177.109.93"
   },
   "vm_internal_ip": {
     "sensitive": false,
     "type": "string",
-    "value": "10.10.0.13"
+    "value": "10.10.0.2"
   },
   "vm_service_account": {
     "sensitive": false,

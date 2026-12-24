@@ -1,0 +1,50 @@
+=== Timestamp: 2026-12-21T15:20:12Z ===
+=== kubectl get pods -A ===
+NAMESPACE          NAME                                                          READY   STATUS    RESTARTS   AGE     IP           NODE                                               NOMINATED NODE   READINESS GATES
+gke-managed-cim    kube-state-metrics-0                                          2/2     Running   0          64m     10.20.0.10   gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+gmp-system         collector-gq2nz                                               2/2     Running   0          62m     10.20.0.13   gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+gmp-system         collector-ztvsz                                               2/2     Running   0          5m58s   10.20.1.4    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+gmp-system         gmp-operator-7f78f456dc-ksqv7                                 1/1     Running   0          65m     10.20.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+ingress-nginx      ingress-nginx-controller-5fd796cccd-tvxrt                     1/1     Running   0          4m5s    10.20.1.7    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kserve-inference   quant-feature-fetch-api-56ddfbd95d-lgmnn                      1/1     Running   0          8m17s   10.20.0.14   gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        event-exporter-gke-5f887cd5cb-pfm7h                           2/2     Running   0          66m     10.20.0.4    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        filestore-lock-release-controller-644894d7fd-zj8jf            2/2     Running   0          65m     10.20.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        filestore-node-dg545                                          4/4     Running   0          5m58s   10.10.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        filestore-node-q7q94                                          4/4     Running   0          62m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        fluentbit-gke-59xwv                                           3/3     Running   0          5m58s   10.10.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        fluentbit-gke-7xj92                                           3/3     Running   0          62m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        gke-metadata-server-p4f4c                                     1/1     Running   0          62m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        gke-metadata-server-qrx4f                                     1/1     Running   0          5m58s   10.10.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        gke-metrics-agent-9w7gh                                       3/3     Running   0          62m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        gke-metrics-agent-n585b                                       3/3     Running   0          5m58s   10.10.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        konnectivity-agent-5778f6b6dd-6xj65                           2/2     Running   0          65m     10.20.0.3    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        konnectivity-agent-5778f6b6dd-cx5cs                           2/2     Running   0          5m49s   10.20.1.3    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        konnectivity-agent-autoscaler-57589595d8-cqz72                1/1     Running   0          65m     10.20.0.9    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        kube-dns-78d7d55885-p55m7                                     2/2     Running   0          5m49s   10.20.1.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        kube-dns-78d7d55885-x8bvb                                     2/2     Running   0          65m     10.20.0.12   gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        kube-dns-autoscaler-76c94c46f9-gfnrn                          1/1     Running   0          65m     10.20.0.7    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        kube-proxy-gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   1/1     Running   0          5m58s   10.10.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        kube-proxy-gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   1/1     Running   0          62m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        l7-default-backend-6fdfb696bb-skg25                           1/1     Running   0          65m     10.20.0.2    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        metrics-server-v1.36.0-85d99cbc96-hqw6p                       1/1     Running   0          65m     10.20.0.8    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        netd-8flfq                                                    3/3     Running   0          5m58s   10.10.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        netd-fvlgc                                                    3/3     Running   0          62m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        node-local-dns-mglvc                                          2/2     Running   0          5m58s   10.10.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+kube-system        node-local-dns-w2fq9                                          2/2     Running   0          62m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        pdcsi-node-chjdt                                              3/3     Running   0          62m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+kube-system        pdcsi-node-qxmqx                                              3/3     Running   0          5m58s   10.10.0.6    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+quant-system       agentgateway-cdd5988f-9rlzx                                   1/1     Running   0          7m37s   10.20.0.15   gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-8d2s   <none>           <none>
+quant-system       quant-chatbot-ui-56984cd46d-mb9xn                             1/1     Running   0          7m3s    10.20.1.2    gke-quant-edai-gke-quant-spot-pool-6fa7fa7c-44sx   <none>           <none>
+
+=== kubectl -n quant-system get svc,ingress ===
+NAME                       TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/agentgateway       ClusterIP   10.30.3.56     <none>        3000/TCP   7m37s   app=agentgateway
+service/quant-chatbot-ui   ClusterIP   10.30.15.101   <none>        8501/TCP   7m3s    app=quant-chatbot-ui
+
+NAME                                              CLASS   HOSTS                           ADDRESS          PORTS     AGE
+ingress.networking.k8s.io/quant-chatbot-ingress   nginx   quant.35.240.216.122.sslip.io   35.240.216.122   80, 443   3m9s
+
+=== kubectl -n ingress-nginx get svc ===
+NAME                                 TYPE           CLUSTER-IP    EXTERNAL-IP      PORT(S)                      AGE    SELECTOR
+ingress-nginx-controller             LoadBalancer   10.30.9.242   35.240.216.122   80:32304/TCP,443:31485/TCP   4m6s   app.kubernetes.io/component=controller,app.kubernetes.io/instance=ingress-nginx,app.kubernetes.io/name=ingress-nginx
+ingress-nginx-controller-admission   ClusterIP      10.30.6.144   <none>           443/TCP                      4m6s   app.kubernetes.io/component=controller,app.kubernetes.io/instance=ingress-nginx,app.kubernetes.io/name=ingress-nginx

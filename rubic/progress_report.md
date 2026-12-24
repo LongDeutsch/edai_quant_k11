@@ -1,85 +1,213 @@
-# Báo Cáo Tiến Độ EDAI K11 (Rà Soát Thực Tế Từ Source Code & Live Evidence)
+# Báo Cáo Tiến Độ EDAI K11 (Rà Soát Thực Tế Từ Source Code & Evidence)
 
-- **Nguồn chuẩn đối chiếu:** [EDAI K11.xlsx](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/rubic/EDAI%20K11.xlsx) (`edai-1 (50%)` + `edai-2 (50%)` = 100% tổng điểm; sheet `rubic final-coursework` là mẫu MLOps song song, các hạng mục trùng đã được đối chiếu chung trong bảng).
-- **Ngày rà soát:** 2026-12-13 *(cập nhật sau khi hoàn tất xử lý 14 lỗi `curr_prob.md` và 10 hạng mục production-like hardening P0/P1/P2)*.
-- **Nguyên tắc đánh giá:** Kiểm tra trực tiếp source code, config, tests (`225/225 unit tests PASS, 0 failed, 0 skipped`), và evidence chạy thật trên Docker Compose + Kind `edai-cluster` — **không** lấy số liệu tự khai chưa kiểm chứng.
+- **Nguồn chuẩn đối chiếu:** `rubic/plan_iac.md`, `docs/plan/RUBRIC_TRACKER.md` (mapping `EDAI K11.xlsx`), `rubic/curr_prob.md`.
+- **Ngày rà soát:** 2026-12-21.
+- **Nguyên tắc đánh giá:** Kiểm tra trực tiếp source, config, Makefile, evidence trên đĩa. Không cộng điểm rubric khi chỉ có code mà thiếu log/live proof. Phiên này **không** chạy lại GCP live (`gcloud`/`kubectl`); trạng thái cloud hiện tại chỉ suy ra từ file evidence và `terraform.tfvars` local.
+- **Commit gần nhất:** `b1305b8` (2026-12-21) — *feat: add IaC GCP deployment, chatbot serving, and security hardening*. Working tree `main` sạch, khớp `origin/main`.
 
 ---
 
 ## 1. Tổng Quan Tiến Độ Nhanh
 
-| Module | Trọng số | Hoàn thành vững (Code + Live Evidence) | Xong một phần (Còn giới hạn nhỏ) | Chưa triển khai | Ước tính điểm thực tế hiện tại | So với 2026-12-12 |
+| Module | Trọng số | Hoàn thành vững (Code + Live Evidence) | Xong một phần (Còn giới hạn) | Chưa triển khai | Ước tính điểm thực tế hiện tại | So với 2026-12-13 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **EDAI-1 (`edai-1`)** | 50% (100đ) | ~79 / 100đ | ~21 / 100đ | 0 / 100đ | **~93 – 96 / 100đ** *(46.5% – 48.0%)* | **+14 – 18đ** |
-| **EDAI-2 (`edai-2`)** | 50% (100đ) | ~38 / 100đ | ~3 / 100đ | ~59 / 100đ | **~42 – 44 / 100đ** *(21.0% – 22.0%)* | **+15 – 16đ** |
-| **TỔNG CỘNG** | **100%** | **~117 / 200đ** | **~24 / 200đ** | **~59 / 200đ** | **~67.5% – 70.0% / 100%** | **+14.5 – 17.0%** |
+| **EDAI-1 (`edai-1`)** | 50% (100đ) | ~79 / 100đ | ~21 / 100đ | 0 / 100đ | **~93 – 96 / 100đ** *(46.5% – 48.0%)* | Không đổi |
+| **EDAI-2 (`edai-2`)** | 50% (100đ) | ~40 / 100đ | ~6 / 100đ | ~54 / 100đ | **~44 – 47 / 100đ** *(22.0% – 23.5%)* | **+2 – 3đ** |
+| **TỔNG CỘNG** | **100%** | **~119 / 200đ** | **~27 / 200đ** | **~54 / 200đ** | **~68.5% – 71.5% / 100%** | **+1.0 – 1.5%** |
 
 > **Tóm tắt ngắn gọn:**
-> - **EDAI-1 đã gần hoàn thiện tuyệt đối (~93–96%):** Toàn bộ lỗi tồn đọng trước đây (Docker benchmark hardcode, Iceberg compaction sim, DataHub emitter không gọi GMS, Flink DLQ lỗi 21,355/21,680, Airflow thiếu Variables/Connections/Pools, mật khẩu hardcode, thiếu UI screenshots) **đều đã được xử lý và kiểm chứng chạy thật**. Phần còn thiếu rất nhỏ chỉ là scale dữ liệu 100GB (giới hạn phần cứng laptop), ảnh chụp ERD từ tool ngoài, và ảnh Airflow đã đăng nhập vào DAG graph.
-> - **EDAI-2 đã xong vững toàn bộ tầng Data/MLOps/RAG/LLM nền (~33–35đ):** Đã hoàn tất **KFP v2 Standalone (4-step `SUCCEEDED`)** và **KServe Serverless (`model-inside-image`, Knative + Kourier 80/20 canary + rollback)** thật trên Kind, **Kafka → Redis (Lua monotonic) + Iceberg upsert**, **MLflow Model Registry** (binary + aliases + SHA-256 + Iceberg snapshot), **K8s readiness probe `200→503→200`**, **Stack A (RAG + Qdrant + MCP Server)** và **Stack B (Ollama + AgentGateway v1.7.0)**.
-> - **Phần tồn đọng lớn nhất (~59–65đ, tập trung hoàn toàn ở EDAI-2)** là **Stack C (Multi-Agent `kagent`, `aregistry`, MCP/A2A Gateway, Warm-up)**, **Testing nâng cao (`pytest-cov >90%`, EP/BVA, `mutmut`, `hypothesis`, `locust`)**, **CI/CD**, **NGINX Ingress**, **Observability**, **IaC**, **A/B Testing LLM/Agent**, và **HashiCorp Vault**.
+> - **EDAI-1 giữ nguyên mức gần hoàn thiện (~93–96%).** Source Data Platform không đổi so với lần rà 2026-12-13. Phần còn thiếu vẫn là scale ≥100GB, ảnh ERD tool ngoài, ảnh Airflow sau login.
+> - **EDAI-2 đã có thêm IaC thật:** Terraform 5 modules + Ansible 3 roles + Makefile `make/10_iac.mk`. Offline gate hôm nay PASS. Live evidence IaC trên đĩa vẫn là bản **2026-12-17**, trước Batch A/B, nên chỉ cộng chắc **+2đ IaC (M2-42/M2-43)** ở mức “đã có code + log live cũ + offline mới”.
+> - **Batch A (hardening) và Batch B (Gateway + Chatbot + NGINX) đã viết xong trong source**, `make iac-check` ngày 2026-12-21 báo Batch A `15/15` và Batch B `20/20` offline. **Chưa có** `evidence/iac/` cho Batch B live (HTTPS `401/200/429`, 4 pod Ready, chat AAPL).
+> - **Phần tồn đọng lớn nhất (~54đ, toàn bộ EDAI-2)** vẫn là Stack C: `kagent`, `aregistry`, MCP Helm `--atomic`, Agent 1/2/Coordinator, MCP/A2A Gateway, Warm-up, CI/CD, Observability, HashiCorp Vault, A/B LLM/Agent, và phần NGINX rubric còn lại (Grafana/Kibana/Jaeger/Registry UI).
 
 ---
 
-## 2. Chi Tiết Tiến Độ EDAI-1 (`edai-1 (50%)` — 100 điểm)
+## 2. Đối Chiếu `plan_iac.md` Với Source Hiện Tại
 
-| Nhóm | Đầu mục Rubric | Điểm | Trạng thái | Source Code & Bằng chứng Live | Điểm còn tồn đọng / lưu ý |
+### 2.1. Giai đoạn 0–5 (IaC nền)
+
+| Hạng mục plan | Trạng thái source | Evidence | Ghi chú |
+| :--- | :--- | :--- | :--- |
+| `.gitignore` chặn tfstate/tfvars/vault/inventory | **Xong** | `git check-ignore` xác nhận `terraform.tfvars`, `vault.yml`, `tfplan*` | `vault.yml` local đã mã hóa `$ANSIBLE_VAULT;1.1;AES256` |
+| 5 Terraform modules + `environments/prod` | **Xong** | `infra/terraform/modules/{network,storage,artifact_registry,compute_vm,gke}` | Có `backend.tf.example`, `versions.tf`, validation `admin_cidr` |
+| Ansible 3 roles + playbooks | **Xong** | `common_hardening`, `docker_install`, `quant_stack_deploy` | Dynamic inventory qua `render-gcp-inventory.sh` (plan ghi `generate-inventory.sh`; source dùng tên khác, chức năng tương đương) |
+| `Dockerfile.serving` sạch mock | **Xong** | `infra/docker/Dockerfile.serving` | Image Feature API, non-root |
+| `make/10_iac.mk` + cleanup script | **Xong** | Root `Makefile` include `10_iac.mk` | Có `tf-validate`, `ansible-lint`, `iac-check`, lifecycle apply/deploy/verify/destroy |
+| Manifest GKE Feature API | **Xong** | `infra/k8s/gke/feature_fetch_api_gke.yaml` | `ClusterIP`, immutable tag, `FEATURE_API_KEY` qua Secret |
+| `docs/IAC_GCP_ARCHITECTURE.md` | **Một phần** | File tồn tại | Mục 1–4 vẫn mô tả Spot VM / `objectAdmin` / disk 30GB; mục 7 đã thêm Batch B |
+| Live VM + GKE Feature API | **Có evidence cũ** | `vm_live_verify.json`, `gke_live_verify.txt`, `ansible_idempotency_run.log` ngày **2026-12-17** | `/health` + `/v1/features/AAPL` 200; Ansible lần 2 `changed=0`; GKE pod `1/1`. **Chưa** có 401, redis.conf, Non-Spot |
+| Offline hôm nay | **Xong** | `evidence/iac/phase5_offline_check.log` 2026-12-21 13:56 | `terraform validate` + Ansible syntax + Gitleaks staged + Batch A/B |
+| `phase5_evidence_summary.json` | **Lệch** | Cùng timestamp 2026-12-21, `mode=OFFLINE` | `vm_live_verified=false`, `gke_live_verified=false` dù file live 12-17 vẫn còn trên đĩa |
+
+### 2.2. Batch A — Hardening (A1–A6)
+
+| ID | Yêu cầu plan | Source | Offline 2026-12-21 | Live sau hardening |
+| :--- | :--- | :--- | :---: | :---: |
+| **A1** | Cài `google-cloud-cli` idempotent trên Ubuntu 22.04 | **Xong** trong `common_hardening` | PASS | Chưa có log VM mới |
+| **A2** | Khóa `:8000` về `admin_cidr` + `FEATURE_API_KEY` + miễn trừ `/health*` + caller 401/200 | **Xong** (`api_feature_fetch.py`, Terraform fallback, Ansible, Makefile, GKE YAML) | PASS | `vm_live_verify.json` 12-17 **không** có bước 401 |
+| **A3** | Lakehouse versioning, `objectViewer`, `pd-balanced` 40GB, snapshot, `spot_vm=false` | **Xong** trong modules + `tfvars.example` | PASS | `terraform_state_list.txt` 12-17 vẫn ghi `lakehouse_admin` và chưa có snapshot attachment |
+| **A4** | Xóa firewall `0-65535`, mở đúng cổng theo tag | **Xong** trong `modules/network/main.tf` | PASS | State list 12-17 vẫn còn `allow_internal_vpc` |
+| **A5** | GKE `REGULAR`, `master_authorized_networks`, deletion protection var | **Xong** | PASS | `gke_live_verify.txt` 12-17 vẫn là node `quant-spot-pool` |
+| **A6** | `redis.conf` 0600, urlencode, mem_limit, git SHA tag, SSH `accept-new` | **Xong** | PASS | Chưa có `docker inspect quant_redis` sau hardening |
+
+**Kết luận Batch A:** code và offline gate đã đủ. Cần **apply lại Terraform + `make iac-deploy` lần 2 + `make iac-verify`** rồi thu evidence mới. Evidence 12-17 không dùng để chứng minh Batch A.
+
+### 2.3. Batch B — Gateway + Chatbot UI + NGINX trên GKE
+
+| Hạng mục plan | Source | Offline | Live |
+| :--- | :--- | :---: | :---: |
+| Tách `LLM_ROUTE_NAME` / `LLM_UPSTREAM_MODEL`, giữ local `qwen2.5:7b` | **Xong** (`config.yaml`, compose, `.env.agentgateway.example`) | PASS | Local Stack B evidence cũ vẫn còn trong `evidence/stack_b/` |
+| `chatbot_app.py` độc lập, page 5 wrapper, không giữ `OPENAI_API_KEY` | **Xong** | PASS | Chưa có log GKE |
+| `Dockerfile.dashboard` non-root, chỉ copy chatbot | **Xong** | PASS | Chưa có image push log Batch B |
+| Manifest `agentgateway_gke.yaml`, `streamlit_ui_gke.yaml`, `ingress_chatbot_gke.yaml` | **Xong** | PASS | Chưa có `kubectl get pods -A` 4 pod |
+| Scripts deploy đúng thứ tự + fail-fast Non-Spot/`min_nodes>=1` | **Xong** | PASS | `terraform.tfvars` local hiện `enable_gke=true`, `gke_spot_nodes=false`, `gke_min_nodes=1` — sẵn sàng Batch B, nhưng phiên này không xác nhận cluster đang chạy |
+| Ingress TLS + Basic Auth + `limit-rps=30` + WebSocket 180s | **Xong** | PASS | Chưa có curl `401/429` hay screenshot HTTPS |
+| `verify-batch-b.sh --live`, teardown Ingress trước destroy, cleanup LB | **Xong** | PASS | Chưa có evidence live |
+| Unit test `tests/unit/test_chatbot_app.py` | **Xong** (7 test) | Có file | Phiên này không chạy lại pytest |
+
+**Kết luận Batch B:** implementation trong repo đã khớp plan. Điểm rubric NGINX **chưa cộng verified** vì thiếu live proof. Chatbot UI cũng **không thay** kagent Agent UI / `aregistry` UI của Stack C.
+
+### 2.4. Việc plan cố ý để sang Đợt C
+
+Các mục sau **chưa có trong source**, đúng như `plan_iac.md` mục 8: MCP Server trên GKE, Qdrant, `kagent`, embedding, `cert-manager`, Observability. `mcp_server/server.py` mặc định `stdio` (có thêm `sse` cổng `8005`). `adapters.py` vẫn default `RETRIEVAL_SERVICE_URL=http://localhost:8000` và **không gửi** `X-API-Key` — sẽ gãy nếu gọi Feature API đã bật `FEATURE_API_KEY`.
+
+---
+
+## 3. Chi Tiết Tiến Độ EDAI-1 (`edai-1` — 100 điểm)
+
+EDAI-1 không phải trọng tâm thay đổi từ 2026-12-13. Source và evidence phase 1–6 vẫn còn. Phiên này không chạy lại Spark/Flink/Airflow live.
+
+| Nhóm | Đầu mục Rubric | Điểm | Trạng thái | Source & bằng chứng | Tồn đọng |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| **Fundamentals** | Docker & Docker Compose | 2.0 | **Xong** | [docker-compose.yml](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/infra/docker-compose.yml), [01_infra.mk](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/make/01_infra.mk), [credential_rotation_audit.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/security/credential_rotation_audit.json) | Đã tách toàn bộ secret ra `.env`, rotate in-place + Gitleaks `0` leaks, gắn `mem_limit`/`cpus` & 5 Execution Profiles, xóa MinIO public `*` policy. |
-| **Fundamentals** | Optimize Dockerfile (multistage) | 3.0 | **Xong** | [Dockerfile.generator](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/infra/docker/Dockerfile.generator), [docker_benchmark.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/benchmark/docker_benchmark.py), [docker_benchmark.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/docker_benchmark.json) | Đã đo thật qua Docker CLI: **`3,181.66 MB (root)` → `709.66 MB (appuser)` (-77.7%)**. |
-| **Data Generator (Offline)** | Skew, Schema Evolution, Duplicates (~2%), Store MinIO | 8.0 (4×2) | **Một phần (gần xong)** | [data_generator.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/generator/data_generator.py), [faults_injector.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/generator/faults_injector.py), [s3_uploader.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/ingestion/s3_uploader.py) | Skew 80.01%, schema evolution, dup 2.00%, MinIO private buckets & scale-invariant OHLCV volume đều chuẩn; **chỉ còn giới hạn dung lượng** chạy ở pilot scale (~81.5k ticks) thay vì ≥100GB do giới hạn laptop cá nhân. |
-| **Data Generator (Online)** | Late arrivals + Streaming duplicates (~1.5%) | 4.0 (2×2) | **Xong** | [streaming_producer.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/generator/streaming_producer.py), [run_flink_regression.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/scripts/benchmarks/run_flink_regression.py) | Bơm late 5–10 phút (~5%) và duplicate (~1.5%) vào Kafka thật. |
-| **Spark Jobs** | Baseline, Skew (Salting+AQE), Schema Evolution, Dedup, Airflow | 13.0 | **Một phần (gần xong)** | [baseline_job.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/processing/spark/baseline_job.py), [skew_optimized.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/processing/spark/skew_optimized.py), [dedup_job.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/processing/spark/dedup_job.py), [04_spark_history.png](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/docs/screenshots/04_spark_history.png) | Code PySpark thật + Airflow `spark_pool=1` + đã có ảnh Spark History UI; benchmark skew mới chạy 51k dòng (`1.19x` speedup), chưa chạy tập nhiều GB để thấy straggler lớn. |
-| **Flink Jobs** | Baseline, Watermark, RocksDB Dedup, 1m Tumbling & 5m Hop | 10.0 | **Xong** | [pyflink_streaming_job.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/processing/flink/pyflink_streaming_job.py), [flink_live_regression_audit.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/phase2/flink_live_regression_audit.json), [03_flink_dashboard.png](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/docs/screenshots/03_flink_dashboard.png) | Đã chạy live tuần tự trên PyFlink thật (1,500 smoke → 21,680 corpus cũ: `469.8 ticks/s`, **`dlq=20/20` khớp tuyệt đối**, `8` checkpoints, `0` failed, `590/590` features vào Redis & Iceberg) + ảnh Flink UI. |
-| **Storage Opt** | Lakehouse compaction (`rewrite_data_files`) | 3.0 | **Xong** | [iceberg_compaction.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/processing/spark/iceberg_compaction.py), [iceberg_compaction_metrics.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/phase2/iceberg_compaction_metrics.json) | Đã chạy thật `CALL lakehouse.system.rewrite_data_files(...)` trên `lakehouse.gold.fact_daily_ohlcv` (`80,064` rows, `5,004` files, `execution_mode=LIVE`). |
-| **Storage Opt** | Data Warehouse indexing (ClickHouse) | 3.0 | **Xong** | [schema_quant.sql](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/sql/clickhouse/schema_quant.sql), [clickhouse_sync.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/serving/clickhouse_sync.py) | `ReplacingMergeTree`, `ORDER BY`, `PARTITION BY` + live sync tests. |
-| **Orchestration** | Airflow DP1, DP2, DP3 (Ingest + Validate stage) | 12.0 (6×2) | **Xong (lưu ý nhỏ)** | [airflow_config.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/orchestration/dags/airflow_config.py), [dag_dp1..dp4](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/orchestration/dags/dag_dp2_silver_gold.py), [01_airflow_dags.png](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/docs/screenshots/01_airflow_dags.png) | Đã có Airflow Variables/Connections, 3 Pools (`spark_pool=1`, `rag_embed_pool=1`, `serving_sync_pool=2`), `max_active_runs=1`, `0` import errors. *Lưu ý nhỏ:* `gx_runner.py` vẫn dùng engine Pandas nhẹ; ảnh `01_airflow_dags.png` nên chụp lại sau khi login để thấy rõ DAG Graph. |
-| **Data Governance** | DataHub Lineage & Validation cho DP1, DP2, DP3 | 12.0 (6×2) | **Xong** | [datahub_emitter.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/quality/datahub_emitter.py), [lineage_proof.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/phase3/lineage_proof.json), [02_datahub_lineage.png](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/docs/screenshots/02_datahub_lineage.png) | Đã gọi HTTP POST lên DataHub GMS thật (`11/11 aspects`, `gms_emitted=true`) kèm GX metadata & ảnh DataHub UI. |
-| **Schema Design** | Visualize zones, SCD2 Dim, `feat_` (`event_timestamp`, `created`), FK, Naming | 10.0 (5×2) | **Xong (lưu ý nhỏ)** | [03_create_gold_tables.sql](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/sql/iceberg/03_create_gold_tables.sql), [scd2_builder.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/processing/spark/scd2_builder.py), [STORAGE_AND_LAKEHOUSE.md](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/docs/STORAGE_AND_LAKEHOUSE.md) | Đủ DDL chuẩn prefix (kể cả `gold.feat_streaming_features_5m`), SCD2, Mermaid ERD. Nên chụp thêm 1 ảnh ERD từ DBeaver nếu reviewer yêu cầu ảnh tool ngoài. |
-| **Novel Ideas** | Idea 1 (Walk-Forward Backtester) + Idea 2 (Paper Trading) | 20.0 (2×10) | **Xong** | [backtester.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/quant/backtester.py), [paper_trading.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/quant/paper_trading.py), [backtest_summary.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/phase5/backtest_summary.json) | Đầy đủ ACID Postgres/SQLite ledger, live tests, Streamlit UI, đã đồng bộ số liệu thật trong `RUBRIC_TRACKER.md`. |
+| **Fundamentals** | Docker & Docker Compose | 2.0 | **Xong** | `infra/docker-compose.yml`, secret qua `.env`, Gitleaks | — |
+| **Fundamentals** | Optimize Dockerfile (multistage) | 3.0 | **Xong** | `Dockerfile.generator`, benchmark `3,181.66 MB → 709.66 MB` | — |
+| **Data Generator (Offline)** | Skew, Schema Evolution, Duplicates, MinIO | 8.0 | **Một phần (gần xong)** | `data_generator.py`, `faults_injector.py` | Pilot scale, chưa ≥100GB |
+| **Data Generator (Online)** | Late arrivals + streaming duplicates | 4.0 | **Xong** | `streaming_producer.py` | — |
+| **Spark Jobs** | Baseline, Skew, Schema Evolution, Dedup, Airflow | 13.0 | **Một phần (gần xong)** | PySpark jobs + Airflow `spark_pool` | Benchmark skew còn tập nhỏ |
+| **Flink Jobs** | Baseline, Watermark, RocksDB, windows | 10.0 | **Xong** | `pyflink_streaming_job.py`, live regression audit | — |
+| **Storage Opt** | Iceberg `rewrite_data_files` | 3.0 | **Xong** | `iceberg_compaction.py`, metrics LIVE | — |
+| **Storage Opt** | ClickHouse indexing | 3.0 | **Xong** | `schema_quant.sql` | — |
+| **Orchestration** | Airflow DP1–DP3 | 12.0 | **Xong (lưu ý nhỏ)** | DAGs + GX reports | Ảnh Airflow nên chụp lại sau login |
+| **Data Governance** | DataHub DP1–DP3 | 12.0 | **Xong** | `datahub_emitter.py`, lineage proof | — |
+| **Schema Design** | Zones, SCD2, `feat_`, FK, naming | 10.0 | **Xong (lưu ý nhỏ)** | DDL + `scd2_builder.py` | Ảnh ERD tool ngoài nếu reviewer đòi |
+| **Novel Ideas** | Backtester + Paper Trading | 20.0 | **Xong** | `backtester.py`, `paper_trading.py` | Sharpe âm là số liệu thật, không phải bug rubric |
 
 ---
 
-## 3. Chi Tiết Tiến Độ EDAI-2 (`edai-2 (50%)` — 100 điểm)
+## 4. Chi Tiết Tiến Độ EDAI-2 (`edai-2` — 100 điểm)
 
-| Nhóm | Đầu mục Rubric | Điểm | Trạng thái | Source Code & Bằng chứng Live | Điểm còn tồn đọng |
+| Nhóm | Đầu mục Rubric | Điểm | Trạng thái | Source & bằng chứng | Tồn đọng |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| **LLM Platform & Gateway** | Deploy LLM server + Custom model + AgentGateway + Benchmark | 7.0 (2+2+1+2) | **Xong** | [config.yaml](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/infra/agentgateway/config.yaml), [Modelfile.qwen2.5-7b-ctx8k](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/configs/llm/Modelfile.qwen2.5-7b-ctx8k), [b2_5_handoff_hardening.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/stack_b/b2_5_handoff_hardening.json) | Live Ollama Metal `qwen2.5:7b-ctx8k` + official `agentgateway:v1.7.0` + Bearer auth + paired cold/warm benchmark. |
-| **Global Model Config** | Global `ModelConfig` trỏ qua AgentGateway | 2.0 | **Một phần** | [model_config.yaml](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/configs/llm/model_config.yaml), [agentgateway_secret.yaml](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/configs/llm/agentgateway_secret.yaml) | Đã validate offline theo `kagent.dev/v1alpha2`, **chưa `kubectl apply`** cùng `kagent` lên Kind. |
-| **Agent Registry** | Deploy `aregistry` + UI có agent | 2.0 | **Chưa làm** | — | Chưa cài `agentregistry` Helm chart & publish agent lên UI. |
-| **RAG Pipeline** | Airflow RAG pipeline + DataHub Governance | 4.0 (2+2) | **Xong** | [dag_rag_10k_gold.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/orchestration/dags/dag_rag_10k_gold.py), [datahub_rag_lineage.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/rag/datahub_rag_lineage.py), [02_datahub_lineage.png](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/docs/screenshots/02_datahub_lineage.png) | 5/5 SEC 10-K, 733 chunks, 2x idempotent Airflow (`rag_embed_pool=1`), DataHub GMS 7/7 PASS. |
-| **Feature Store** | Airflow incremental materialize (Offline → Online) | 2.0 | **Xong** | [dag_feast_materialize.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/orchestration/dags/dag_feast_materialize.py), [feast_manager.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/ml/feast/feast_manager.py) | Redis thật mặc định, connection pooling, auto-reconnect, AOF durability đã test restart `quant_redis`. |
-| **Feature Store** | Stream jobs push vào OFFLINE & ONLINE store | 2.0 | **Xong** | [stream_feature_consumer.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/ml/feast/stream_feature_consumer.py), [test_stream_consumer_live_reliability.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/tests/integration/test_stream_consumer_live_reliability.py) | Micro-batch + Redis Lua monotonic guard + PyIceberg native upsert `gold.feat_streaming_features_5m` + DLQ + fail-closed (`2/2` live tests + 590 rows từ Flink). |
-| **ML Pipelines** | Kubeflow Pipelines 4 steps | 2.0 | **Xong** | [pipeline.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/ml/kfp/pipeline.py), [kfp_kind_live_run.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/phase4/kfp_kind_live_run.json), [06_kfp_pipeline_run.png](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/docs/screenshots/06_kfp_pipeline_run.png) | Đã chạy thật KFP v2 Standalone trên Kind `edai-cluster` (`Run ID: ab148dd8-...`, `SUCCEEDED`, 4 bước chạy trên dữ liệu Redis thật). |
-| **ML Pipelines** | MLflow versioning (model + data) & auto-tag `production` | 2.0 | **Xong** | [trainer.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/ml/trainer.py), [05_mlflow_registry.png](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/docs/screenshots/05_mlflow_registry.png) | Đã `mlflow.lightgbm.log_model` + signature + aliases `production`/`champion` + `training_data_sha256` + live `iceberg_snapshot_id`. |
-| **ML Inference** | KServe `model-inside-image` + pod thật | 2.0 | **Xong** | [Dockerfile.kserve](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/infra/docker/Dockerfile.kserve), [inference_service.yaml](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/infra/k8s/kserve/inference_service.yaml), [k8s_kserve_canary_rollback.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/phase4/k8s_kserve_canary_rollback.json) | Live KServe v0.15 Serverless (Knative + Kourier) trên Kind: `v1` 100%, `v2` canary `75/25` (100 req), rollback `20/20`. |
-| **Web API & Healthcheck** | FastAPI + Pydantic + Healthcheck + Async | 2.0 (1+1) | **Xong** | [api_feature_fetch.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/serving/api_feature_fetch.py), [k8s_probe_and_deadline_audit.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/phase4/k8s_probe_and_deadline_audit.json) | Live K8s readinessProbe `200 → 503 (NotReady) → 200 (Ready)` trên Kind + async `httpx.AsyncClient` deadline propagation `3/3` PASS. |
-| **MCP K8s & Agent 1** | Helm `--atomic` MCP tool + Agent 1 (autoscale, Sandbox, Registry) | 6.0 (2+2+1+1) | **Chưa làm** | *(Đã có MCP Server 3 tools ở [server.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/mcp_server/server.py))* | Chưa có Helm chart MCP `--atomic`, chưa deploy Agent 1 (`kagent`), HPA autoscale, Sandbox, publish Registry. |
-| **Agent 2** | Agent 2 (Online FS + ML Inference + RAG, autoscale, Sandbox, Registry) | 8.0 | **Chưa làm** | — | Chưa triển khai (thuộc Stack C). |
-| **MCP & A2A Gateway** | AgentGateway làm MCP Gateway + A2A Gateway kèm policy | 4.0 (2+2) | **Chưa làm** | — | AgentGateway mới proxy LLM (`/v1/chat/completions`), chưa có route MCP & A2A Gateway. |
-| **Coordinator & Warm-up** | Coordinator Agent (multi-replica, autoscale, Registry) + Warm-up | 6.0 (2+2+2) | **Chưa làm** | — | Chưa triển khai (thuộc Stack C). |
-| **Validation & Verification** | Coverage >90%, EP/BVA, Mutmut >80%, Hypothesis, Locust HTML | 9.0 (1+2+2+2+2) | **Xong** | [test_ep_bva.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/tests/unit/test_ep_bva.py), [test_idempotency.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/tests/unit/test_idempotency.py), [locustfile.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/tests/performance/locustfile.py), [mutmut_summary.txt](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/verification/mutmut_summary.txt), [locust_sla_report.html](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/verification/locust_sla_report.html) | **Đạt trọn 5/5 tiêu chí (+9đ):** Coverage **93.20% ≥ 90%** (`api_feature_fetch.py` 100%, `drift_api.py` 95%, `metrics.py` 88%), EP/BVA **58/58 PASS**, Hypothesis idempotency **5/5 PASS (230 examples)**, Mutmut **91/107 killed = 85.05% (> 80%)**, Locust live Redis **794 reqs, 0% fail, 134.46 req/s, p95 = 12ms**. |
-| **CI/CD** | CI/CD cho RAG, MCP/Agent 1 (Langfuse), Coordinator, Stream feature jobs | 8.0 (4×2) | **Chưa làm** | — | Chưa có `.github/workflows/` hoặc `Jenkinsfile` và chưa tích hợp Langfuse prompt management. |
-| **External Routing (NGINX)** | Hide Grafana/Kibana/Jaeger/Agent UI/Registry UI + Auth/Rate limit + HTTPS | 13.0 | **Chưa làm** | — | Chưa có NGINX Ingress Controller manifests, Basic Auth/Rate limit và TLS domain. |
-| **IaC** | Terraform (GKE/Cloud) + Ansible (roles) | 2.0 (1+1) | **Chưa làm** | — | Chưa có thư mục `infra/terraform/` và `infra/ansible/`. |
-| **Observability** | Web API metrics, Prom+Grafana, Logs, Traces, LLM telemetry (+PII), Agent telemetry | 8.0 | **Chưa làm (có metric cục bộ)** | `ServerMetrics` in-memory ở MCP, JSON benchmark ở Stack B | Chưa triển khai Prometheus, Grafana, Loki/Kibana, OpenTelemetry/Jaeger, và PII/safety metrics. |
-| **A/B Testing** | A/B test cho Agent (`ModelConfig`) + A/B test cho LLM versions | 2.0 (1+1) | **Chưa làm** | *(Đã có 80/20 canary cho KServe ML model, chưa có cho LLM/Agent)* | Chưa cấu hình traffic split A/B cho LLM & Agent + dashboard theo dõi. |
-| **Security** | Centralized Secret Management (HashiCorp Vault) | 1.0 | **Một phần nhỏ** | [secrets.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/common/secrets.py), [rotate_credentials.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/scripts/security/rotate_credentials.py), [gitleaks_history_report.json](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/evidence/security/gitleaks_history_report.json) | Đã xử lý sạch `.env` + in-place rotation + Gitleaks `0` leaks, nhưng **chưa triển khai HashiCorp Vault** theo yêu cầu rubric. |
-| **Repository Design** | `README.md` + `docs/` + Docstrings đúng chuẩn ô A2 | 2.0 | **Xong** | [README.md](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/README.md) (`11.1 KB`), `docs/screenshots/*.png` (7 ảnh) | Module docstrings **92/92 (100%)**, Class **116/130 (89.2%)**, Public func **459/585 (78.5%)**; đủ ToC, Repo Structure, Mermaid diagram và gallery ảnh UI. |
-| **Novel Ideas (EDAI-2)** | Idea 1 (Real-time Drift API) + Idea 2 (Multi-Tier Alpha Synthesis) | 4.0 (2+2) | **Xong** | [drift_api.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/ml/drift_api.py), [alpha_synthesis.py](file:///Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/quant/alpha_synthesis.py) | Đã sửa PSI tail-open `[-inf, +inf]`, `allow_synthetic_reference=False`, `async def`, `503` fail-closed. |
+| **LLM Platform & Gateway** | Deploy LLM + Custom model + AgentGateway + Benchmark | 7.0 | **Xong (local Stack B)** | Ollama `qwen2.5:7b-ctx8k` + `agentgateway:v1.7.0` | Batch B thêm route cloud `gpt-4o-mini` trên GKE nhưng **chưa live-verify**. Rubric local đã đủ; cloud là mở rộng vận hành |
+| **Global Model Config** | Global `ModelConfig` qua AgentGateway | 2.0 | **Một phần** | `configs/llm/model_config.yaml` (`kagent.dev/v1alpha2`) | Validate offline; **chưa** `kubectl apply` cùng `kagent` |
+| **Agent Registry** | Deploy `aregistry` + UI | 2.0 | **Chưa làm** | — | Chưa Helm `agentregistry` |
+| **RAG Pipeline** | Airflow RAG + DataHub | 4.0 | **Xong** | `dag_rag_10k_gold.py`, Qdrant, DataHub RAG | — |
+| **Feature Store** | Materialize + streaming push | 4.0 | **Xong** | Feast Redis + Kafka consumer | Cloud path GCS → Redis đã có trong Ansible, live Batch A chưa refresh |
+| **ML Pipelines** | KFP 4 steps + MLflow registry | 4.0 | **Xong** | Kind live run + MLflow aliases | — |
+| **ML Inference** | KServe `model-inside-image` | 2.0 | **Xong** | Kind Knative canary/rollback | GKE hiện chỉ chạy Feature API, chưa đưa KServe lên GCP |
+| **Web API & Healthcheck** | FastAPI + Async | 2.0 | **Xong** | `api_feature_fetch.py` + probe Kind | Đã thêm auth optional; health vẫn miễn trừ |
+| **MCP K8s & Agent 1** | Helm `--atomic` + Agent 1 | 6.0 | **Chưa làm** | MCP 3 tools local (`stdio`/`sse`) | Chưa Helm, chưa `kagent` |
+| **Agent 2** | Agent 2 + Sandbox + Registry | 8.0 | **Chưa làm** | — | Stack C |
+| **MCP & A2A Gateway** | AgentGateway MCP + A2A | 4.0 | **Chưa làm** | `config.yaml` chỉ có LLM routes | Chưa `mcp:` / `a2a:` |
+| **Coordinator & Warm-up** | Coordinator + Warm-up | 6.0 | **Chưa làm** | — | Stack C |
+| **Validation & Verification** | Coverage, EP/BVA, Mutmut, Hypothesis, Locust | 9.0 | **Xong trên evidence 12-13/14, cần chạy lại** | Coverage HTML **93%** (2026-12-14); Mutmut **85.05%**; Locust **134 req/s, p95=12ms, 0% fail** | Coverage/mutmut **trước** middleware `FEATURE_API_KEY`. Locustfile chưa gửi `X-API-Key`. Tracker M2-30 ghi `>300 req/s` trong khi evidence thật là `134 req/s` (p95 vẫn < 30ms). Phiên này `pytest --collect-only` bị segfault khi load LightGBM trong sandbox |
+| **CI/CD** | 4 pipeline CI/CD | 8.0 | **Chưa làm** | Không có `.github/workflows/` hay Jenkinsfile | Làm được ngay trên GitHub, không cần GKE |
+| **External Routing (NGINX)** | Ẩn UI + Auth/Rate limit + HTTPS | 13.0 | **Một phần (code Batch B, chưa live)** | `ingress_chatbot_gke.yaml` + Helm script | Chatbot HTTPS/Basic Auth/429 mới phủ một phần M2-38/40/41. Grafana/Kibana/Jaeger/Registry UI chưa có nên M2-35/36/37/39 vẫn 0 |
+| **IaC** | Terraform + Ansible roles | 2.0 | **Xong code + offline; live evidence cũ** | 5 modules, 3 roles, `make tf-validate` / `ansible-lint` | Refresh live sau Batch A để reviewer không bắt lỗi state 12-17 |
+| **Observability** | Metrics, Prom/Grafana, Logs, Traces, LLM/Agent telemetry | 8.0 | **Chưa làm** | Metric in-memory cục bộ | Feature API chưa có `/metrics` Prometheus |
+| **A/B Testing** | Agent + LLM versions | 2.0 | **Chưa làm** | KServe 80/20 đã có, chưa phải LLM/Agent | Plan để A/B `gpt-4.1-nano` sau khi `gpt-4o-mini` live ổn |
+| **Security** | HashiCorp Vault | 1.0 | **Một phần nhỏ** | `.env` + Ansible Vault + Gitleaks | Ansible Vault **không** thay HashiCorp Vault của rubric |
+| **Repository Design** | README + docs + docstring | 2.0 | **Xong (docs lệch)** | README đã link `docs/IAC_GCP_ARCHITECTURE.md` | `README.md` vẫn ghi Stack 8C gồm IaC là **Planned**. `RUBRIC_TRACKER.md` vẫn **16/100** Module 2. `IMPLEMENTATION_STATUS.md` và `domain/quant/03_llm_agent_platform.md` còn bản thiết kế cũ |
+| **Novel Ideas (EDAI-2)** | Drift API + Alpha Synthesis | 4.0 | **Xong** | `drift_api.py`, `alpha_synthesis.py` | — |
 
 ---
 
-## 4. Danh Sách Tồn Đọng & Thứ Tự Ưu Tiên Đề Xuất (Tối Đa Hóa Điểm EDAI-2)
+## 5. Lệch Tài Liệu Cần Biết Khi Nộp
 
-Nếu bạn muốn đẩy tiếp tổng điểm từ **~63–65%** lên **85–95%+**, thứ tự hiệu quả nhất là:
+| File | Đang ghi | Thực tế source 2026-12-21 |
+| :--- | :--- | :--- |
+| `rubic/progress_report.md` (bản 12-13) | IaC / NGINX / CI/CD đều chưa làm | IaC + Batch A/B code đã có |
+| `docs/plan/RUBRIC_TRACKER.md` | Module 2 verified **16.0 / 100**; M2-26..30 và M2-42/43 Unverified | Verification đã có evidence; IaC đã có code + offline + live cũ |
+| `README.md` | Stack 8C Planned gồm IaC | IaC không còn Planned |
+| `docs/IAC_GCP_ARCHITECTURE.md` mục 1–4 | Spot VM, objectAdmin, disk 30GB | Batch A đã đổi Standard VM, objectViewer, 40GB, snapshot |
+| `docs/plan/IMPLEMENTATION_STATUS.md` | Audit tháng 11 | Lỗi thời toàn bộ |
+| `domain/quant/03_llm_agent_platform.md` | “repository has no LLM server…” | Stack A/B local đã có |
+| `rubic/curr_prob.md` | 14 bug ngày 12-12, “chưa sửa” | Phần lớn P0/P1 đã xử lý ở các vòng sau; file này không còn là danh sách bug hiện tại |
+| `evidence/iac/terraform_state_list.txt` | `lakehouse_admin`, `allow_internal_vpc` | Source Terraform hiện tại đã đổi tên/quyền; evidence chưa thu lại |
 
-1. ~~**Ăn nhanh +9đ Verification (nhẹ máy, làm ngay trên local không cần thêm hạ tầng):**~~ **ĐÃ HOÀN TẤT (+9đ)**
-   - Coverage **93.20% ≥ 90%** (`make test-coverage`), EP/BVA (`tests/unit/test_ep_bva.py`), Hypothesis idempotency (`tests/unit/test_idempotency.py`), Mutmut **85.05% > 80%** (`make test-mutation`), và Locust HTML SLA (`make benchmark-load` → `evidence/verification/locust_sla_report.html`).
-2. **Đóng nốt +11đ CI/CD, IaC & Vault (nhẹ máy, ít tốn RAM):**
-   - Thêm `.github/workflows/` cho 4 pipeline CI/CD (`+8đ`, cần thêm Langfuse nếu muốn trọn điểm prompt management).
-   - Viết `infra/terraform/` (GKE/Cloud) + `infra/ansible/roles/` (`+2đ`) và cài HashiCorp Vault dev/Helm trên Kind (`+1đ`).
-3. **Triển khai Stack C trên Kind `edai-cluster` (+49đ — phần trọng tâm cuối cùng của EDAI-2):**
-   - Helm chart `--atomic` cho MCP Server (`+2đ`) + `kagent` + `ModelConfig` (`+2đ`) + `aregistry` (`+2đ`).
-   - Agent 1, Agent 2, Coordinator Agent + Sandbox + HPA + Warm-up (`+18đ`) + AgentGateway MCP/A2A routes (`+4đ`) + A/B Testing LLM/Agent (`+2đ`).
-   - Observability stack (Prometheus + Grafana + Loki + Jaeger/OTel + LLM/Agent telemetry, `+8đ`) + NGINX Ingress Controller ẩn UI & Basic Auth/Rate limit/HTTPS (`+13đ`).
+`terraform.tfvars` local (không commit) đang bật `enable_gke=true`. Nếu cluster/VM còn sống mà không demo, cần teardown để giữ ngân sách trial. Phiên rà soát này không gọi GCP nên **không kết luận** tài nguyên đang chạy hay đã xóa.
+
+---
+
+## 6. Hướng Triển Khai Tiếp Theo (Khớp Source Hiện Tại)
+
+Thứ tự dưới đây bám đúng dependency trong `plan_iac.md` và source đã có. Không nhảy sang Stack C khi Batch B chưa có live proof, và không nhồi MCP/Qdrant/`kagent` lên 1 node `e2-medium` 4GB.
+
+### Bước 0 — Đóng evidence, chưa viết thêm feature (0.5–1 ngày, có phí GCP ngắn)
+
+1. Offline lại: `make iac-check` và unit test hẹp `tests/unit/test_feature_api_auth.py tests/unit/test_chatbot_app.py`.
+2. Chạy lại coverage gate + mutmut **sau** middleware auth; cập nhật `locustfile.py` gửi `X-API-Key` nếu bật key.
+3. Nếu cần demo cloud: apply đúng `tfvars` hiện tại → `iac-push-image` → `iac-seed-gcs` → `iac-deploy` **2 lần** → `iac-verify` (200/401/200) → `docker inspect quant_redis`.
+4. Batch B live đúng thứ tự plan: Feature API → AgentGateway → Chatbot UI → Ingress. Chạy `make iac-verify-chatbot`. Lưu log `401/200/429`, 4 pod Ready, UI không có `OPENAI_API_KEY`, chat AAPL.
+5. Chụp screenshot HTTPS chatbot. Đặt OpenAI spend limit **$2** trước demo.
+6. `bash infra/iac/collect-phase5-evidence.sh --live` để summary JSON khớp file live mới.
+7. Hết phiên: `make iac-teardown-ingress` → `make iac-destroy` → `make iac-cleanup-check`.
+8. Đồng bộ tài liệu: `RUBRIC_TRACKER.md`, `README.md`, mục 1–4 `IAC_GCP_ARCHITECTURE.md`, đánh dấu `curr_prob.md` là historical.
+
+Bước này **không cộng thêm nhiều điểm mới**, nhưng biến IaC +2đ và phần NGINX Batch B từ “code có” thành “nộp được”.
+
+### Bước 1 — Điểm nhẹ, ít RAM, không phụ thuộc Stack C (+9đ)
+
+Làm ngay trên GitHub / Kind, song song hoặc ngay sau Bước 0:
+
+1. **CI/CD +8đ (M2-31..34):** thêm `.github/workflows/` cho RAG, streaming feature jobs, MCP server hiện có, và một workflow coordinator **placeholder chỉ khi** agent đã có entrypoint. Ưu tiên 2 workflow chạy được ngay: RAG + streaming jobs. Hai workflow Agent/Coordinator chỉ xanh thật sau Stack C; có thể scaffold nhưng đừng claim verified sớm.
+2. **HashiCorp Vault +1đ (M2-52):** Helm Vault dev trên Kind, inject secret vào Feature API. Ansible Vault trên GCP giữ nguyên cho IaC; rubric đòi HashiCorp Vault riêng.
+
+Không đưa Observability/NGINX full vào bước này: Grafana/Loki/Jaeger chưa tồn tại thì route Ingress ẩn chúng chưa có đối tượng.
+
+### Bước 2 — Stack C trên Kind trước, GKE sau (+ khoảng 35–40đ phần agent/registry/gateway)
+
+Kind `edai-cluster` đã từng chạy KFP/KServe, phù hợp để dựng control plane trước khi tốn GKE 8GB.
+
+Thứ tự bắt buộc theo domain spec:
+
+1. Nâng tài nguyên: local Kind đủ RAM; nếu đưa lên GCP thì đổi `gke_node_machine_type=e2-standard-2` **trước** khi cài thêm pod.
+2. Đóng gói MCP Server hiện có thành Helm chart, deploy `--atomic` (**+2đ**). Sửa adapter: URL Feature API/Retrieval tách cổng, truyền `X-API-Key`, không default chung `localhost:8000`. Bật transport HTTP/SSE trong cluster (`stdio` không đi qua Gateway).
+3. Cài `kagent` + `kubectl apply` `model_config.yaml` trỏ `http://agentgateway.quant-system.svc.cluster.local:3000/v1` (**+2đ**). Batch B đã tạo đúng DNS Service này.
+4. Cài `aregistry` Helm + UI (**+2đ**). Chỉ publish agent sau khi UI sống.
+5. Agent 1 (features) → Agent 2 (research/RAG) → Coordinator A2A một chiều, kèm Sandbox/HPA (**+18đ**).
+6. Thêm route MCP + A2A trên AgentGateway (**+4đ**). Giữ nguyên route LLM Batch B.
+7. Warm-up / WorkerPool (**+2đ**).
+8. A/B LLM: thêm route `gpt-4.1-nano` cạnh `gpt-4o-mini` trên Gateway đã live (**+1–2đ**). Làm sau khi chat chính ổn.
+
+Chatbot `chatbot_app.py` giữ làm UI demo HTTPS. UI rubric Agent/Registry vẫn phải là kagent/`aregistry`, không lấy Streamlit thay thế.
+
+### Bước 3 — Observability rồi mới hoàn tất NGINX 13đ
+
+1. Prometheus metrics trên Feature API (`/metrics`) + Grafana (**M2-44**).
+2. Node exporter / cAdvisor (**M2-45**).
+3. Loki hoặc EFK (**M2-46**).
+4. OpenTelemetry + Jaeger trên FastAPI và agent (**M2-47**).
+5. LLM telemetry từ AgentGateway (token, TTFT, 401/429) (**M2-48**).
+6. Agent telemetry / Langfuse (**M2-49**), gắn luôn vào CI/CD MCP nếu rubric đòi prompt management.
+7. Mở rộng Ingress Batch B: thêm host/path cho Grafana, logs, Jaeger, Agent UI, Registry UI, giữ Basic Auth + 429 + TLS (**phần còn lại của 13đ**).
+
+Trên GKE, bước này cần `e2-standard-2`. `cert-manager` chỉ thêm khi còn RAM; demo coursework tiếp tục Self-Signed + `curl -k` như plan.
+
+### Việc không nên làm tiếp theo
+
+- Không viết lại Data Platform EDAI-1 để đuổi 100GB trên laptop.
+- Không đưa Qdrant/MCP/`kagent` lên node 4GB đang dành cho 4 pod Batch B.
+- Không dùng Ansible Vault để claim điểm HashiCorp Vault.
+- Không cập nhật `RUBRIC_TRACKER.md` lên Verified cho Batch B/NGINX khi `evidence/iac/` chưa có log `--live`.
+- Không chạy GKE 24/7; `tfvars` đang `enable_gke=true`, cần chủ động teardown sau mỗi lần lấy evidence.
+
+---
+
+## 7. Việc Làm Ngay Trong Phiên Kế
+
+1. Chạy Bước 0 (evidence live Batch A rồi Batch B, rồi destroy).
+2. Đồng bộ 4 file tài liệu lệch ở mục 5.
+3. Mở CI/CD RAG + streaming và Vault trên Kind.
+4. Chỉ sau đó mới lập plan chi tiết Stack C / Đợt C trên Kind, với điều kiện nâng GKE lên 8GB nếu deploy cloud.

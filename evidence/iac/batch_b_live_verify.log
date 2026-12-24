@@ -1,0 +1,44 @@
+==> Checking local public IPv4 and syncing admin_cidr before Batch B verify...
+bash infra/iac/refresh-admin-cidr.sh --sync-cloud
+==> admin_cidr local IPv4: 42.119.193.75/32
+    Giữ nguyên / đã khớp terraform.tfvars
+    Firewall/GKE trên GCP đã khớp 42.119.193.75/32.
+==> [Batch B] Running live Chatbot / Gateway / Ingress verification...
+bash infra/iac/verify-batch-b.sh --live
+=== 1. Kiểm tra tham số hóa AgentGateway (Local Ollama + Cloud OpenAI) ===
+[OK]   infra/agentgateway/config.yaml giữ route local qwen2.5:7b->ctx8k & tách LLM_ROUTE_NAME/LLM_UPSTREAM_MODEL
+[OK]   docker-compose.agentgateway.yml default local Ollama + route qwen2.5:7b-local (không đụng tên qwen2.5:7b)
+
+=== 2. Kiểm tra Chatbot UI độc lập & Dockerfile.dashboard ===
+[OK]   chatbot_app.py độc lập (không chứa OPENAI_API_KEY, không chạm DB localhost) + wrapper page 5
+[OK]   page 5 đặt default local 127.0.0.1 + route qwen2.5:7b (cloud env vẫn override)
+[OK]   Dockerfile.dashboard COPY serving/__init__.py, non-root appuser, entrypoint chatbot_app.py & healthcheck
+
+=== 3. Kiểm tra 3 GKE Manifests (Gateway, Chatbot UI, NGINX Ingress) ===
+[OK]   agentgateway_gke.yaml đủ env cloud, Admin UI 127.0.0.1, Recreate, ClusterIP, probes & non-root 65532
+[OK]   streamlit_ui_gke.yaml dùng immutable tag, đúng DNS liên namespace, không có OPENAI_API_KEY & có probes
+[OK]   ingress_chatbot_gke.yaml có Basic Auth, TLS, limit-rps 30, WebSocket 180s (429 từ Helm controller)
+
+=== 4. Kiểm tra Scripts, Makefile & cleanup Batch B ===
+[OK]   Script executable & bash -n PASS: infra/iac/deploy-llm-gateway-gke.sh
+[OK]   Script executable & bash -n PASS: infra/iac/deploy-chatbot-ui-gke.sh
+[OK]   Script executable & bash -n PASS: infra/iac/deploy-chatbot-ingress-gke.sh
+[OK]   Script executable & bash -n PASS: infra/iac/teardown-ingress-gke.sh
+[OK]   Script executable & bash -n PASS: infra/iac/verify-batch-b.sh
+[OK]   deploy-chatbot-ingress-gke.sh pin Helm 4.15.1, bật 429 và có vòng curl kiểm chứng 429
+[OK]   infra/iac/deploy-gke-demo.sh fail-fast Non-Spot & min_nodes>=1
+[OK]   infra/iac/deploy-llm-gateway-gke.sh fail-fast Non-Spot & min_nodes>=1
+[OK]   infra/iac/deploy-chatbot-ui-gke.sh fail-fast Non-Spot & min_nodes>=1
+[OK]   infra/iac/deploy-chatbot-ingress-gke.sh fail-fast Non-Spot & min_nodes>=1
+[OK]   make/10_iac.mk đủ targets Batch B, iac-check gọi Batch A/B, deploy push image, destroy fail-closed teardown
+[OK]   gcp_cleanup_check.sh quét Forwarding Rule / Target Pool / Backend Service (Load Balancer)
+
+=== 5. Live GKE verification (Batch B) ===
+[OK]   Live: Gateway, Chatbot UI và Feature API đều 1/1 Ready
+[OK]   Live: pod Chatbot UI không chứa OPENAI_API_KEY / LLM_UPSTREAM_API_KEY
+[OK]   Live: Feature API trả dữ liệu AAPL
+[OK]   Live: Chatbot UI gọi được Feature API liên namespace và nhận AAPL
+[OK]   Live: HTTPS thiếu Basic Auth = 401, đúng mật khẩu = 200
+[OK]   Live: vòng curl vượt limit-rps=30 trả HTTP 429
+
+=== Kết quả Batch B Verification: 26 đạt / 0 chưa đạt ===

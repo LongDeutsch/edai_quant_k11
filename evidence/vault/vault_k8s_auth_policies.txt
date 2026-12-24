@@ -1,0 +1,87 @@
+=== Timestamp: 2026-12-24T09:04:06Z ===
+=== Vault Auth Methods ===
+Path           Type          Accessor                    Description                Version
+----           ----          --------                    -----------                -------
+kubernetes/    kubernetes    auth_kubernetes_bfbb3208    n/a                        n/a
+token/         token         auth_token_356de4f1         token based credentials    n/a
+
+=== Vault Policies ===
+agentgateway-read
+chatbot-ui-read
+default
+feature-api-read
+root
+--- Policy: feature-api-read ---
+# Least-privilege policy for Quant Feature Fetch API (namespace: kserve-inference)
+# Grants read-only access strictly to feature-api secrets (REDIS_URL, FEATURE_API_KEY).
+path "secret/data/quant-edai/feature-api" {
+  capabilities = ["read"]
+}
+--- Policy: agentgateway-read ---
+# Least-privilege policy for AgentGateway v1.7.0 (namespace: quant-system)
+# Sole workload allowed to read OPENAI_API_KEY (llm_upstream_api_key) & gateway keys.
+path "secret/data/quant-edai/agentgateway" {
+  capabilities = ["read"]
+}
+--- Policy: chatbot-ui-read ---
+# Least-privilege policy for Quant Chatbot UI (namespace: quant-system)
+# Grants read-only access strictly to GATEWAY_API_KEY & FEATURE_API_KEY (NO OpenAI key).
+path "secret/data/quant-edai/chatbot-ui" {
+  capabilities = ["read"]
+}
+
+=== Kubernetes Auth Roles ===
+--- Role: feature-api-role ---
+Key                                         Value
+---                                         -----
+alias_name_source                           serviceaccount_uid
+bound_service_account_names                 [feature-api-sa]
+bound_service_account_namespace_selector    n/a
+bound_service_account_namespaces            [kserve-inference]
+policies                                    [feature-api-read]
+token_bound_cidrs                           []
+token_explicit_max_ttl                      0s
+token_max_ttl                               0s
+token_no_default_policy                     false
+token_num_uses                              0
+token_period                                0s
+token_policies                              [feature-api-read]
+token_ttl                                   1h
+token_type                                  default
+ttl                                         1h
+--- Role: agentgateway-role ---
+Key                                         Value
+---                                         -----
+alias_name_source                           serviceaccount_uid
+bound_service_account_names                 [agentgateway-sa]
+bound_service_account_namespace_selector    n/a
+bound_service_account_namespaces            [quant-system]
+policies                                    [agentgateway-read]
+token_bound_cidrs                           []
+token_explicit_max_ttl                      0s
+token_max_ttl                               0s
+token_no_default_policy                     false
+token_num_uses                              0
+token_period                                0s
+token_policies                              [agentgateway-read]
+token_ttl                                   1h
+token_type                                  default
+ttl                                         1h
+--- Role: chatbot-ui-role ---
+Key                                         Value
+---                                         -----
+alias_name_source                           serviceaccount_uid
+bound_service_account_names                 [chatbot-ui-sa]
+bound_service_account_namespace_selector    n/a
+bound_service_account_namespaces            [quant-system]
+policies                                    [chatbot-ui-read]
+token_bound_cidrs                           []
+token_explicit_max_ttl                      0s
+token_max_ttl                               0s
+token_no_default_policy                     false
+token_num_uses                              0
+token_period                                0s
+token_policies                              [chatbot-ui-read]
+token_ttl                                   1h
+token_type                                  default
+ttl                                         1h

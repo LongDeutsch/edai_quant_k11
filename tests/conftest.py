@@ -1,7 +1,21 @@
 """Root test configuration and fixtures for Quant AI Platform."""
 
 import os
+import sys
+
 import pytest
+
+# macOS: PyTorch, scikit-learn and LightGBM each ship or link a separate
+# libomp. When more than one OpenMP thread is allowed and another runtime is
+# already loaded, unpickling a LightGBM model aborts the pytest process:
+#   OMP: Error #179: Function pthread_mutex_init failed
+#   Fatal Python error: Segmentation fault
+# The project documents running the unit suite with OMP_NUM_THREADS=1.
+# Apply that setting here so `pytest tests/unit/` is stable without requiring
+# the caller to export it. Set it before test modules import NumPy, PyTorch
+# or LightGBM. A value of 1 is required: OMP_NUM_THREADS=4 still crashes.
+if sys.platform == "darwin":
+    os.environ["OMP_NUM_THREADS"] = "1"
 
 
 @pytest.fixture(autouse=True)

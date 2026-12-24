@@ -1,4 +1,25 @@
-==> Deploying Quant EDAI stack to GCP VM via Ansible...
+==> Checking local public IPv4 and syncing admin_cidr before deploy...
+bash infra/iac/refresh-admin-cidr.sh --sync-cloud
+==> admin_cidr local IPv4: 42.119.193.75/32
+    Giữ nguyên / đã khớp terraform.tfvars
+    Firewall/GKE trên GCP đã khớp 42.119.193.75/32.
+==> Checking SSH reachability and reopening host UFW via startup script if blocked...
+Đã nạp biến môi trường IaC (Quant EDAI - Phase 0):
+  PROJECT_ID      = my-k8s-lab-2026-516613
+  REGION / ZONE   = asia-southeast1 / asia-southeast1-b
+  ANSIBLE_SA_NAME = quant-ansible-inv-sa
+  SA_KEY_PATH     = /Users/nguyenbuihoanglong/iac-secrets/quant-ansible-inv-sa.json
+  SSH_KEY_PUB     = /Users/nguyenbuihoanglong/.ssh/id_ed25519.pub
+  TF_STATE_BUCKET = gs://my-k8s-lab-2026-516613-quant-tf-state
+==> Cổng SSH 22 của 34.177.109.93 đang kết nối được, không cần khởi động lại VM.
+==> Deploying Quant EDAI stack (image tag=b1305b8) to GCP VM via Ansible...
+Đã nạp biến môi trường IaC (Quant EDAI - Phase 0):
+  PROJECT_ID      = my-k8s-lab-2026-516613
+  REGION / ZONE   = asia-southeast1 / asia-southeast1-b
+  ANSIBLE_SA_NAME = quant-ansible-inv-sa
+  SA_KEY_PATH     = /Users/nguyenbuihoanglong/iac-secrets/quant-ansible-inv-sa.json
+  SSH_KEY_PUB     = /Users/nguyenbuihoanglong/.ssh/id_ed25519.pub
+  TF_STATE_BUCKET = gs://my-k8s-lab-2026-516613-quant-tf-state
 
 PLAY [Harden VM, install Docker CE, and deploy Quant EDAI serving stack] *******
 
@@ -13,6 +34,18 @@ ok: [quant-edai-app-vm]
 
 TASK [common_hardening : Update apt cache (cached 1h for idempotency) and install baseline packages] ***
 ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Check whether gcloud CLI is already installed on VM] ***
+ok: [quant-edai-app-vm]
+
+TASK [common_hardening : Download Google Cloud apt signing key (when gcloud is missing)] ***
+skipping: [quant-edai-app-vm]
+
+TASK [common_hardening : Add Google Cloud SDK apt repository (when gcloud is missing)] ***
+skipping: [quant-edai-app-vm]
+
+TASK [common_hardening : Install google-cloud-cli package (when gcloud is missing)] ***
+skipping: [quant-edai-app-vm]
 
 TASK [common_hardening : Allocate 2 GB swapfile (OOM guard for 8 GB VM)] *******
 ok: [quant-edai-app-vm]
@@ -38,10 +71,16 @@ ok: [quant-edai-app-vm]
 TASK [common_hardening : Apply kernel sysctl tuning (Redis overcommit & conservative swappiness)] ***
 ok: [quant-edai-app-vm]
 
-TASK [common_hardening : Check UFW status] *************************************
+TASK [common_hardening : Assert admin CIDR is present before locking host UFW] ***
+ok: [quant-edai-app-vm] => {
+    "changed": false,
+    "msg": "All assertions passed"
+}
+
+TASK [common_hardening : Read current UFW status before enforcing admin CIDR rules] ***
 ok: [quant-edai-app-vm]
 
-TASK [common_hardening : Configure baseline UFW rules (GCP Firewall remains primary layer for Docker ports)] ***
+TASK [common_hardening : Configure baseline host UFW rules (SSH + Feature API chỉ từ admin CIDR)] ***
 skipping: [quant-edai-app-vm]
 
 TASK [docker_install : Create /etc/apt/keyrings directory] *********************
@@ -85,7 +124,13 @@ ok: [quant-edai-app-vm]
 TASK [docker_install : Configure Docker Artifact Registry auth for SSH user using VM Service Account] ***
 skipping: [quant-edai-app-vm]
 
-TASK [quant_stack_deploy : Verify required vault secrets are loaded] ***********
+TASK [quant_stack_deploy : Verify GCP project and immutable serving image tag are explicitly configured] ***
+ok: [quant-edai-app-vm] => {
+    "changed": false,
+    "msg": "All assertions passed"
+}
+
+TASK [quant_stack_deploy : Verify all required vault secrets are loaded and not placeholder values] ***
 ok: [quant-edai-app-vm]
 
 TASK [quant_stack_deploy : Create application and data directories on VM] ******
@@ -95,7 +140,10 @@ ok: [quant-edai-app-vm] => (item=/opt/quant_edai/data)
 TASK [quant_stack_deploy : Render .env file with strict permissions (0600)] ****
 ok: [quant-edai-app-vm]
 
-TASK [quant_stack_deploy : Render production-like docker-compose.vm.yml] *******
+TASK [quant_stack_deploy : Render Redis config file (0600, owned by redis UID 999 — keeps requirepass off CLI)] ***
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Render production-hardened docker-compose.vm.yml] ***
 ok: [quant-edai-app-vm]
 
 TASK [quant_stack_deploy : Deploy Quant EDAI stack via community.docker.docker_compose_v2 (idempotent)] ***
@@ -113,24 +161,27 @@ ok: [quant-edai-app-vm]
 TASK [quant_stack_deploy : Record whether GCS -> Redis feature bootstrap is required] ***
 ok: [quant-edai-app-vm]
 
-TASK [quant_stack_deploy : Download Gold Parquet features from GCS Lakehouse bucket (using VM SA, no gcsfs)] ***
+TASK [quant_stack_deploy : Download Gold Parquet features from GCS Lakehouse bucket (using VM SA objectViewer)] ***
 skipping: [quant-edai-app-vm]
 
 TASK [quant_stack_deploy : Materialize Gold Parquet features into Redis via one-shot serving container] ***
 skipping: [quant-edai-app-vm]
 
-TASK [quant_stack_deploy : Verify FastAPI /health returns 200 OK with live Redis connection] ***
+TASK [quant_stack_deploy : Verify FastAPI /health returns 200 OK without API key (probe exempt)] ***
 ok: [quant-edai-app-vm]
 
-TASK [quant_stack_deploy : Verify live business endpoint GET /v1/features/AAPL returns real data] ***
+TASK [quant_stack_deploy : Verify unauthenticated GET /v1/features/AAPL is rejected with 401] ***
+ok: [quant-edai-app-vm]
+
+TASK [quant_stack_deploy : Verify authenticated GET /v1/features/AAPL returns real data (200 OK)] ***
 ok: [quant-edai-app-vm]
 
 TASK [quant_stack_deploy : Assert returned feature payload is non-empty] *******
 ok: [quant-edai-app-vm] => {
     "changed": false,
-    "msg": "Verified live feature serving for AAPL (latency=0.99ms)"
+    "msg": "Verified authenticated live feature serving for AAPL (latency=1.24ms)"
 }
 
 PLAY RECAP *********************************************************************
-quant-edai-app-vm          : ok=32   changed=0    unreachable=0    failed=0    skipped=9    rescued=0    ignored=0   
+quant-edai-app-vm          : ok=37   changed=0    unreachable=0    failed=0    skipped=12   rescued=0    ignored=0   
 
