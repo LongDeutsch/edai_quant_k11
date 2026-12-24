@@ -14,6 +14,7 @@ on:
       - "tests/unit/test_streaming_producer.py"
       - "tests/unit/test_schema_registry_and_avro.py"
       - "tests/unit/test_idempotency.py"
+      - "pyproject.toml"
       - ".github/workflows/ci-stream-features.yml"
   pull_request:
     paths:
@@ -27,6 +28,7 @@ on:
       - "tests/unit/test_streaming_producer.py"
       - "tests/unit/test_schema_registry_and_avro.py"
       - "tests/unit/test_idempotency.py"
+      - "pyproject.toml"
       - ".github/workflows/ci-stream-features.yml"
   workflow_dispatch:
 
@@ -52,7 +54,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,kafka]" redis fastapi httpx uvicorn scipy scikit-learn
+          pip install -e ".[dev,ci]"
 
       - name: Verify clean unit test collection (no LightGBM import crash)
         env:

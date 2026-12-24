@@ -10,6 +10,7 @@ on:
       - "configs/rag/**"
       - "tests/unit/test_rag_pipeline.py"
       - "tests/unit/test_research_agent_contracts.py"
+      - "pyproject.toml"
       - ".github/workflows/ci-rag-pipeline.yml"
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - "configs/rag/**"
       - "tests/unit/test_rag_pipeline.py"
       - "tests/unit/test_research_agent_contracts.py"
+      - "pyproject.toml"
       - ".github/workflows/ci-rag-pipeline.yml"
   workflow_dispatch:
 
@@ -44,7 +46,29 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" fastapi httpx pydantic pyarrow requests ruamel.yaml
+          pip install -e ".[dev,rag]"
+
+      - name: Cache BGE embedding model
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/torch/sentence_transformers
+          key: hf-bge-small-en-v1.5-v1
+
+      - name: Download BGE embedding model
+        env:
+          HF_HUB_OFFLINE: "0"
+          TRANSFORMERS_OFFLINE: "0"
+        run: |
+          python - <<'PY'
+          import os
+          os.environ.pop("HF_HUB_OFFLINE", None)
+          os.environ.pop("TRANSFORMERS_OFFLINE", None)
+          from sentence_transformers import SentenceTransformer
+          SentenceTransformer("BAAI/bge-small-en-v1.5")
+          print("[OK] BGE model available for offline embedder")
+          PY
 
       - name: Run RAG pipeline & research agent contract tests
         env:

@@ -12,6 +12,7 @@ on:
       - "infra/docker/Dockerfile.serving"
       - "infra/docker/Dockerfile.dashboard"
       - "tests/unit/test_chatbot_app.py"
+      - "pyproject.toml"
       - ".github/workflows/ci-mcp-agent.yml"
   pull_request:
     paths:
@@ -23,6 +24,7 @@ on:
       - "infra/docker/Dockerfile.serving"
       - "infra/docker/Dockerfile.dashboard"
       - "tests/unit/test_chatbot_app.py"
+      - "pyproject.toml"
       - ".github/workflows/ci-mcp-agent.yml"
   workflow_dispatch:
 
@@ -48,7 +50,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" mcp fastapi httpx redis streamlit requests
+          pip install -e ".[dev,ml]"
 
       - name: Verify MCP Server 3 tools registration & llm.agents package
         env:
@@ -95,7 +97,7 @@ jobs:
           docker build -f infra/docker/Dockerfile.serving -t quant-edai/feature-api:ci .
 
       - name: Trivy scan Feature API image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: "quant-edai/feature-api:ci"
           format: "table"
@@ -108,7 +110,7 @@ jobs:
           docker build -f infra/docker/Dockerfile.dashboard -t quant-edai/chatbot-ui:ci .
 
       - name: Trivy scan Chatbot UI image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: "quant-edai/chatbot-ui:ci"
           format: "table"
