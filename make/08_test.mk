@@ -33,6 +33,7 @@ test-coverage: ## Run Web API & Core unit tests with >=90% coverage + HTML repor
 	@echo "==> Running Coverage Gate (>=90%) on Web API & Core Modules..."
 	PYTHONPATH=src $(PYTHON) -m pytest \
 		tests/unit/test_ep_bva.py \
+		tests/unit/test_feature_api_auth.py \
 		tests/unit/test_phase4_mlops.py \
 		tests/unit/test_mlops_workflow.py \
 		tests/unit/test_quant_metrics.py \

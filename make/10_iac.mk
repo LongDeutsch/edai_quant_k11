@@ -268,7 +268,27 @@ iac-teardown-ingress: ## [Batch B] Remove NGINX Ingress & GCP Load Balancer BEFO
 
 # --- [ Cost Guardrail: Teardown & Billable Resource Scan ] ---
 
-iac-destroy: ## Teardown Ingress/LB first, then destroy all Terraform-managed GCP resources
+iac-destroy: ## Teardown Ingress/LB first, then destroy all Terraform-managed GCP resources (blocked if Jenkins VM exists)
+	@if [ "$${FORCE_DESTROY_WITH_JENKINS:-0}" != "1" ]; then \
+		JENKINS_FOUND=""; \
+		if [ -d "infra/terraform/environments/cicd/.terraform" ]; then \
+			JENKINS_FOUND=$$(terraform -chdir=infra/terraform/environments/cicd output -raw jenkins_vm_name 2>/dev/null || true); \
+		fi; \
+		if [ -z "$$JENKINS_FOUND" ] && command -v gcloud >/dev/null 2>&1; then \
+			PROJ="$${PROJECT_ID:-$$(terraform -chdir=$(IAC_TF_DIR) output -raw project_id 2>/dev/null || gcloud config get-value project 2>/dev/null || true)}"; \
+			if [ -n "$$PROJ" ] && [ "$$PROJ" != "(unset)" ]; then \
+				JENKINS_FOUND=$$(gcloud compute instances list --project="$$PROJ" --filter="name~'quant.*jenkins'" --format="value(name)" 2>/dev/null | head -n 1 || true); \
+			fi; \
+		fi; \
+		if [ -n "$$JENKINS_FOUND" ] && [ "$$JENKINS_FOUND" != "null" ]; then \
+			echo "[ERROR] Phát hiện Jenkins VM ('$$JENKINS_FOUND') đang gắn trên quant-edai-vpc — CHẶN make iac-destroy để tránh phá Jenkins/VPC!"; \
+			echo "        Để kết thúc phiên demo an toàn mà vẫn giữ Jenkins VM:"; \
+			echo "          1) Tắt GKE:  terraform -chdir=$(IAC_TF_DIR) apply -var='enable_gke=false'"; \
+			echo "          2) Stop VM:  gcloud compute instances stop quant-edai-app-vm --zone=asia-southeast1-b"; \
+			echo "        (Nếu thực sự muốn hủy toàn bộ, hãy destroy environments/cicd trước hoặc đặt FORCE_DESTROY_WITH_JENKINS=1.)"; \
+			exit 1; \
+		fi; \
+	fi
 	@echo "==> [Batch B] Teardown NGINX Ingress & Load Balancer before Terraform destroy..."
 	bash infra/iac/teardown-ingress-gke.sh
 	@echo "==> Destroying Terraform-managed GCP resources in $(IAC_TF_DIR)..."

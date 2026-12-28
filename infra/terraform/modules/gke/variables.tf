@@ -29,6 +29,23 @@ variable "admin_cidr" {
   type        = string
 }
 
+variable "extra_authorized_cidrs" {
+  description = "Additional IPv4 CIDRs (e.g. Jenkins CI/CD VM static IP /32) allowed to reach GKE Kubernetes API"
+  type = list(object({
+    cidr_block   = string
+    display_name = string
+  }))
+  default = []
+
+  validation {
+    condition = alltrue([
+      for item in var.extra_authorized_cidrs :
+      can(cidrhost(item.cidr_block, 0)) && item.cidr_block != "0.0.0.0/0" && tonumber(split("/", item.cidr_block)[1]) >= 24
+    ])
+    error_message = "extra_authorized_cidrs entries must be valid IPv4 CIDRs with prefix length >= 24 and must never include 0.0.0.0/0."
+  }
+}
+
 variable "release_channel" {
   description = "GKE release channel (RAPID, REGULAR, STABLE)"
   type        = string

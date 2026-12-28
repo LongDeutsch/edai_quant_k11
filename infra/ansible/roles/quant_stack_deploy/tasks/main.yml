@@ -8,17 +8,22 @@
 #   - Enforces FEATURE_API_KEY and verifies both 401 (no header) & 200 (with X-API-Key)
 # ==============================================================================
 
-- name: Verify GCP project and immutable serving image tag are explicitly configured
+- name: Verify GCP project and immutable serving image digest or git SHA tag are explicitly configured
   ansible.builtin.assert:
     that:
       - quant_gcp_project is defined and (quant_gcp_project | trim | length) > 0
       - quant_gcp_project != "your-gcp-project-id"
-      - quant_feature_api_tag is defined and (quant_feature_api_tag | trim | length) > 0
-      - quant_feature_api_tag != "UNSET_IMAGE_TAG"
-      - quant_feature_api_tag != "latest"
+      - >-
+        ((quant_feature_api_digest is defined) and (quant_feature_api_digest | trim is match('^sha256:[a-f0-9]{64}$')))
+        or (
+          (quant_feature_api_tag is defined)
+          and ((quant_feature_api_tag | trim | length) > 0)
+          and (quant_feature_api_tag != "UNSET_IMAGE_TAG")
+          and (quant_feature_api_tag != "latest")
+        )
     fail_msg: >-
-      Thiếu PROJECT_ID hoặc IAC_IMAGE_TAG (git SHA). Hãy nạp source infra/iac/00-env.sh
-      và chạy qua `make iac-deploy` (hoặc truyền -e quant_gcp_project=... -e quant_feature_api_tag=...).
+      Thiếu PROJECT_ID hoặc quant_feature_api_digest (sha256:...) / IAC_IMAGE_TAG (git SHA).
+      Cấm dùng :latest. Truyền -e quant_feature_api_digest=sha256:... hoặc chạy qua `make iac-deploy`.
 
 - name: Verify all required vault secrets are loaded and not placeholder values
   ansible.builtin.assert:

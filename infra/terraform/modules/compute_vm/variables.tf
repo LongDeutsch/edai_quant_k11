@@ -76,6 +76,12 @@ variable "ssh_pub_key_path" {
   default     = "~/.ssh/id_ed25519.pub"
 }
 
+variable "extra_ssh_pub_key_paths" {
+  description = "Optional additional SSH public key paths (e.g. Jenkins Ansible Ed25519 key) attached to VM metadata"
+  type        = list(string)
+  default     = []
+}
+
 variable "artifact_registry_repo_id" {
   description = "Artifact Registry repository ID to grant reader access"
   type        = string

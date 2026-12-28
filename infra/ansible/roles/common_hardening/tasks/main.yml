@@ -110,36 +110,57 @@
       vm.overcommit_memory=1
   notify: Reload sysctl
 
-- name: Assert admin CIDR is present before locking host UFW
+- name: Compute effective allowed CIDRs list for host UFW (Admin + optional Jenkins internal IP)
+  ansible.builtin.set_fact:
+    quant_effective_allowed_cidrs: >-
+      {{
+        (quant_allowed_cidrs if (quant_allowed_cidrs is defined and (quant_allowed_cidrs | length) > 0)
+        else ([quant_admin_cidr] if (quant_admin_cidr is defined and (quant_admin_cidr | trim | length) > 0) else []))
+        | map('trim') | reject('equalto', '') | unique | list
+      }}
+
+- name: Assert at least one valid non-wildcard CIDR is present before locking host UFW
   ansible.builtin.assert:
     that:
-      - quant_admin_cidr is defined
-      - quant_admin_cidr | length > 0
-      - quant_admin_cidr != "0.0.0.0/0"
+      - (quant_effective_allowed_cidrs | length) > 0
+      - "'0.0.0.0/0' not in quant_effective_allowed_cidrs"
     fail_msg: >-
-      Thiếu quant_admin_cidr. Chạy `make iac-deploy` (tự refresh IPv4 local thành admin_cidr /32)
-      hoặc truyền -e quant_admin_cidr=<your-ip>/32.
+      Thiếu quant_admin_cidr hoặc quant_allowed_cidrs hợp lệ (cấm 0.0.0.0/0).
+      Chạy `make iac-deploy` hoặc truyền -e quant_admin_cidr=<ip>/32 (hoặc quant_allowed_cidrs).
 
-- name: Read current UFW status before enforcing admin CIDR rules
+- name: Read current UFW status before enforcing allowed CIDR rules
   ansible.builtin.command:
     cmd: ufw status
   register: ufw_status
   changed_when: false
 
-- name: Configure baseline host UFW rules (SSH + Feature API chỉ từ admin CIDR)
+- name: Detect whether any allowed CIDR is missing from active host UFW rules
+  ansible.builtin.set_fact:
+    quant_missing_ufw_cidrs: >-
+      {{
+        quant_effective_allowed_cidrs
+        | reject('in', ufw_status.stdout)
+        | map('regex_replace', '/32$', '')
+        | reject('in', ufw_status.stdout)
+        | list
+      }}
+
+- name: Configure baseline host UFW rules (SSH + Feature API chỉ từ allowed CIDRs)
   ansible.builtin.shell: |
     set -euo pipefail
     ufw default deny incoming
     ufw default allow outgoing
     ufw --force delete allow 22/tcp >/dev/null 2>&1 || true
     ufw --force delete allow {{ quant_feature_api_port }}/tcp >/dev/null 2>&1 || true
-    ufw allow from {{ quant_admin_cidr }} to any port 22 proto tcp comment 'SSH admin CIDR'
-    ufw allow from {{ quant_admin_cidr }} to any port {{ quant_feature_api_port }} proto tcp comment 'Feature API admin CIDR'
+    {% for cidr in quant_effective_allowed_cidrs %}
+    ufw allow from {{ cidr }} to any port 22 proto tcp comment 'SSH allowed CIDR'
+    ufw allow from {{ cidr }} to any port {{ quant_feature_api_port }} proto tcp comment 'Feature API allowed CIDR'
+    {% endfor %}
     ufw --force enable
   args:
     executable: /bin/bash
   when: >
     ('Status: active' not in ufw_status.stdout)
-    or ((quant_admin_cidr | replace('/32', '')) not in ufw_status.stdout)
+    or ((quant_missing_ufw_cidrs | length) > 0)
     or ('22/tcp' in ufw_status.stdout and 'Anywhere' in ufw_status.stdout)
     or ((quant_feature_api_port | string) ~ '/tcp' in ufw_status.stdout and 'Anywhere' in ufw_status.stdout)

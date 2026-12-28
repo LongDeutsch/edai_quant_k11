@@ -122,6 +122,15 @@ if [[ "${SYNC_CLOUD}" -eq 1 ]]; then
       echo "    IP đổi trên GCP (${LIVE_CIDR} -> ${NEW_CIDR}). Đang apply lại khóa admin_cidr..."
     fi
     APPLY_ARGS=(-auto-approve -var="admin_cidr=${NEW_CIDR}" -target=module.network)
+    # Preserve jenkins_cidr in terraform.tfvars or env so syncing admin_cidr never locks out Jenkins VM
+    SAVED_JENKINS_CIDR="${JENKINS_CIDR:-}"
+    if [[ -z "${SAVED_JENKINS_CIDR}" && -f "${TFVARS}" ]]; then
+      SAVED_JENKINS_CIDR="$(awk -F'=' '/^[[:space:]]*jenkins_cidr[[:space:]]*=/ {gsub(/[[:space:]"]/, "", $2); sub(/#.*/, "", $2); print $2; exit}' "${TFVARS}")"
+    fi
+    if [[ -n "${SAVED_JENKINS_CIDR}" ]]; then
+      APPLY_ARGS+=(-var="jenkins_cidr=${SAVED_JENKINS_CIDR}")
+      echo "    Giữ nguyên jenkins_cidr=${SAVED_JENKINS_CIDR} trong GKE master_authorized_networks."
+    fi
     GKE_NAME="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name 2>/dev/null || true)"
     if [[ -n "${GKE_NAME}" && "${GKE_NAME}" != "null" ]]; then
       APPLY_ARGS+=(-target='module.gke[0]')

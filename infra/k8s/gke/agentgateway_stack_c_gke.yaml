@@ -195,6 +195,15 @@ data:
         backends:
           - host: quant-features-agent-canary.quant-system.svc.cluster.local:8080
 ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agentgateway-sa
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    project: quant-edai
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -220,7 +229,18 @@ spec:
         tier: llm-gateway
         platform: gke
         quant-edai.io/stack: stack-c
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/role: "agentgateway-role"
+        vault.hashicorp.com/agent-inject-secret-agentgateway.env: "secret/data/quant-edai/agentgateway"
+        vault.hashicorp.com/agent-inject-template-agentgateway.env: |
+          {{- with secret "secret/data/quant-edai/agentgateway" -}}
+          GATEWAY_KEY_LEN={{ len .Data.data.gateway_api_key }}
+          OPENAI_KEY_LEN={{ len .Data.data.llm_upstream_api_key }}
+          {{- end -}}
     spec:
+      serviceAccountName: agentgateway-sa
       securityContext:
         fsGroup: 65532
       containers:

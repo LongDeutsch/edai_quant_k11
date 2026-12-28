@@ -2,7 +2,9 @@ replicaCount: 1
 
 image:
   repository: asia-southeast1-docker.pkg.dev/PROJECT_ID/quant-edai/mcp-features
-  tag: "latest"
+  # Prefer immutable digest (sha256:...) in Jenkins CD; mutable 'latest' is forbidden.
+  digest: ""
+  tag: "UNSET_IMMUTABLE_TAG"
   pullPolicy: Always
 
 service:

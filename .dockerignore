@@ -1,4 +1,7 @@
+# Git & local environments
 .git
+.github
+.githooks
 .venv
 venv
 **/__pycache__
@@ -6,10 +9,42 @@ venv
 .pytest_cache
 .mypy_cache
 .ruff_cache
+.hypothesis
 htmlcov
 .coverage
+.coverage.*
+mutants
+**/*.egg-info
+**/.DS_Store
+
+# Secrets & local runtime configs (NEVER send to Docker build context)
+.env
+.env.*
+infra/ansible/group_vars/vault.yml
+infra/iac/00-env.sh
+infra/terraform
+infra/ansible
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*kubeconfig*
+.vault_pass*
+vault_pass*
+
+# Heavy data, databases, logs, docs & test artifacts (keep models/ for Dockerfile.kserve)
+data
+mlruns
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
 evidence
 tests
-**/*.egg-info
-mlflow.db
-**/.DS_Store
+docs
+rubic
+scratch
+.data
+.ansible-tmp-check

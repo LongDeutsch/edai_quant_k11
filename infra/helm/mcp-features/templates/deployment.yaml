@@ -17,7 +17,13 @@ spec:
     spec:
       containers:
         - name: quant-mcp
+          {{- if .Values.image.digest }}
+          image: "{{ .Values.image.repository }}@{{ .Values.image.digest }}"
+          {{- else if and .Values.image.tag (ne .Values.image.tag "latest") }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          {{- else }}
+          {{- fail "Mutable tag 'latest' or empty image reference is forbidden. Pass --set image.digest=sha256:... or --set image.tag=<git-sha>." }}
+          {{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - "--transport"

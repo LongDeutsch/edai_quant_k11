@@ -110,3 +110,19 @@ resource "google_compute_firewall" "allow_internal_icmp" {
 
   source_ranges = [var.subnet_cidr, var.pods_cidr]
 }
+
+# 6. Internal Jenkins CI/CD -> Data VM SSH (22) & Feature API (8000) via VPC network tag
+resource "google_compute_firewall" "allow_jenkins_internal_cd" {
+  name        = "${var.name_prefix}-allow-jenkins-internal-cd"
+  project     = var.project_id
+  network     = google_compute_network.vpc.name
+  description = "Allow internal VPC SSH (22) and Feature API (8000) from Jenkins CI/CD VM to app VMs"
+
+  allow {
+    protocol = "tcp"
+    ports    = ["22", "8000"]
+  }
+
+  source_tags = [var.jenkins_server_tag]
+  target_tags = [var.app_server_tag, var.llm_server_tag]
+}

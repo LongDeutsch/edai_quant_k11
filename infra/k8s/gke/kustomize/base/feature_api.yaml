@@ -1,0 +1,124 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kserve-inference
+  labels:
+    project: quant-edai
+    managed-by: iac
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: feature-api-sa
+  namespace: kserve-inference
+  labels:
+    app: quant-feature-fetch-api
+    project: quant-edai
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quant-feature-fetch-api
+  namespace: kserve-inference
+  labels:
+    app: quant-feature-fetch-api
+    tier: serving
+    project: quant-edai
+    platform: gke
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: quant-feature-fetch-api
+  template:
+    metadata:
+      labels:
+        app: quant-feature-fetch-api
+        tier: serving
+        platform: gke
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/role: "feature-api-role"
+        vault.hashicorp.com/agent-inject-secret-feature-api.env: "secret/data/quant-edai/feature-api"
+        vault.hashicorp.com/agent-inject-template-feature-api.env: |
+          {{- with secret "secret/data/quant-edai/feature-api" -}}
+          export FEATURE_API_KEY_SET=true
+          export REDIS_URL_SET=true
+          {{- end -}}
+    spec:
+      serviceAccountName: feature-api-sa
+      containers:
+        - name: feature-api
+          image: quant-edai/feature-api
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: REDIS_ENABLED
+              value: "1"
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: quant-redis-secret
+                  key: redis_url
+            - name: FEATURE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: quant-redis-secret
+                  key: feature_api_key
+            - name: REDIS_SOCKET_TIMEOUT_SEC
+              value: "1.0"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: OTEL_SERVICE_NAME
+              value: "quant-feature-fetch-api"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector.observability.svc.cluster.local:4318"
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+            successThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-feature-fetch-api
+  namespace: kserve-inference
+  labels:
+    app: quant-feature-fetch-api
+    project: quant-edai
+spec:
+  type: ClusterIP
+  selector:
+    app: quant-feature-fetch-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

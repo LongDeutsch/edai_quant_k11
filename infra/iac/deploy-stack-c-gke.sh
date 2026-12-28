@@ -23,10 +23,20 @@ IMAGE_TAG="${IAC_IMAGE_TAG:-$(git -C "${REPO_ROOT}" rev-parse --short HEAD)}"
 
 mkdir -p "${EVIDENCE_DIR}"
 
-GKE_CLUSTER="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name)"
-GKE_ZONE="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_zone)"
-PROJECT_ID="$(terraform -chdir="${TF_PROD}" output -raw project_id)"
-AR_REPO="$(terraform -chdir="${TF_PROD}" output -raw artifact_repo_url)"
+GKE_CLUSTER="${GKE_CLUSTER:-$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name 2>/dev/null || true)}"
+GKE_ZONE="${GKE_ZONE:-$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_zone 2>/dev/null || true)}"
+PROJECT_ID="${PROJECT_ID:-$(terraform -chdir="${TF_PROD}" output -raw project_id 2>/dev/null || gcloud config get-value project 2>/dev/null || true)}"
+AR_REPO="${AR_REPO:-$(terraform -chdir="${TF_PROD}" output -raw artifact_repo_url 2>/dev/null || true)}"
+CD_MODE="${CD_MODE:-0}"
+SKIP_BOOTSTRAP_CHARTS="${SKIP_BOOTSTRAP_CHARTS:-${CD_MODE}}"
+MCP_IMAGE_DIGEST="${MCP_IMAGE_DIGEST:-}"
+
+for req_var in GKE_CLUSTER GKE_ZONE PROJECT_ID AR_REPO; do
+  if [[ -z "${!req_var}" || "${!req_var}" == "null" ]]; then
+    echo "[ERROR] Thiếu biến ${req_var}. Truyền qua env hoặc khởi tạo Terraform state trước." >&2
+    exit 1
+  fi
+done
 
 gcloud container clusters get-credentials "${GKE_CLUSTER}" --zone "${GKE_ZONE}" --project "${PROJECT_ID}"
 
@@ -49,13 +59,22 @@ read_vault_key() {
   fi
 }
 
-FEATURE_KEY="$(read_vault_key vault_feature_api_key)"
-OPENAI_KEY="$(read_vault_key vault_openai_api_key)"
-GW_KEY="$(read_vault_key vault_gateway_api_key)"
-ADMIN_KEY="$(read_vault_key vault_admin_ui_api_key)"
-SESS_KEY="$(read_vault_key vault_session_key)"
+FEATURE_KEY="${FEATURE_API_KEY:-$(read_vault_key vault_feature_api_key)}"
+OPENAI_KEY="${OPENAI_API_KEY:-$(read_vault_key vault_openai_api_key)}"
+GW_KEY="${GATEWAY_API_KEY:-$(read_vault_key vault_gateway_api_key)}"
+ADMIN_KEY="${ADMIN_UI_API_KEY:-$(read_vault_key vault_admin_ui_api_key)}"
+SESS_KEY="${SESSION_KEY:-$(read_vault_key vault_session_key)}"
 EXISTING_MCP_KEY="$(kubectl -n quant-system get secret quant-mcp-secrets -o jsonpath='{.data.mcp_api_key}' 2>/dev/null | base64 -d 2>/dev/null || true)"
-MCP_KEY="${MCP_API_KEY:-${EXISTING_MCP_KEY:-$(python3 -c 'import secrets; print("mcp-" + secrets.token_hex(24))')}}"
+if [[ -n "${MCP_API_KEY:-}" ]]; then
+  MCP_KEY="${MCP_API_KEY}"
+elif [[ -n "${EXISTING_MCP_KEY}" ]]; then
+  MCP_KEY="${EXISTING_MCP_KEY}"
+elif [[ "${CD_MODE}" == "1" ]]; then
+  echo "[ERROR] CD_MODE=1 cấm tự sinh MCP_API_KEY mới. Hãy truyền MCP_API_KEY từ GCP Secret Manager." >&2
+  exit 1
+else
+  MCP_KEY="$(python3 -c 'import secrets; print("mcp-" + secrets.token_hex(24))')"
+fi
 
 for pair in "FEATURE_KEY:${FEATURE_KEY}" "OPENAI_KEY:${OPENAI_KEY}" "GW_KEY:${GW_KEY}" "ADMIN_KEY:${ADMIN_KEY}" "SESS_KEY:${SESS_KEY}"; do
   k="${pair%%:*}"
@@ -74,12 +93,17 @@ kubectl -n quant-system create secret generic quant-mcp-secrets \
   --dry-run=client -o yaml | kubectl apply -f -
 
 helm lint "${REPO_ROOT}/infra/helm/mcp-features" | tee "${EVIDENCE_DIR}/mcp_helm_lint.log"
+HELM_IMAGE_ARGS=(--set "image.repository=${AR_REPO}/mcp-features")
+if [[ -n "${MCP_IMAGE_DIGEST}" ]]; then
+  HELM_IMAGE_ARGS+=(--set "image.digest=${MCP_IMAGE_DIGEST}" --set "image.tag=")
+else
+  HELM_IMAGE_ARGS+=(--set "image.tag=${IMAGE_TAG}" --set "image.digest=")
+fi
 helm upgrade --install mcp-features "${REPO_ROOT}/infra/helm/mcp-features" \
   --namespace quant-system \
   --atomic \
   --timeout 5m \
-  --set "image.repository=${AR_REPO}/mcp-features" \
-  --set "image.tag=${IMAGE_TAG}" | tee "${EVIDENCE_DIR}/mcp_helm_atomic_deploy.log"
+  "${HELM_IMAGE_ARGS[@]}" | tee "${EVIDENCE_DIR}/mcp_helm_atomic_deploy.log"
 kubectl -n quant-system rollout restart deployment/quant-mcp
 kubectl -n quant-system rollout status deployment/quant-mcp --timeout=180s
 
@@ -115,16 +139,20 @@ kubectl apply -f "${REPO_ROOT}/configs/llm/model_config.yaml"
 kubectl apply -f "${REPO_ROOT}/configs/llm/kagent/remote_mcp_gateway.yaml"
 kubectl -n quant-system get modelconfig,remotemcpserver
 
-echo "==> [4/7] Cài Agent Registry (aregistry v0.5.0) & xác nhận Registry UI/API sống trước khi publish..."
-JWT_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-helm upgrade --install agentregistry oci://ghcr.io/agentregistry-dev/agentregistry/charts/agentregistry \
-  --version 0.5.0 \
-  --namespace agentregistry \
-  --create-namespace \
-  -f "${REPO_ROOT}/infra/k8s/gke/aregistry/values-gke.yaml" \
-  --set "config.jwtPrivateKey=${JWT_KEY}" \
-  --wait \
-  --timeout 5m
+echo "==> [4/7] Kiểm tra/Cài Agent Registry (aregistry v0.5.0) — không xoay JWT trên CD lặp lại..."
+if [[ "${SKIP_BOOTSTRAP_CHARTS}" == "1" ]] || helm status agentregistry -n agentregistry >/dev/null 2>&1; then
+  echo "    [OK] Giữ nguyên release agentregistry hiện có (không sinh lại config.jwtPrivateKey)."
+else
+  JWT_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+  helm upgrade --install agentregistry oci://ghcr.io/agentregistry-dev/agentregistry/charts/agentregistry \
+    --version 0.5.0 \
+    --namespace agentregistry \
+    --create-namespace \
+    -f "${REPO_ROOT}/infra/k8s/gke/aregistry/values-gke.yaml" \
+    --set "config.jwtPrivateKey=${JWT_KEY}" \
+    --wait \
+    --timeout 5m
+fi
 
 kubectl -n agentregistry get pods,svc -o wide | tee "${EVIDENCE_DIR}/aregistry_pre_publish_pods.txt"
 

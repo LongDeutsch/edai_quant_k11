@@ -1,0 +1,153 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agentgateway-sa
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    project: quant-edai
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentgateway
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    tier: llm-gateway
+    project: quant-edai
+    platform: gke
+    quant-edai.io/stack: stack-c
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agentgateway
+  template:
+    metadata:
+      labels:
+        app: agentgateway
+        tier: llm-gateway
+        platform: gke
+        quant-edai.io/stack: stack-c
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/role: "agentgateway-role"
+        vault.hashicorp.com/agent-inject-secret-agentgateway.env: "secret/data/quant-edai/agentgateway"
+        vault.hashicorp.com/agent-inject-template-agentgateway.env: |
+          {{- with secret "secret/data/quant-edai/agentgateway" -}}
+          GATEWAY_KEY_LEN={{ len .Data.data.gateway_api_key }}
+          OPENAI_KEY_LEN={{ len .Data.data.llm_upstream_api_key }}
+          {{- end -}}
+    spec:
+      serviceAccountName: agentgateway-sa
+      securityContext:
+        fsGroup: 65532
+      containers:
+        - name: agentgateway
+          image: cr.agentgateway.dev/agentgateway:v1.7.0
+          imagePullPolicy: IfNotPresent
+          args: ["-f", "/config/config.yaml"]
+          ports:
+            - containerPort: 3000
+              name: http
+            - containerPort: 15020
+              name: metrics
+          env:
+            - name: LLM_BASE_URL
+              value: "https://api.openai.com/v1"
+            - name: LLM_ROUTE_NAME
+              value: "gpt-4o-mini"
+            - name: LLM_UPSTREAM_MODEL
+              value: "gpt-4o-mini"
+            - name: LLM_CANARY_MODEL
+              value: "gpt-4.1-mini"
+            - name: ADMIN_UI_BIND_ADDR
+              value: "127.0.0.1"
+            - name: LLM_UPSTREAM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: llm_upstream_api_key
+            - name: GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: gateway_api_key
+            - name: ADMIN_UI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: admin_ui_api_key
+            - name: SESSION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: session_key
+            - name: MCP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: mcp_api_key
+          volumeMounts:
+            - name: config-vol
+              mountPath: /config/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: data-vol
+              mountPath: /config/data
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "192Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+      volumes:
+        - name: config-vol
+          configMap:
+            name: agentgateway-config
+        - name: data-vol
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    project: quant-edai
+spec:
+  type: ClusterIP
+  selector:
+    app: agentgateway
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+    - name: metrics
+      port: 15020
+      targetPort: 15020
