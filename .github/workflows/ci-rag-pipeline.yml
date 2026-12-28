@@ -125,11 +125,16 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Install official Aqua Trivy CLI (GPG-verified APT repo)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wget apt-transport-https gnupg
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq trivy
+          trivy --version
+
       - name: Trivy scan Retrieval image (blocking CRITICAL)
-        uses: aquasecurity/trivy-action@0.36.0
-        with:
-          image-ref: "quant-edai/quant-retrieval:ci"
-          format: "table"
-          severity: "CRITICAL"
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          trivy image --format table --severity CRITICAL --ignore-unfixed --exit-code 1 quant-edai/quant-retrieval:ci

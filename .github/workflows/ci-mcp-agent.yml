@@ -115,44 +115,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install official Aqua Trivy CLI (GPG-verified APT repo)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wget apt-transport-https gnupg
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq trivy
+          trivy --version
+
       - name: Build Feature API image (Dockerfile.serving)
         run: |
           docker build -f infra/docker/Dockerfile.serving -t quant-edai/feature-api:ci .
 
       - name: Trivy scan Feature API image (blocking CRITICAL)
-        uses: aquasecurity/trivy-action@0.36.0
-        with:
-          image-ref: "quant-edai/feature-api:ci"
-          format: "table"
-          severity: "CRITICAL"
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          trivy image --format table --severity CRITICAL --ignore-unfixed --exit-code 1 quant-edai/feature-api:ci
 
       - name: Build Chatbot UI image (Dockerfile.dashboard)
         run: |
           docker build -f infra/docker/Dockerfile.dashboard -t quant-edai/chatbot-ui:ci .
 
       - name: Trivy scan Chatbot UI image (blocking CRITICAL)
-        uses: aquasecurity/trivy-action@0.36.0
-        with:
-          image-ref: "quant-edai/chatbot-ui:ci"
-          format: "table"
-          severity: "CRITICAL"
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          trivy image --format table --severity CRITICAL --ignore-unfixed --exit-code 1 quant-edai/chatbot-ui:ci
 
       - name: Build MCP Server image (Dockerfile.mcp)
         run: |
           docker build -f infra/docker/Dockerfile.mcp -t quant-edai/mcp-features:ci .
 
       - name: Trivy scan MCP Server image (blocking CRITICAL)
-        uses: aquasecurity/trivy-action@0.36.0
-        with:
-          image-ref: "quant-edai/mcp-features:ci"
-          format: "table"
-          severity: "CRITICAL"
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          trivy image --format table --severity CRITICAL --ignore-unfixed --exit-code 1 quant-edai/mcp-features:ci
 
   kserve-build-and-trivy:
     name: Build KServe Inference Image + Trivy CRITICAL Gate
@@ -161,15 +156,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install official Aqua Trivy CLI (GPG-verified APT repo)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wget apt-transport-https gnupg
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq trivy
+          trivy --version
+
       - name: Build KServe ML Inference image (Dockerfile.kserve)
         run: |
           docker build -f infra/docker/Dockerfile.kserve -t quant-edai/quant-inference:ci .
 
       - name: Trivy scan KServe Inference image (blocking CRITICAL)
-        uses: aquasecurity/trivy-action@0.36.0
-        with:
-          image-ref: "quant-edai/quant-inference:ci"
-          format: "table"
-          severity: "CRITICAL"
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          trivy image --format table --severity CRITICAL --ignore-unfixed --exit-code 1 quant-edai/quant-inference:ci
