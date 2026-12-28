@@ -1,6 +1,8 @@
 # Sổ Tay Vận Hành CI/CD — Quant EDAI Platform (`CI_CD_RUNBOOK.md`)
 
-- **Phạm vi hiện tại:** **Phase 0 — Repo Hygiene & Refactor CD Tối Thiểu** (chạy kiểm chứng 100% offline, chi phí **`$0` GCP**).
+- **Phạm vi hiện tại:**
+  - **Phase 0 — Repo Hygiene & Refactor CD Tối Thiểu** (100% offline, `$0` GCP).
+  - **Phase 1 — Jenkins VM (`environments/cicd`) + GCP Secret Manager + GitHub App & Multibranch Pipeline**.
 - **Tài liệu thiết kế gốc:** [rubic/plan_cd_jenkins.md](../rubic/plan_cd_jenkins.md)
 - **Kiến trúc CI/CD đã chốt:** Hybrid (**GitHub Actions** làm Fast PR Gate + **Jenkins trên GCP VM `e2-standard-4`** làm Heavy Build & Push-based CD cho Data VM + GKE Cloud-C).
 
@@ -17,6 +19,14 @@
 7. [Bước 6 — Commit, Push & Kích Hoạt 5 GitHub Actions PR Gate](#7-bước-6--commit-push--kích-hoạt-5-github-actions-pr-gate)
 8. [Bảng Biến Môi Trường CD Chuẩn Hóa (Dùng Cho Jenkins Phase 1–3)](#8-bảng-biến-môi-trường-cd-chuẩn-hóa-dùng-cho-jenkins-phase-13)
 9. [Xử Lý Sự Cố Nhanh (Troubleshooting)](#9-xử-lý-sự-cố-nhanh-troubleshooting)
+10. [Phase 1 — Hướng Dẫn Dựng Jenkins VM, Secret Manager & Kết Nối GitHub](#10-phase-1--hướng-dẫn-dựng-jenkins-vm-secret-manager--kết-nối-github)
+    - [10.1. Chuẩn bị SSH Key Jenkins & Nạp 10 Secrets lên GCP Secret Manager](#101-chuẩn-bị-ssh-key-jenkins--nạp-10-secrets-lên-gcp-secret-manager)
+    - [10.2. Dựng Jenkins VM Bằng Terraform Tách State (`environments/cicd`)](#102-dựng-jenkins-vm-bằng-terraform-tách-state-environmentscicd)
+    - [10.3. Cập Nhật `jenkins_cidr` & SSH Key Vào `environments/prod` (và K8s RBAC)](#103-cập-nhật-jenkins_cidr--ssh-key-vào-environmentsprod-và-k8s-rbac)
+    - [10.4. Bootstrap Docker, UFW & Khởi Chạy Jenkins + Agent + Caddy HTTPS Trên VM](#104-bootstrap-docker-ufw--khởi-chạy-jenkins--agent--caddy-https-trên-vm)
+    - [10.5. Tạo GitHub App, Nạp 5 Credentials & Tạo Multibranch Pipeline](#105-tạo-github-app-nạp-5-credentials--tạo-multibranch-pipeline)
+    - [10.6. Bật Branch Protection & Kiểm Chứng Mạch 2 Chiều GitHub ↔ Jenkins](#106-bật-branch-protection--kiểm-chứng-mạch-2-chiều-github--jenkins)
+    - [10.7. Quy Trình Tắt / Bật Jenkins VM Tiết Kiệm Chi Phí GCP](#107-quy-trình-tắt--bật-jenkins-vm-tiết-kiệm-chi-phí-gcp)
 
 ---
 
@@ -277,3 +287,200 @@ Từ Phase 0 trở đi, toàn bộ scripts và Ansible đã hỗ trợ chạy s�
 | `helm template` báo `Mutable tag 'latest' ... is forbidden` | Helm chart đã cấm tag mutable `:latest` | Truyền `--set image.digest=sha256:...` hoặc `--set image.tag=<git-short-sha>` |
 | `git commit` bị chặn bởi Gitleaks | Có chuỗi giống API key hoặc key entropy cao trong file staged | Kiểm tra dòng bị báo; nếu là secret thật thì xóa ngay, nếu là dummy test thì đổi sang chuỗi entropy thấp (vd `0000...`) hoặc thêm `# gitleaks:allow` |
 | `ansible-playbook` báo thiếu collection `community.docker` | Môi trường máy mới chưa cài Ansible Galaxy collections | Chạy `ansible-galaxy collection install "community.docker:>=3.8.0,<5.0.0" "google.cloud:>=1.3.0,<2.0.0"` |
+
+---
+
+## 10. Phase 1 — Hướng Dẫn Dựng Jenkins VM, Secret Manager & Kết Nối GitHub
+
+> **Điều kiện bắt buộc trước khi chạy Phase 1:** `infra/terraform/environments/prod` phải đã được `apply` ít nhất phần VPC (`quant-edai-vpc` và `quant-edai-subnet`) vì Jenkins VM gắn trực tiếp vào VPC này.
+
+### 10.1. Chuẩn bị SSH Key Jenkins & Nạp 10 Secrets lên GCP Secret Manager
+
+```bash
+source infra/iac/00-env.sh
+```
+- **Ý nghĩa:** Nạp các biến nền (`PROJECT_ID`, `REGION`, `ZONE`, `TF_STATE_BUCKET`) vào phiên terminal hiện tại để các lệnh bên dưới không phải gõ lại thủ công.
+
+```bash
+mkdir -p "$HOME/iac-secrets" && chmod 700 "$HOME/iac-secrets"
+ssh-keygen -t ed25519 -C "jenkins-cd@quant-edai" -f "$HOME/iac-secrets/jenkins_ansible_ed25519" -N ""
+chmod 600 "$HOME/iac-secrets/jenkins_ansible_ed25519"
+```
+- **Ý nghĩa:** Tạo cặp khóa SSH Ed25519 **riêng biệt cho Jenkins Ansible** (tách hoàn toàn khỏi khóa cá nhân `~/.ssh/id_ed25519`). Public key sẽ đưa vào metadata Data VM, còn private key sẽ nạp vào Jenkins Credentials.
+
+```bash
+bash infra/iac/init-gcp-secret-manager.sh
+```
+- **Ý nghĩa:** Bật `secretmanager.googleapis.com` và tự động nạp đủ **10 runtime secrets** (`postgres`, `clickhouse`, `redis`, `feature_api_key`, `openai_api_key`, `gateway_api_key`, `admin_ui_api_key`, `session_key`, `mcp_api_key`, `ingress_basic_auth_password`) từ `infra/ansible/group_vars/vault.yml` (hoặc biến môi trường) lên **GCP Secret Manager** mà không in bất kỳ giá trị mật khẩu nào ra màn hình.
+
+```bash
+gcloud secrets list --project="${PROJECT_ID}" --filter="name:quant-" --format="table(name,createTime)"
+```
+- **Ý nghĩa:** Kiểm tra xác nhận toàn bộ 10 secret `quant-*` đã có mặt trên GCP Secret Manager (Single Source of Truth cho Jenkins).
+
+---
+
+### 10.2. Dựng Jenkins VM Bằng Terraform Tách State (`environments/cicd`)
+
+```bash
+cd infra/terraform/environments/cicd
+cp backend.tf.example backend.tf
+cp terraform.tfvars.example terraform.tfvars
+```
+- **Ý nghĩa:** Tạo 2 file cấu hình cục bộ (đều đã được `.gitignore` chặn commit) cho state riêng `quant-edai/cicd`, tách độc lập khỏi vòng đời `environments/prod`.
+
+*(Mở `backend.tf` thay `your-gcp-project-id` bằng `PROJECT_ID` thật; mở `terraform.tfvars` điền `project_id`, `ssh_user`, và `admin_cidr = "<IPv4-của-bạn>/32"` — có thể xem IPv4 bằng `curl -4 -s https://api.ipify.org`.)*
+
+```bash
+terraform -chdir=infra/terraform/environments/cicd init
+```
+- **Ý nghĩa:** Khởi tạo Terraform provider Google và kết nối Remote State GCS tại prefix `quant-edai/cicd`.
+
+```bash
+terraform -chdir=infra/terraform/environments/cicd plan -out=tfplan
+```
+- **Ý nghĩa:** Xem trước kế hoạch tạo tài nguyên trên GCP (VM `e2-standard-4` + đĩa 100 GB + Static IP + Daily Snapshot riêng + 2 SA `quant-edai-jenkins-cd-sa` & `quant-edai-tf-infra-sa` với SA Impersonation + Firewall SSH/443).
+
+```bash
+terraform -chdir=infra/terraform/environments/cicd apply tfplan
+terraform -chdir=infra/terraform/environments/cicd output
+```
+- **Ý nghĩa:** Tạo thật Jenkins VM trên GCP và in ra 7 output quan trọng (`jenkins_external_ip`, `jenkins_cidr`, `jenkins_internal_ip`, `jenkins_cd_service_account`, `terraform_infra_service_account`) để dùng cho các bước kế tiếp.
+
+---
+
+### 10.3. Cập Nhật `jenkins_cidr` & SSH Key Vào `environments/prod` (và K8s RBAC)
+
+```bash
+JENKINS_CIDR="$(terraform -chdir=infra/terraform/environments/cicd output -raw jenkins_cidr)"
+echo "JENKINS_CIDR=${JENKINS_CIDR}"
+```
+- **Ý nghĩa:** Lấy địa chỉ IP tĩnh `/32` của Jenkins VM vừa tạo để cấp quyền truy cập GKE API song song với `admin_cidr`.
+
+*(Thêm 2 dòng sau vào `infra/terraform/environments/prod/terraform.tfvars`:)*
+```hcl
+jenkins_cidr            = "<GIÁ_TRỊ_JENKINS_CIDR_Ở_TRÊN>"
+extra_ssh_pub_key_paths = ["~/iac-secrets/jenkins_ansible_ed25519.pub"]
+```
+
+```bash
+make iac-plan && make iac-apply
+```
+- **Ý nghĩa:** Áp dụng thay đổi vào `environments/prod` để: (1) gắn thêm IP tĩnh Jenkins vào `master_authorized_networks` của GKE, (2) kích hoạt firewall nội VPC `quant-edai-allow-jenkins-internal-cd` (cổng `22`/`8000` theo tag `quant-jenkins-server`), và (3) thêm SSH public key của Jenkins vào Data VM.
+
+```bash
+sed "s|__PROJECT_ID__|${PROJECT_ID}|g" infra/k8s/gke/jenkins_cd_rbac.yaml | kubectl apply -f -
+```
+- **Ý nghĩa:** *(Chạy khi cụm GKE đang bật)* Cấp quyền Kubernetes RBAC tối thiểu cho `quant-edai-jenkins-cd-sa` chỉ được ghi trong 4 namespace app (`kserve-inference`, `quant-system`, `observability`, `agentregistry`) và chỉ đọc Service trong `ingress-nginx` — kết hợp với GCP IAM `roles/container.clusterViewer` để không thể ghi vào `vault` hay `kube-system`.
+
+---
+
+### 10.4. Bootstrap Docker, UFW & Khởi Chạy Jenkins + Agent + Caddy HTTPS Trên VM
+
+```bash
+JENKINS_IP="$(terraform -chdir=infra/terraform/environments/cicd output -raw jenkins_external_ip)"
+ADMIN_CIDR="$(curl -4 -fsS https://api.ipify.org)/32"
+ssh -i ~/.ssh/id_ed25519 "$(whoami)@${JENKINS_IP}" "mkdir -p /opt/quant_jenkins"
+scp -i ~/.ssh/id_ed25519 -r infra/jenkins "$(whoami)@${JENKINS_IP}:/opt/quant_jenkins/"
+```
+- **Ý nghĩa:** SSH vào Jenkins VM (bằng Static IP) và đồng bộ thư mục `infra/jenkins/` (chứa JCasC, Dockerfile Controller/Agent, Caddyfile, Docker Compose, script bootstrap) lên `/opt/quant_jenkins/`.
+
+```bash
+ssh -i ~/.ssh/id_ed25519 "$(whoami)@${JENKINS_IP}" "ADMIN_CIDR='${ADMIN_CIDR}' sudo -E bash /opt/quant_jenkins/jenkins/bootstrap-jenkins-vm.sh"
+```
+- **Ý nghĩa:** Cài đặt tự động Docker CE, Buildx, Compose v2, log rotation, tạo thư mục cache `/var/cache/quant-edai` trên đĩa 100 GB và bật host UFW (chỉ mở SSH cho `ADMIN_CIDR` và HTTPS `443`, khóa hoàn toàn cổng `8080`). Ghi lại giá trị **`DOCKER_GID`** in ở cuối lệnh.
+
+*(SSH vào Jenkins VM để tạo file `.env.jenkins` và khởi chạy lần đầu:)*
+
+```bash
+ssh -i ~/.ssh/id_ed25519 "$(whoami)@${JENKINS_IP}"
+cd /opt/quant_jenkins/jenkins
+cp .env.jenkins.example .env.jenkins && chmod 600 .env.jenkins
+```
+- **Ý nghĩa:** Tạo file biến môi trường cục bộ `.env.jenkins` (quyền `0600` chỉ chủ sở hữu đọc được). Điền `JENKINS_HOST=jenkins.<JENKINS_IP>.sslip.io`, `JENKINS_URL=https://jenkins.<JENKINS_IP>.sslip.io`, `ADMIN_CIDR=<IP-của-bạn>/32`, `CADDY_TLS_DIRECTIVE=tls internal` *(hoặc để trống nếu dùng tên miền thật + Let's Encrypt với port 80)*, mật khẩu mạnh cho `quantadmin` & `release-approver`, và `DOCKER_GID`.
+
+```bash
+docker compose -f docker-compose.jenkins.yml --env-file .env.jenkins up -d --build jenkins-controller caddy
+```
+- **Ý nghĩa:** Build image Jenkins Controller (tự cài sẵn toàn bộ plugin trong `plugins.txt` + nạp JCasC `casc.yaml` với `numExecutors: 0`, RBAC 3 vai trò) và bật Reverse Proxy HTTPS Caddy.
+
+```bash
+docker exec quant_jenkins_controller curl -fsS http://127.0.0.1:8080/login >/dev/null && echo "[OK] Jenkins Controller is healthy"
+```
+- **Ý nghĩa:** Xác nhận Jenkins Controller đã khởi động xong và lắng nghe nội bộ tại `127.0.0.1:8080`.
+
+*(Mở trình duyệt tới `https://jenkins.<JENKINS_IP>.sslip.io`, đăng nhập bằng `quantadmin`, vào **Manage Jenkins → Nodes → `quant-amd64-agent`**, copy chuỗi `-secret <AGENT_SECRET>` dán vào `JENKINS_AGENT_SECRET` trong `.env.jenkins`, rồi chạy tiếp lệnh bên dưới trên Jenkins VM:)*
+
+```bash
+docker compose -f docker-compose.jenkins.yml --env-file .env.jenkins up -d --build jenkins-agent
+docker compose -f docker-compose.jenkins.yml --env-file .env.jenkins ps
+```
+- **Ý nghĩa:** Build image custom `Dockerfile.agent` (cài đủ 14 công cụ: Python 3.11, Docker Buildx, gcloud, kubectl, Helm, Terraform 1.9.8, Ansible, Trivy, Gitleaks, kubeconform, shellcheck, hadolint, ruff) và kết nối Agent `quant-amd64` vào Controller qua WebSocket.
+
+---
+
+### 10.5. Tạo GitHub App, Nạp 5 Credentials & Tạo Multibranch Pipeline
+
+1. **Trên GitHub** (`Settings → Developer settings → GitHub Apps → New GitHub App`):
+   - **Name:** `quant-edai-jenkins-ci`
+   - **Webhook URL:** `https://jenkins.<JENKINS_IP>.sslip.io/github-webhook/`
+   - **Webhook Secret:** sinh chuỗi 32-byte hex bằng lệnh sau trên máy local:
+     ```bash
+     python3 -c 'import secrets; print(secrets.token_hex(32))'
+     ```
+     - **Ý nghĩa:** Tạo chuỗi bí mật ngẫu nhiên chuẩn mật mã học cho xác thực HMAC-SHA256 giữa GitHub Webhook và Jenkins.
+   - **Permissions:** `Contents: Read-only`, `Metadata: Read-only`, `Checks: Read & write`, `Commit statuses: Read & write`, `Pull requests: Read & write`.
+   - **Events:** tick `Push`, `Pull request`, `Release`.
+   - Tạo **Private Key (`.pem`)**, rồi **Install App** vào duy nhất repo `LongDeutsch/edai_quant_k11`. Ghi lại `App ID`.
+
+2. **Chuyển Private Key của GitHub App sang định dạng PKCS#8 cho Jenkins:**
+   ```bash
+   openssl pkcs8 -topk8 -inform PEM -outform PEM \
+     -in ~/Downloads/quant-edai-jenkins-ci.*.private-key.pem \
+     -out ~/iac-secrets/github-app-quant-edai.pkcs8.pem -nocrypt
+   chmod 600 ~/iac-secrets/github-app-quant-edai.pkcs8.pem
+   ```
+   - **Ý nghĩa:** Jenkins GitHub App plugin yêu cầu khóa định dạng PKCS#8; lệnh chuyển đổi giữ quyền `0600` trong `~/iac-secrets/` ngoài Git.
+
+3. **Khai báo 5 Credentials tối thiểu trên Jenkins UI** (`Manage Jenkins → Credentials → System → Global`):
+   - `github-app-quant-edai` *(Kind: GitHub App)* — điền `App ID` + nội dung file `.pkcs8.pem`.
+   - `github-webhook-secret` *(Kind: Secret text)* — điền chuỗi Webhook Secret vừa tạo.
+   - `gcp-project-id` *(Kind: Secret text)* — điền `PROJECT_ID` thật.
+   - `jenkins-ansible-ssh-key` *(Kind: SSH Username with private key)* — điền username VM + nội dung `~/iac-secrets/jenkins_ansible_ed25519`.
+   - `slack-webhook-url` *(Kind: Secret text, tùy chọn)* — nếu muốn nhận thông báo Slack.
+
+4. **Tạo job Multibranch Pipeline trên Jenkins UI** (`New Item → Multibranch Pipeline`, tên `quant-edai-app-cicd`):
+   - **Branch Sources → GitHub:** chọn Credentials `github-app-quant-edai`, Repository HTTPS URL `https://github.com/LongDeutsch/edai_quant_k11.git`.
+   - **Behaviors:** giữ `Discover branches` (*Exclude branches that are also filed as PRs*), `Discover pull requests from origin` (*Merging the PR with target branch*), và thêm `Discover tags`.
+   - **Build Configuration:** `by Jenkinsfile`, Script Path `Jenkinsfile`.
+   - Bấm **Save** để chạy scan lần đầu (sẽ thực thi `Jenkinsfile` khung Phase 1 trên `quant-amd64-agent`).
+
+---
+
+### 10.6. Bật Branch Protection & Kiểm Chứng Mạch 2 Chiều GitHub ↔ Jenkins
+
+1. **Bật Branch Protection cho `main` trên GitHub** (`Repo Settings → Branches → Add branch protection rule`):
+   - Branch name pattern: `main`
+   - Tick **Require status checks to pass before merging** → chọn 5 GHA checks (`ci-iac`, `ci-mcp-agent`, `ci-rag-pipeline`, `ci-stream-features`, `ci-coordinator`) + check của Jenkins (`continuous-integration/jenkins/...`).
+   - Không cần tick bắt buộc approval người khác vì repo làm một mình; giữ chặn **force pushes** và **deletions**.
+
+2. **Kiểm chứng bảo mật bề mặt Reverse Proxy (từ IP ngoài `ADMIN_CIDR` hoặc kiểm tra webhook):**
+   ```bash
+   curl -sk -o /dev/null -w "GET /login without admin IP or invalid webhook POST -> HTTP %{http_code}\n" \
+     -X POST "https://jenkins.${JENKINS_IP}.sslip.io/github-webhook/" -d '{}'
+   ```
+   - **Ý nghĩa:** Gửi thử 1 request Webhook giả không có chữ ký HMAC hợp lệ — Jenkins phải từ chối (không kích hoạt build), chứng minh bề mặt `/github-webhook/` an toàn.
+
+---
+
+### 10.7. Quy Trình Tắt / Bật Jenkins VM Tiết Kiệm Chi Phí GCP
+
+```bash
+gcloud compute instances stop quant-edai-jenkins-vm --zone="${ZONE}" --project="${PROJECT_ID}"
+```
+- **Ý nghĩa:** Tắt Jenkins VM khi không làm việc để đưa phí compute `e2-standard-4` về **`$0/giờ`** (toàn bộ `JENKINS_HOME`, JCasC và Buildx cache vẫn được giữ nguyên trên ổ đĩa 100 GB).
+
+```bash
+gcloud compute instances start quant-edai-jenkins-vm --zone="${ZONE}" --project="${PROJECT_ID}"
+```
+- **Ý nghĩa:** Bật lại Jenkins VM khi cần chạy CI/CD; Docker Compose (`restart: unless-stopped`) tự khởi động lại Controller, Agent và Caddy. *(Lưu ý: nếu có commit được push lên GitHub lúc VM đang tắt, vào job `quant-edai-app-cicd` bấm **Scan Repository Now** một lần để Jenkins đồng bộ các commit đó.)*

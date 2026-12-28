@@ -1,0 +1,32 @@
+# ==============================================================================
+# Quant EDAI — Minimal Pinned Jenkins Plugin Set (Phase 1)
+# Installed via jenkins-plugin-cli during Dockerfile.controller build.
+# ==============================================================================
+# Pipeline Core
+workflow-aggregator:latest
+pipeline-stage-view:latest
+pipeline-graph-view:latest
+lockable-resources:latest
+timestamper:latest
+ansicolor:latest
+ws-cleanup:latest
+
+# GitHub Integration (GitHub App + Checks + Multibranch)
+github-branch-source:latest
+github:latest
+git:latest
+github-checks:latest
+
+# Containers, Credentials & RBAC Security
+docker-workflow:latest
+docker-commons:latest
+credentials-binding:latest
+ssh-agent:latest
+role-strategy:latest
+
+# Config-as-Code, Test/Coverage Reporting & Notifications
+configuration-as-code:latest
+junit:latest
+coverage:latest
+htmlpublisher:latest
+slack:latest

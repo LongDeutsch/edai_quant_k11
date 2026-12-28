@@ -1,0 +1,44 @@
+# ==============================================================================
+# Quant EDAI — Hardened HTTPS Reverse Proxy for Jenkins (Caddy)
+# ==============================================================================
+# Surface Isolation (Minimum Production Standard):
+#   1. Default-deny: every non-matching path/IP gets HTTP 403 Forbidden.
+#   2. `/github-webhook/*` is exposed over HTTPS (443) for GitHub Webhooks
+#      (Jenkins validates HMAC-SHA256 using `github-webhook-secret`).
+#   3. Jenkins Web UI (`/`, `/login`, `/manage`, `/script`) is STRICTLY locked
+#      to `{$ADMIN_CIDR}` (never exposed to public internet).
+#
+# TLS Mode:
+#   - For custom domain with DNS pointing to Jenkins Static IP: Caddy issues
+#     Let's Encrypt TLS automatically (set enable_http_acme_challenge = true).
+#   - For sslip.io (`jenkins.<STATIC_IP>.sslip.io`) without port 80: use
+#     `tls internal` (or Let's Encrypt if port 80 is enabled).
+# ==============================================================================
+
+{$JENKINS_HOST} {
+    # Set `tls internal` if using self-signed TLS without port 80 ACME;
+    # comment out `tls internal` when using a real domain + Let's Encrypt.
+    {$CADDY_TLS_DIRECTIVE}
+
+    # 1. Public webhook endpoint ONLY (GitHub signs payload with HMAC-SHA256)
+    @github_webhook {
+        path /github-webhook /github-webhook/*
+        method POST
+    }
+    handle @github_webhook {
+        reverse_proxy jenkins-controller:8080
+    }
+
+    # 2. Jenkins Web UI & API strictly restricted to ADMIN_CIDR
+    @admin_ui {
+        remote_ip {$ADMIN_CIDR}
+    }
+    handle @admin_ui {
+        reverse_proxy jenkins-controller:8080
+    }
+
+    # 3. Default deny everything else
+    handle {
+        respond "Forbidden" 403
+    }
+}
