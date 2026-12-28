@@ -38,11 +38,13 @@ jobs:
         with:
           terraform_version: "1.9.8"
 
-      - name: Terraform fmt & validate (offline)
+      - name: Terraform fmt & validate (offline — prod & cicd)
         run: |
           terraform -chdir=infra/terraform fmt -check -recursive
           terraform -chdir=infra/terraform/environments/prod init -backend=false -input=false
           terraform -chdir=infra/terraform/environments/prod validate
+          terraform -chdir=infra/terraform/environments/cicd init -backend=false -input=false
+          terraform -chdir=infra/terraform/environments/cicd validate
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5

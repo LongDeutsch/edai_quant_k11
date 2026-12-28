@@ -1,0 +1,94 @@
+# ==============================================================================
+# Quant EDAI — Jenkins Controller + linux/amd64 Agent + Caddy HTTPS Proxy
+# ==============================================================================
+# Usage on Jenkins VM (/opt/quant_jenkins):
+#   cp infra/jenkins/.env.jenkins.example .env.jenkins && chmod 600 .env.jenkins
+#   # Fill secrets & JENKINS_HOST / ADMIN_CIDR in .env.jenkins
+#   docker compose -f infra/jenkins/docker-compose.jenkins.yml --env-file .env.jenkins up -d --build
+# ==============================================================================
+
+services:
+  jenkins-controller:
+    build:
+      context: .
+      dockerfile: Dockerfile.controller
+    container_name: quant_jenkins_controller
+    restart: unless-stopped
+    networks:
+      - jenkins_net
+    # Strictly loopback only; external traffic MUST pass through Caddy HTTPS (:443)
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      JENKINS_URL: "${JENKINS_URL:?JENKINS_URL required}"
+      JENKINS_ADMIN_USER: "${JENKINS_ADMIN_USER:-quantadmin}"
+      JENKINS_ADMIN_PASSWORD: "${JENKINS_ADMIN_PASSWORD:?JENKINS_ADMIN_PASSWORD required}"
+      JENKINS_APPROVER_USER: "${JENKINS_APPROVER_USER:-release-approver}"
+      JENKINS_APPROVER_PASSWORD: "${JENKINS_APPROVER_PASSWORD:?JENKINS_APPROVER_PASSWORD required}"
+      CASC_JENKINS_CONFIG: "/var/jenkins_home/casc_configs/casc.yaml"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - ./casc.yaml:/var/jenkins_home/casc_configs/casc.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/login >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+
+  jenkins-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    container_name: quant_jenkins_agent
+    restart: unless-stopped
+    depends_on:
+      jenkins-controller:
+        condition: service_healthy
+    networks:
+      - jenkins_net
+    # Join host docker group GID so non-root jenkins user can run `docker buildx`
+    group_add:
+      - "${DOCKER_GID:?Set DOCKER_GID from 'stat -c %g /var/run/docker.sock'}"
+    environment:
+      JENKINS_URL: "http://jenkins-controller:8080"
+      JENKINS_WEB_SOCKET: "true"
+      JENKINS_AGENT_NAME: "quant-amd64-agent"
+      JENKINS_SECRET: "${JENKINS_AGENT_SECRET:?JENKINS_AGENT_SECRET required}"
+      JENKINS_AGENT_WORKDIR: "/home/jenkins/agent"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/cache/quant-edai:/var/cache/quant-edai
+      - jenkins_agent_work:/home/jenkins/agent
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: quant_jenkins_caddy
+    restart: unless-stopped
+    depends_on:
+      jenkins-controller:
+        condition: service_healthy
+    networks:
+      - jenkins_net
+    ports:
+      - "443:443"
+      - "80:80"
+    environment:
+      JENKINS_HOST: "${JENKINS_HOST:?JENKINS_HOST required}"
+      ADMIN_CIDR: "${ADMIN_CIDR:?ADMIN_CIDR required}"
+      CADDY_TLS_DIRECTIVE: "${CADDY_TLS_DIRECTIVE:-}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  jenkins_net:
+    name: quant_jenkins_net
+    driver: bridge
+
+volumes:
+  jenkins_home:
+  jenkins_agent_work:
+  caddy_data:
+  caddy_config:

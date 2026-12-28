@@ -1,0 +1,82 @@
+# ==============================================================================
+# Quant EDAI — Jenkins Configuration as Code (JCasC, Phase 1 Hardened)
+# ==============================================================================
+# Zero plaintext secrets in Git: all sensitive values are interpolated from
+# container environment variables (.env.jenkins on Jenkins VM, chmod 600).
+# ==============================================================================
+
+jenkins:
+  systemMessage: "Quant EDAI CI/CD Platform — Managed via JCasC (Phase 1+)"
+  # Hardening: ZERO executors on Controller; all jobs run on quant-amd64 agent.
+  numExecutors: 0
+  mode: EXCLUSIVE
+  crumbIssuer:
+    standard:
+      excludeClientIPFromCrumb: false
+
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER:-quantadmin}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+        - id: "${JENKINS_APPROVER_USER:-release-approver}"
+          password: "${JENKINS_APPROVER_PASSWORD}"
+
+  authorizationStrategy:
+    roleBased:
+      roles:
+        global:
+          - name: "admin"
+            description: "Full Jenkins & credentials administration"
+            permissions:
+              - "Overall/Administer"
+            entries:
+              - user: "${JENKINS_ADMIN_USER:-quantadmin}"
+          - name: "release-approver"
+            description: "Can inspect pipelines and approve Production deployment gates"
+            permissions:
+              - "Overall/Read"
+              - "Job/Read"
+              - "Job/Build"
+              - "Job/Cancel"
+              - "Run/Replay"
+              - "Run/Update"
+              - "View/Read"
+            entries:
+              - user: "${JENKINS_APPROVER_USER:-release-approver}"
+          - name: "developer"
+            description: "Read-only build visibility; cannot approve Production or read credentials"
+            permissions:
+              - "Overall/Read"
+              - "Job/Read"
+              - "View/Read"
+            entries: []
+
+  remotingSecurity:
+    enabled: true
+
+  nodes:
+    - permanent:
+        name: "quant-amd64-agent"
+        labelString: "quant-amd64 linux-amd64 docker"
+        mode: NORMAL
+        numExecutors: 2
+        remoteFS: "/home/jenkins/agent"
+        launcher:
+          inbound:
+            webSocket: true
+
+unclassified:
+  location:
+    url: "${JENKINS_URL}"
+    adminAddress: "quant-cicd@quant-edai.local"
+
+  githubPluginConfig:
+    configs:
+      - name: "GitHub Public"
+        apiUrl: "https://api.github.com"
+        manageHooks: false
+
+  timestamperConfig:
+    allPipelines: true

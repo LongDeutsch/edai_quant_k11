@@ -1,0 +1,131 @@
+# ==============================================================================
+# Quant EDAI — Least-Privilege K8s RBAC for Jenkins App CD Service Account
+# ==============================================================================
+# Paired with GCP IAM `roles/container.clusterViewer` (NOT container.developer):
+#   - Write access ONLY in 4 app namespaces:
+#       kserve-inference, quant-system, observability, agentregistry
+#   - Read-only `services` in `ingress-nginx` (to read External LB IP)
+#   - ZERO write permissions in `vault`, `kube-system`, or `kagent`
+#
+# Apply once after GKE cluster bootstrap:
+#   sed "s|__PROJECT_ID__|${PROJECT_ID}|g" infra/k8s/gke/jenkins_cd_rbac.yaml | kubectl apply -f -
+# ==============================================================================
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quant-jenkins-cd-deployer
+  namespace: kserve-inference
+rules:
+  - apiGroups: ["", "apps", "batch", "networking.k8s.io", "autoscaling"]
+    resources: ["deployments", "replicasets", "pods", "pods/exec", "pods/log", "services", "serviceaccounts", "configmaps", "secrets", "jobs", "networkpolicies", "horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quant-jenkins-cd-deployer-binding
+  namespace: kserve-inference
+subjects:
+  - kind: User
+    name: "quant-edai-jenkins-cd-sa@__PROJECT_ID__.iam.gserviceaccount.com"
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: quant-jenkins-cd-deployer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quant-jenkins-cd-deployer
+  namespace: quant-system
+rules:
+  - apiGroups: ["", "apps", "batch", "networking.k8s.io", "autoscaling", "kagent.dev"]
+    resources: ["deployments", "replicasets", "pods", "pods/exec", "pods/log", "services", "serviceaccounts", "configmaps", "secrets", "jobs", "networkpolicies", "horizontalpodautoscalers", "ingresses", "agents", "modelconfigs", "remotemcpservers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quant-jenkins-cd-deployer-binding
+  namespace: quant-system
+subjects:
+  - kind: User
+    name: "quant-edai-jenkins-cd-sa@__PROJECT_ID__.iam.gserviceaccount.com"
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: quant-jenkins-cd-deployer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quant-jenkins-cd-deployer
+  namespace: observability
+rules:
+  - apiGroups: ["", "apps", "networking.k8s.io"]
+    resources: ["deployments", "daemonsets", "pods", "pods/log", "services", "serviceaccounts", "configmaps", "secrets", "networkpolicies", "ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quant-jenkins-cd-deployer-binding
+  namespace: observability
+subjects:
+  - kind: User
+    name: "quant-edai-jenkins-cd-sa@__PROJECT_ID__.iam.gserviceaccount.com"
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: quant-jenkins-cd-deployer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quant-jenkins-cd-deployer
+  namespace: agentregistry
+rules:
+  - apiGroups: ["", "apps", "networking.k8s.io"]
+    resources: ["deployments", "pods", "pods/exec", "pods/log", "services", "ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quant-jenkins-cd-deployer-binding
+  namespace: agentregistry
+subjects:
+  - kind: User
+    name: "quant-edai-jenkins-cd-sa@__PROJECT_ID__.iam.gserviceaccount.com"
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: quant-jenkins-cd-deployer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quant-jenkins-cd-lb-reader
+  namespace: ingress-nginx
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quant-jenkins-cd-lb-reader-binding
+  namespace: ingress-nginx
+subjects:
+  - kind: User
+    name: "quant-edai-jenkins-cd-sa@__PROJECT_ID__.iam.gserviceaccount.com"
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: quant-jenkins-cd-lb-reader
+  apiGroup: rbac.authorization.k8s.io

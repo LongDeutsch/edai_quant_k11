@@ -1,0 +1,100 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# Quant EDAI — Dedicated linux/amd64 Jenkins Build & Deploy Agent (Phase 1)
+# ==============================================================================
+# Toolchain pinned to match quant_edai CI/CD requirements:
+#   - JDK 21 (inbound-agent base)
+#   - Python 3.11 + pip + venv + ruff
+#   - Docker CLI + Buildx plugin
+#   - Google Cloud CLI + gke-gcloud-auth-plugin
+#   - kubectl v1.31.4, Helm v3.16.4, Terraform 1.9.8
+#   - Ansible (>=10,<12 from PyPI — bundled community.docker & google.cloud)
+#   - Trivy (GPG-verified Aqua APT repo), Gitleaks v8.21.2,
+#     kubeconform v0.6.7, shellcheck, hadolint v2.12.0
+# ==============================================================================
+
+FROM jenkins/inbound-agent:latest-jdk21
+
+USER root
+
+ARG TERRAFORM_VERSION=1.9.8
+ARG KUBECTL_VERSION=v1.31.4
+ARG HELM_VERSION=v3.16.4
+ARG GITLEAKS_VERSION=8.21.2
+ARG KUBECONFORM_VERSION=0.6.7
+ARG HADOLINT_VERSION=v2.12.0
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    USE_GKE_GCLOUD_AUTH_PLUGIN=True \
+    HF_HOME=/var/cache/quant-edai/huggingface \
+    SENTENCE_TRANSFORMERS_HOME=/var/cache/quant-edai/huggingface
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      apt-transport-https \
+      ca-certificates \
+      curl \
+      git \
+      gnupg \
+      jq \
+      lsb-release \
+      openssh-client \
+      python3 \
+      python3-pip \
+      python3-venv \
+      shellcheck \
+      unzip \
+      wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# 1. Docker CLI + Buildx plugin (uses host Docker daemon via mounted socket)
+RUN install -m 0755 -d /etc/apt/keyrings \
+    && curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg \
+    && chmod a+r /etc/apt/keyrings/docker.gpg \
+    && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+       > /etc/apt/sources.list.d/docker.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2. Google Cloud CLI + GKE Auth Plugin
+RUN curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" \
+       > /etc/apt/sources.list.d/google-cloud-sdk.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin \
+    && rm -rf /var/lib/apt/lists/*
+
+# 3. Aqua Security Trivy CLI (GPG-verified official APT repo)
+RUN wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor -o /usr/share/keyrings/trivy.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" \
+       > /etc/apt/sources.list.d/trivy.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends trivy \
+    && rm -rf /var/lib/apt/lists/*
+
+# 4. kubectl, Helm, Terraform, Gitleaks, kubeconform, hadolint (linux/amd64)
+RUN curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" \
+    && chmod +x /usr/local/bin/kubectl \
+    && curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C /tmp \
+    && mv /tmp/linux-amd64/helm /usr/local/bin/helm && rm -rf /tmp/linux-amd64 \
+    && curl -fsSL -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" \
+    && unzip -q /tmp/terraform.zip -d /usr/local/bin && rm -f /tmp/terraform.zip \
+    && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+       | tar -xz -C /usr/local/bin gitleaks \
+    && curl -fsSL "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+       | tar -xz -C /usr/local/bin kubeconform \
+    && curl -fsSL -o /usr/local/bin/hadolint "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-Linux-x86_64" \
+    && chmod +x /usr/local/bin/hadolint
+
+# 5. Ansible (bundled community.docker & google.cloud from PyPI) + ruff
+RUN pip3 install --no-cache-dir --break-system-packages \
+      "ansible>=10,<12" \
+      "google-auth>=2.29.0" \
+      "requests>=2.31.0" \
+      "ruff>=0.6.0"
+
+# 6. Persistent cache directories on the 100 GB Jenkins VM disk
+RUN mkdir -p /var/cache/quant-edai/buildx /var/cache/quant-edai/huggingface \
+    && chown -R jenkins:jenkins /var/cache/quant-edai
+
+USER jenkins

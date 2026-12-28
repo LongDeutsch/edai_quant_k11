@@ -1,0 +1,19 @@
+# ==============================================================================
+# Quant EDAI — Jenkins CI/CD VM Variables Template (environments/cicd)
+# ==============================================================================
+# Usage:
+#   cp terraform.tfvars.example terraform.tfvars
+#   # Fill project_id, ssh_user, and admin_cidr (/32)
+#   terraform init && terraform plan -out=tfplan && terraform apply tfplan
+# ==============================================================================
+
+project_id       = "your-gcp-project-id"
+region           = "asia-southeast1"
+zone             = "asia-southeast1-b"
+admin_cidr       = "203.0.113.10/32"
+ssh_user         = "your-linux-username"
+ssh_pub_key_path = "~/.ssh/id_ed25519.pub"
+
+jenkins_machine_type       = "e2-standard-4"
+jenkins_disk_size_gb       = 100
+enable_http_acme_challenge = false
