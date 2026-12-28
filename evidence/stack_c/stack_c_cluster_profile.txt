@@ -1,0 +1,72 @@
+=== Timestamp: 2026-12-27T09:07:47Z ===
+location: asia-southeast1-b
+name: quant-edai-gke
+networkConfig:
+  datapathProvider: ADVANCED_DATAPATH
+nodePools:
+- config:
+    diskSizeGb: 60
+    machineType: e2-standard-4
+  name: quant-spot-pool
+
+=== All Stack C Workloads ===
+NAME                                               READY   STATUS    RESTARTS   AGE   IP           NODE                                               NOMINATED NODE   READINESS GATES
+pod/agentgateway-d8bd5cd89-hlc5v                   1/1     Running   0          51m   10.20.0.55   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/qdrant-56fb7457d8-2vq4w                        1/1     Running   0          42h   10.20.0.19   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-chatbot-ui-6bc4cf67fc-mcztj              1/1     Running   0          53m   10.20.0.51   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-coordinator-agent-7564dc8674-989dj       1/1     Running   0          41h   10.20.0.33   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-coordinator-agent-7564dc8674-mt45j       1/1     Running   0          41h   10.20.0.34   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-features-agent-864897c5fc-sz5v7          1/1     Running   0          41h   10.20.0.31   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-features-agent-canary-58498758d9-7rg6w   1/1     Running   0          41h   10.20.0.45   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-mcp-67dbb6fbb8-4hfsc                     1/1     Running   0          51m   10.20.0.54   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-research-agent-57f6fc8576-xn4fd          1/1     Running   0          41h   10.20.0.32   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-retrieval-5f8477bb66-9gpdh               1/1     Running   0          42h   10.20.0.21   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+
+NAME                                  TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)              AGE   SELECTOR
+service/agentgateway                  ClusterIP   10.30.2.215    <none>        3000/TCP,15020/TCP   42h   app=agentgateway
+service/qdrant                        ClusterIP   10.30.6.210    <none>        6333/TCP,6334/TCP    42h   app=qdrant
+service/quant-chatbot-ui              ClusterIP   10.30.13.229   <none>        8501/TCP,9108/TCP    42h   app=quant-chatbot-ui
+service/quant-coordinator-agent       ClusterIP   10.30.14.22    <none>        8080/TCP             41h   app=kagent,kagent=quant-coordinator-agent
+service/quant-features-agent          ClusterIP   10.30.12.100   <none>        8080/TCP             41h   app=kagent,kagent=quant-features-agent
+service/quant-features-agent-canary   ClusterIP   10.30.11.43    <none>        8080/TCP             41h   app=kagent,kagent=quant-features-agent-canary
+service/quant-mcp                     ClusterIP   10.30.15.186   <none>        8005/TCP             41h   app=quant-mcp
+service/quant-research-agent          ClusterIP   10.30.9.145    <none>        8080/TCP             41h   app=kagent,kagent=quant-research-agent
+service/quant-retrieval               ClusterIP   10.30.10.42    <none>        8001/TCP             42h   app=quant-retrieval
+
+NAME                                                              REFERENCE                            TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/quant-coordinator-agent-hpa   Deployment/quant-coordinator-agent   cpu: 2%/70%   2         4         2          41h
+NAME                                          READY   STATUS    RESTARTS   AGE   IP           NODE                                               NOMINATED NODE   READINESS GATES
+pod/quant-feature-fetch-api-b75777bf5-7xnbz   1/1     Running   0          53m   10.20.0.50   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/quant-inference-85686b55c5-zc7jv          1/1     Running   0          42h   10.20.0.22   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+
+NAME                              TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/quant-feature-fetch-api   ClusterIP   10.30.6.79    <none>        8000/TCP   42h   app=quant-feature-fetch-api
+service/quant-inference           ClusterIP   10.30.3.221   <none>        8080/TCP   42h   app=quant-inference
+NAME                                                 READY   STATUS    RESTARTS   AGE   IP           NODE                                               NOMINATED NODE   READINESS GATES
+pod/kagent-controller-d59779575-4t8z5                1/1     Running   0          41h   10.20.0.26   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/kagent-kmcp-controller-manager-bbd798f4f-nzj2v   1/1     Running   0          41h   10.20.0.28   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/kagent-ui-86bb76f8c8-zmhv8                       1/1     Running   0          41h   10.20.0.27   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+
+NAME                                                     TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/kagent-controller                                ClusterIP   10.30.1.89     <none>        8083/TCP   41h   app.kubernetes.io/component=controller,app.kubernetes.io/instance=kagent,app.kubernetes.io/name=kagent
+service/kagent-kmcp-controller-manager-metrics-service   ClusterIP   10.30.12.248   <none>        8443/TCP   41h   app.kubernetes.io/instance=kagent,app.kubernetes.io/name=kmcp,control-plane=controller-manager
+service/kagent-ui                                        ClusterIP   10.30.2.75     <none>        8080/TCP   41h   app.kubernetes.io/component=ui,app.kubernetes.io/instance=kagent,app.kubernetes.io/name=kagent
+NAME                                            READY   STATUS    RESTARTS   AGE   IP           NODE                                               NOMINATED NODE   READINESS GATES
+pod/agentregistry-9c65fcb66-8grjw               1/1     Running   0          41h   10.20.0.29   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/agentregistry-postgresql-54d5b6457f-k86z7   1/1     Running   0          41h   10.20.0.30   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+
+NAME                               TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)               AGE   SELECTOR
+service/agentregistry              ClusterIP   10.30.7.45   <none>        12121/TCP,31313/TCP   41h   app.kubernetes.io/component=server,app.kubernetes.io/instance=agentregistry,app.kubernetes.io/name=agentregistry
+service/agentregistry-postgresql   ClusterIP   10.30.8.74   <none>        5432/TCP              41h   app.kubernetes.io/component=database,app.kubernetes.io/instance=agentregistry,app.kubernetes.io/name=agentregistry
+NAME                                               PROVIDER   MODEL
+modelconfig.kagent.dev/agentgateway-gpt-4-1-mini   OpenAI     gpt-4.1-mini
+modelconfig.kagent.dev/agentgateway-gpt-4o-mini    OpenAI     gpt-4o-mini
+
+NAME                                          PROTOCOL          URL                                                           ACCEPTED
+remotemcpserver.kagent.dev/agentgateway-mcp   STREAMABLE_HTTP   http://agentgateway.quant-system.svc.cluster.local:3000/mcp   True
+
+NAME                                           TYPE          READY   ACCEPTED
+agent.kagent.dev/quant-coordinator-agent       Declarative   True    True
+agent.kagent.dev/quant-features-agent          Declarative   True    True
+agent.kagent.dev/quant-features-agent-canary   Declarative   True    True
+agent.kagent.dev/quant-research-agent          Declarative   True    True

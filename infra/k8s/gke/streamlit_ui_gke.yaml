@@ -41,6 +41,8 @@ spec:
           ports:
             - containerPort: 8501
               name: http
+            - containerPort: 9108
+              name: metrics
           env:
             - name: AGENTGATEWAY_URL
               value: "http://agentgateway.quant-system.svc.cluster.local:3000/v1"
@@ -48,6 +50,12 @@ spec:
               value: "http://quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000"
             - name: LLM_ROUTE_NAME
               value: "gpt-4o-mini"
+            - name: CHATBOT_METRICS_PORT
+              value: "9108"
+            - name: OTEL_SERVICE_NAME
+              value: "quant-chatbot-ui"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector.observability.svc.cluster.local:4318"
             - name: GATEWAY_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -104,3 +112,6 @@ spec:
     - name: http
       port: 8501
       targetPort: 8501
+    - name: metrics
+      port: 9108
+      targetPort: 9108

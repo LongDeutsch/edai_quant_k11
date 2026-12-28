@@ -101,3 +101,15 @@ variable "max_node_count" {
   type        = number
   default     = 2
 }
+
+variable "enable_dataplane_v2" {
+  description = "Enable GKE Dataplane V2 (ADVANCED_DATAPATH) for native Kubernetes NetworkPolicy enforcement (requires cluster recreate)"
+  type        = bool
+  default     = false
+}
+
+variable "lakehouse_bucket_name" {
+  description = "Optional GCS Lakehouse bucket name to grant least-privilege roles/storage.objectViewer to GKE nodes for Qdrant seeding"
+  type        = string
+  default     = ""
+}

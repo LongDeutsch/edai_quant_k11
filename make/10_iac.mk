@@ -12,9 +12,12 @@ IAC_VAULT_FILE := $(IAC_ANSIBLE_DIR)/group_vars/vault.yml
 IAC_VAULT_PASS_DEFAULT := $(HOME)/iac-secrets/ansible-vault-pass
 
 .PHONY: tf-validate ansible-lint iac-check iac-refresh-admin-cidr iac-init iac-plan iac-apply \
-        iac-push-image iac-push-dashboard iac-seed-gcs iac-inventory iac-deploy iac-verify \
-        iac-deploy-chatbot-gke iac-verify-chatbot iac-deploy-vault iac-teardown-ingress \
-        iac-destroy iac-cleanup-check
+        iac-push-image iac-push-dashboard iac-push-mcp iac-push-retrieval iac-push-kserve \
+        iac-seed-gcs iac-inventory iac-deploy iac-verify \
+        iac-deploy-chatbot-gke iac-verify-chatbot iac-deploy-vault \
+        iac-deploy-rag-backend iac-deploy-stack-c iac-verify-stack-c \
+        iac-deploy-observability iac-verify-observability iac-run-ab-test \
+        iac-teardown-ingress iac-destroy iac-cleanup-check
 
 iac-refresh-admin-cidr: ## Detect local public IPv4 and refresh admin_cidr=/32 before deploy
 	@bash infra/iac/refresh-admin-cidr.sh
@@ -94,20 +97,8 @@ iac-push-image: ## Build & push clean linux/amd64 serving image with immutable g
 		-t "$$AR_REPO/feature-api:$(IAC_IMAGE_TAG)" \
 		--push .
 
-iac-seed-gcs: ## Upload Gold Parquet features to GCS Lakehouse bucket (cloud source of truth)
-	@echo "==> Uploading Gold Parquet features to GCS Lakehouse bucket..."
-	@BUCKET=$$(terraform -chdir=$(IAC_TF_DIR) output -raw lakehouse_bucket); \
-	SRC="$(IAC_GOLD_PARQUET)"; \
-	if [ -z "$$SRC" ]; then \
-		SRC=$$(find /tmp/lakehouse_source data -name "feat_ticker_technical_indicators.parquet" 2>/dev/null | head -n 1); \
-	fi; \
-	if [ -z "$$SRC" ] || [ ! -f "$$SRC" ]; then \
-		echo "[ERROR] Gold Parquet not found. Pass IAC_GOLD_PARQUET=<path/to/feat_ticker_technical_indicators.parquet>."; \
-		exit 1; \
-	fi; \
-	echo "    Source: $$SRC"; \
-	echo "    Target: gs://$$BUCKET/gold_features/feat_ticker_technical_indicators.parquet"; \
-	gcloud storage cp "$$SRC" "gs://$$BUCKET/gold_features/feat_ticker_technical_indicators.parquet"
+iac-seed-gcs: ## Validate & upload Gold Parquet features (+ RAG chunks) to GCS Lakehouse (supports AUTO_BUILD_DATA=1)
+	IAC_GOLD_PARQUET="$(IAC_GOLD_PARQUET)" AUTO_BUILD_DATA="$${AUTO_BUILD_DATA:-0}" bash infra/iac/seed-gcs-gold.sh
 
 # --- [ Ansible Dynamic Inventory, Deployment & Auth-Enforced Live Verification ] ---
 
@@ -218,6 +209,59 @@ iac-verify-chatbot: ## [Batch B] Refresh admin_cidr, then verify live GKE pods, 
 iac-deploy-vault: ## [Stage 2] Deploy HashiCorp Vault (standalone + K8s Auth + Agent Injector) on GKE Cloud-B
 	@echo "==> [Stage 2] Deploying HashiCorp Vault & injecting runtime secrets on GKE..."
 	bash infra/iac/deploy-vault-gke.sh
+
+# --- [ Stage 3: Stack C Multi-Agent Platform on GKE (Cloud-C + Dataplane V2) ] ---
+
+iac-push-mcp: ## [Stage 3] Build & push linux/amd64 MCP Server SSE image (git SHA tag)
+	@if [ -z "$(IAC_IMAGE_TAG)" ]; then echo "[ERROR] IAC_IMAGE_TAG is empty (git SHA required)."; exit 1; fi
+	@AR_REPO=$$(terraform -chdir=$(IAC_TF_DIR) output -raw artifact_repo_url); \
+	REGION=$$(echo "$$AR_REPO" | sed 's/-docker\.pkg\.dev.*//'); \
+	echo "==> Building & pushing $$AR_REPO/mcp-features:$(IAC_IMAGE_TAG) ..."; \
+	gcloud auth configure-docker "$$REGION-docker.pkg.dev" --quiet; \
+	docker buildx build --platform linux/amd64 \
+		-f infra/docker/Dockerfile.mcp \
+		-t "$$AR_REPO/mcp-features:$(IAC_IMAGE_TAG)" \
+		--push .
+
+iac-push-retrieval: ## [Stage 3] Build & push linux/amd64 Retrieval + BGE-small + GCS seed image
+	@if [ -z "$(IAC_IMAGE_TAG)" ]; then echo "[ERROR] IAC_IMAGE_TAG is empty (git SHA required)."; exit 1; fi
+	@AR_REPO=$$(terraform -chdir=$(IAC_TF_DIR) output -raw artifact_repo_url); \
+	REGION=$$(echo "$$AR_REPO" | sed 's/-docker\.pkg\.dev.*//'); \
+	echo "==> Building & pushing $$AR_REPO/quant-retrieval:$(IAC_IMAGE_TAG) ..."; \
+	gcloud auth configure-docker "$$REGION-docker.pkg.dev" --quiet; \
+	docker buildx build --platform linux/amd64 \
+		-f infra/docker/Dockerfile.retrieval \
+		-t "$$AR_REPO/quant-retrieval:$(IAC_IMAGE_TAG)" \
+		--push .
+
+iac-push-kserve: ## [Stage 3] Build & push linux/amd64 KServe v2 ML Inference image
+	@if [ -z "$(IAC_IMAGE_TAG)" ]; then echo "[ERROR] IAC_IMAGE_TAG is empty (git SHA required)."; exit 1; fi
+	@AR_REPO=$$(terraform -chdir=$(IAC_TF_DIR) output -raw artifact_repo_url); \
+	REGION=$$(echo "$$AR_REPO" | sed 's/-docker\.pkg\.dev.*//'); \
+	echo "==> Building & pushing $$AR_REPO/quant-inference:$(IAC_IMAGE_TAG) ..."; \
+	gcloud auth configure-docker "$$REGION-docker.pkg.dev" --quiet; \
+	docker buildx build --platform linux/amd64 \
+		-f infra/docker/Dockerfile.kserve \
+		-t "$$AR_REPO/quant-inference:$(IAC_IMAGE_TAG)" \
+		--push .
+
+iac-deploy-rag-backend: ## [Stage 3] Deploy Qdrant + GCS Seed (733 pts) + Retrieval (:8001) + Inference (:8080)
+	IAC_IMAGE_TAG=$(IAC_IMAGE_TAG) bash infra/iac/deploy-rag-backend-gke.sh
+
+iac-deploy-stack-c: ## [Stage 3] Deploy MCP Helm --atomic -> AgentGateway MCP/A2A -> kagent -> aregistry -> 3 Agents + NetPol
+	IAC_IMAGE_TAG=$(IAC_IMAGE_TAG) bash infra/iac/deploy-stack-c-gke.sh
+
+iac-verify-stack-c: ## [Stage 3] Run live Stack C E2E verification (3 tools, 3 agents, A2A, NetworkPolicy, aregistry)
+	bash infra/iac/verify-stack-c.sh
+
+iac-deploy-observability: ## [Stage 4] Deploy Prometheus/Grafana/Loki/Promtail/Jaeger/OTel + 6-UI NGINX Ingress
+	bash infra/iac/deploy-observability-gke.sh
+
+iac-verify-observability: ## [Stage 4] Run live Observability + /metrics NetPol + 6-UI HTTPS/401/200/429 + screenshots
+	bash infra/iac/verify-stage4-observability.sh
+
+iac-run-ab-test: ## [Stage 5] Run live A/B LLM weighted split (M2-51) & A/B Agent Multi-ModelConfig (M2-50) on GKE
+	bash infra/iac/run-ab-testing-gke.sh
 
 iac-teardown-ingress: ## [Batch B] Remove NGINX Ingress & GCP Load Balancer BEFORE running make iac-destroy
 	@bash infra/iac/teardown-ingress-gke.sh

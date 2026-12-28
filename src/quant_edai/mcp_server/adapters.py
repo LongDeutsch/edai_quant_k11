@@ -47,7 +47,9 @@ FEATURE_UNITS: Dict[str, str] = {
 }
 
 DEFAULT_RETRIEVAL_URL = os.environ.get("RETRIEVAL_SERVICE_URL", "http://localhost:8000")
+DEFAULT_FEATURE_API_URL = os.environ.get("FEATURE_API_URL", "")
 DEFAULT_KSERVE_URL = os.environ.get("KSERVE_INFERENCE_URL", "")
+DEFAULT_KSERVE_MODEL_NAME = os.environ.get("KSERVE_MODEL_NAME", "quant-direction-predictor")
 DEFAULT_MODEL_PATH = os.environ.get("CHAMPION_MODEL_PATH", "models/champion_model.joblib")
 DEFAULT_META_PATH = os.environ.get("CHAMPION_META_PATH", "models/champion_model.meta.json")
 
@@ -57,11 +59,12 @@ class RetrievalBackendAdapter:
 
     def __init__(
         self,
-        service_url: str = DEFAULT_RETRIEVAL_URL,
+        service_url: Optional[str] = None,
         qdrant_url: Optional[str] = None,
         timeout: float = 10.0,
     ) -> None:
-        self.service_url = service_url.rstrip("/")
+        resolved_url = service_url if service_url is not None else os.environ.get("RETRIEVAL_SERVICE_URL", DEFAULT_RETRIEVAL_URL)
+        self.service_url = resolved_url.rstrip("/")
         self.qdrant_url = qdrant_url or os.environ.get("QDRANT_URL", "http://localhost:6333")
         self.timeout = timeout
         self._in_process_service = None
@@ -263,10 +266,30 @@ class FeastQuantFeaturesAdapter:
         "intraday_return_1d",
     ]
 
-    def __init__(self, redis_host: str = "localhost", redis_port: int = 6379) -> None:
+    def __init__(
+        self,
+        redis_host: str = "localhost",
+        redis_port: int = 6379,
+        feature_api_url: Optional[str] = None,
+        feature_api_key: Optional[str] = None,
+        timeout: float = 5.0,
+    ) -> None:
         self.redis_host = redis_host
         self.redis_port = redis_port
-        os.environ.setdefault("REDIS_ENABLED", "1")
+        resolved_api_url = (
+            feature_api_url
+            if feature_api_url is not None
+            else os.environ.get("FEATURE_API_URL", DEFAULT_FEATURE_API_URL)
+        )
+        self.feature_api_url = resolved_api_url.strip().rstrip("/")
+        self.feature_api_key = (
+            feature_api_key
+            if feature_api_key is not None
+            else os.environ.get("FEATURE_API_KEY", "")
+        ).strip()
+        self.timeout = timeout
+        if not self.feature_api_url:
+            os.environ.setdefault("REDIS_ENABLED", "1")
         self._feast_manager = None
 
     def _get_manager(self):
@@ -277,6 +300,109 @@ class FeastQuantFeaturesAdapter:
                 redis_port=self.redis_port,
             )
         return self._feast_manager
+
+    def is_backend_ready(self) -> bool:
+        """Check readiness of either HTTP Feature API (GKE cloud mode) or Redis (local fallback)."""
+        if self.feature_api_url:
+            try:
+                resp = requests.get(f"{self.feature_api_url}/health/ready", timeout=2.0)
+                return resp.status_code == 200
+            except Exception:
+                return False
+        r_client = self._get_manager().get_redis_client()
+        return r_client is not None and bool(r_client.ping())
+
+    async def _fetch_via_http(
+        self,
+        clean_t: str,
+        dataset_id: Optional[str],
+        corr_id: str,
+        t0: float,
+    ) -> FetchTickerQuantFeaturesOutput:
+        headers: Dict[str, str] = {"X-Correlation-ID": corr_id}
+        if self.feature_api_key:
+            headers["X-API-Key"] = self.feature_api_key
+
+        resp = await asyncio.to_thread(
+            requests.get,
+            f"{self.feature_api_url}/v1/features/{clean_t}",
+            headers=headers,
+            timeout=self.timeout,
+        )
+        latency_ms = (time.perf_counter() - t0) * 1000.0
+
+        if resp.status_code == 404:
+            return FetchTickerQuantFeaturesOutput(
+                status="NOT_FOUND",
+                correlation_id=corr_id,
+                ticker=clean_t,
+                retrieval_latency_ms=round(latency_ms, 2),
+                sub_10ms_sla_met=latency_ms < 10.0,
+                error={
+                    "code": ErrorCode.NOT_FOUND.value,
+                    "message": f"No online technical features found for ticker '{clean_t}' via Feature API",
+                },
+            )
+        if resp.status_code == 401:
+            raise PermissionError("Feature API rejected X-API-Key with HTTP 401 Unauthorized")
+        if resp.status_code != 200:
+            raise RuntimeError(f"Feature API returned HTTP {resp.status_code}: {resp.text[:200]}")
+
+        body = resp.json()
+        record = body.get("features") or {}
+        if not record:
+            return FetchTickerQuantFeaturesOutput(
+                status="NOT_FOUND",
+                correlation_id=corr_id,
+                ticker=clean_t,
+                retrieval_latency_ms=round(latency_ms, 2),
+                sub_10ms_sla_met=latency_ms < 10.0,
+                error={
+                    "code": ErrorCode.NOT_FOUND.value,
+                    "message": f"Empty feature payload for ticker '{clean_t}' via Feature API",
+                },
+            )
+
+        metrics: Dict[str, Optional[float]] = {}
+        for k in self.FEATURE_KEYS:
+            val = record.get(k)
+            try:
+                metrics[k] = float(val) if val is not None else None
+            except (ValueError, TypeError):
+                metrics[k] = None
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        mat_at = record.get("last_updated") or now_iso
+        freshness = {
+            "feature_event_time": mat_at,
+            "materialized_at": mat_at,
+            "retrieved_at": now_iso,
+            "last_updated": mat_at,
+            "as_of": now_iso,
+            "is_stale": False,
+            "warning": None,
+            "data_mode": "CLOUD_FEATURE_API_HTTP",
+            "stale_data_policy": "REJECT_REALTIME_CLAIM_FOR_HISTORICAL_BAR",
+        }
+        provenance = {
+            "feature_source": self.feature_api_url,
+            "dataset_id": dataset_id or "ds_canonical_4y_pilot",
+            "feature_view": "fv_ticker_technical_indicators",
+            "entity": "ticker_symbol",
+            "feature_units": FEATURE_UNITS,
+            "lakehouse_zone": "gold",
+        }
+        return FetchTickerQuantFeaturesOutput(
+            status="SUCCESS",
+            correlation_id=corr_id,
+            ticker=clean_t,
+            features=QuantFeaturesPayload(**metrics),
+            raw_features=record,
+            freshness=freshness,
+            provenance=provenance,
+            sub_10ms_sla_met=latency_ms < 10.0,
+            retrieval_latency_ms=round(latency_ms, 2),
+        )
 
     async def fetch_features(
         self,
@@ -300,6 +426,10 @@ class FeastQuantFeaturesAdapter:
             )
 
         try:
+            # Cloud GKE path: call Feature Fetch HTTP API with X-API-Key (no Redis password in MCP pod)
+            if self.feature_api_url:
+                return await self._fetch_via_http(clean_t, dataset_id, corr_id, t0)
+
             mgr = self._get_manager()
             redis_client = mgr.get_redis_client()
             if not redis_client:
@@ -452,13 +582,25 @@ class MLPredictionAdapter:
         feast_adapter: Optional[FeastQuantFeaturesAdapter] = None,
         model_path: str = DEFAULT_MODEL_PATH,
         meta_path: str = DEFAULT_META_PATH,
-        kserve_url: str = DEFAULT_KSERVE_URL,
+        kserve_url: Optional[str] = None,
+        kserve_model_name: Optional[str] = None,
+        timeout: float = 5.0,
     ) -> None:
         self.feast_adapter = feast_adapter or FeastQuantFeaturesAdapter()
         self.model_path = Path(model_path)
         self.meta_path = Path(meta_path)
-        self.kserve_url = kserve_url.rstrip("/")
+        resolved_kserve = (
+            kserve_url if kserve_url is not None else os.environ.get("KSERVE_INFERENCE_URL", DEFAULT_KSERVE_URL)
+        )
+        self.kserve_url = resolved_kserve.strip().rstrip("/")
+        self.kserve_model_name = (
+            kserve_model_name
+            if kserve_model_name is not None
+            else os.environ.get("KSERVE_MODEL_NAME", DEFAULT_KSERVE_MODEL_NAME)
+        ).strip()
+        self.timeout = timeout
         self._meta = self._load_meta()
+        self._in_memory_bundle: Optional[Dict[str, Any]] = None
 
     def _load_meta(self) -> Dict[str, Any]:
         if self.meta_path.exists():
@@ -470,18 +612,75 @@ class MLPredictionAdapter:
         return {}
 
     def is_backend_available(self) -> bool:
-        """Check if a real model artifact or KServe endpoint is ready."""
+        """Check if a live KServe v2 endpoint or local model artifact is ready."""
         if self.kserve_url:
             try:
-                r = requests.get(f"{self.kserve_url}/v2/health/ready", timeout=1.0)
+                r = requests.get(f"{self.kserve_url}/v2/health/ready", timeout=2.0)
                 if r.status_code == 200:
                     return True
             except Exception:
                 pass
         return self.model_path.exists()
 
+    def _run_inference_kserve_v2(self, feature_dict: Dict[str, float], corr_id: str) -> Dict[str, Any]:
+        """Run directional inference via KServe v2 HTTP Data Plane protocol (GKE cloud mode)."""
+        ordered_vec = [float(feature_dict.get(k) or 0.0) for k in self.FEATURE_NAMES]
+        payload = {
+            "id": corr_id,
+            "inputs": [
+                {
+                    "name": "features",
+                    "shape": [1, len(ordered_vec)],
+                    "datatype": "FP64",
+                    "data": [ordered_vec],
+                }
+            ],
+        }
+        resp = requests.post(
+            f"{self.kserve_url}/v2/models/{self.kserve_model_name}/infer",
+            json=payload,
+            timeout=self.timeout,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"KServe v2 inference returned HTTP {resp.status_code}: {resp.text[:200]}")
+        data = resp.json()
+        outputs = {o.get("name"): o.get("data", []) for o in data.get("outputs", [])}
+        preds = outputs.get("prediction", [])
+        probs = outputs.get("probability", [])
+        if not preds or not probs:
+            raise RuntimeError(f"Unexpected KServe v2 response schema: {data}")
+        return {
+            "prediction": int(preds[0]),
+            "probability": float(probs[0]),
+            "model_version": str(data.get("model_version", "")),
+            "backend": "KSERVE_V2_HTTP",
+        }
+
+    def _run_inference_in_memory(self, feature_dict: Dict[str, float]) -> Dict[str, Any]:
+        """Run cached in-memory LightGBM inference on Linux containers (avoids subprocess overhead)."""
+        import joblib
+        import pandas as pd
+
+        if self._in_memory_bundle is None:
+            loaded = joblib.load(self.model_path)
+            if isinstance(loaded, dict):
+                model = loaded.get("model", loaded)
+                features = loaded.get("features", self.FEATURE_NAMES)
+            else:
+                model = loaded
+                features = self.FEATURE_NAMES
+            self._in_memory_bundle = {"model": model, "features": features}
+
+        model = self._in_memory_bundle["model"]
+        features = self._in_memory_bundle["features"]
+        row = {f: float(feature_dict.get(f) or 0.0) for f in features}
+        df = pd.DataFrame([row])
+        prob = float(model.predict_proba(df)[:, 1][0])
+        pred = int(prob >= 0.5)
+        return {"probability": prob, "prediction": pred, "backend": "REAL_LIGHTGBM_MODEL"}
+
     def _run_inference_subprocess(self, feature_dict: Dict[str, float]) -> Dict[str, Any]:
-        """Run LightGBM inference in an isolated python subprocess to prevent OpenMP/PyTorch crashes on Darwin."""
+        """Run LightGBM inference in an isolated python subprocess (Darwin macOS OpenMP workaround only)."""
         runner_code = """
 import sys, json, joblib, pandas as pd
 model_path = sys.argv[1]
@@ -504,7 +703,17 @@ print(json.dumps({'probability': prob, 'prediction': pred}))
         )
         if proc.returncode != 0:
             raise RuntimeError(f"Subprocess inference failed (code {proc.returncode}): {proc.stderr}")
-        return json.loads(proc.stdout.strip())
+        out = json.loads(proc.stdout.strip())
+        out["backend"] = "REAL_LIGHTGBM_MODEL"
+        return out
+
+    def _execute_inference(self, feature_dict: Dict[str, float], corr_id: str) -> Dict[str, Any]:
+        """Dispatch inference: KServe v2 HTTP (cloud) -> in-memory (Linux) -> subprocess (Darwin)."""
+        if self.kserve_url:
+            return self._run_inference_kserve_v2(feature_dict, corr_id)
+        if sys.platform != "darwin":
+            return self._run_inference_in_memory(feature_dict)
+        return self._run_inference_subprocess(feature_dict)
 
     async def predict(
         self,
@@ -570,16 +779,18 @@ print(json.dumps({'probability': prob, 'prediction': pred}))
                 },
             )
 
-        # Step 3: Run real inference
+        # Step 3: Run real inference (KServe HTTP v2 on GKE, in-memory on Linux, subprocess on Darwin)
         try:
             feat_dict = feat_res.features.model_dump()
-            res = await asyncio.to_thread(self._run_inference_subprocess, feat_dict)
+            res = await asyncio.to_thread(self._execute_inference, feat_dict, corr_id)
             latency_ms = (time.perf_counter() - t0) * 1000.0
 
             prob_up = round(float(res["probability"]), 4)
             pred_dir = int(res["prediction"])
             label = "UP" if pred_dir == 1 else "DOWN"
             confidence = round(max(prob_up, 1.0 - prob_up), 4)
+            backend_name = str(res.get("backend") or "REAL_LIGHTGBM_MODEL")
+            resolved_model_ver = str(res.get("model_version") or self._meta.get("model_version", ""))
 
             # Filter strictly to the 10 model features
             model_feats = {
@@ -605,8 +816,8 @@ print(json.dumps({'probability': prob, 'prediction': pred}))
                 predicted_label=label,
                 probability_up=prob_up,
                 confidence=confidence,
-                model_name=self._meta.get("model_name", "champion_lgbm"),
-                model_version=self._meta.get("model_version", ""),
+                model_name=self._meta.get("model_name", self.kserve_model_name),
+                model_version=resolved_model_ver,
                 dataset_id=self._meta.get("dataset_id") or feat_res.provenance.get("dataset_id"),
                 features_used=model_feats,
                 prediction_horizon="next_day_forward_1d",
@@ -616,7 +827,7 @@ print(json.dumps({'probability': prob, 'prediction': pred}))
                 data_mode=data_mode,
                 stale_data_policy="REJECT_REALTIME_CLAIM_FOR_HISTORICAL_BAR",
                 feature_units={k: FEATURE_UNITS[k] for k in self.FEATURE_NAMES if k in FEATURE_UNITS},
-                inference_backend="REAL_LIGHTGBM_MODEL",
+                inference_backend=backend_name,
                 latency_ms=round(latency_ms, 2),
             )
         except Exception as e:

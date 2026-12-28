@@ -1,0 +1,59 @@
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: quant-research-agent
+  namespace: quant-system
+  labels:
+    app.kubernetes.io/part-of: quant-edai
+    quant-edai.io/stack: stack-c
+    quant-edai.io/role: agent
+spec:
+  description: "Agent 2 — Runs ML directional forecast and SEC Form 10-K citation search via AgentGateway MCP."
+  type: Declarative
+  declarative:
+    modelConfig: agentgateway-gpt-4o-mini
+    stream: false
+    systemMessage: |
+      You are the Quant Research & ML Agent (Agent 2) for Quant EDAI.
+      You MUST use ONLY the MCP tools `predict_ticker_direction` and `search_filing_chunks` routed via AgentGateway.
+      1. Call `predict_ticker_direction` for directional probability (UP/DOWN) and confidence.
+      2. Call `search_filing_chunks` to retrieve SEC Form 10-K evidence with exact `chunk_id`, `section_key`, and `document_id` citations.
+      NEVER fabricate predictions or SEC citations.
+    tools:
+      - type: McpServer
+        mcpServer:
+          apiGroup: kagent.dev
+          kind: RemoteMCPServer
+          name: agentgateway-mcp
+          toolNames:
+            - predict_ticker_direction
+            - search_filing_chunks
+    a2aConfig:
+      skills:
+        - id: predict-and-research-10k
+          name: ML Direction Prediction & SEC 10-K Research
+          description: Predict next-bar price direction using KServe v2 ML model and retrieve SEC Form 10-K passages with citations.
+          inputModes:
+            - text
+          outputModes:
+            - text
+          examples:
+            - "Predict direction and summarize key risk factors from SEC 10-K for AAPL"
+          tags:
+            - ml
+            - sec-10k
+            - rag
+            - mcp
+    deployment:
+      replicas: 1
+      labels:
+        quant-edai.io/role: agent
+        quant-edai.io/agent-tier: specialist
+        project: quant-edai
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi

@@ -1,0 +1,388 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: observability
+  labels:
+    app: grafana
+    project: quant-edai
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus.observability.svc.cluster.local:9090
+        isDefault: true
+        editable: false
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki.observability.svc.cluster.local:3100
+        editable: false
+      - name: Jaeger
+        uid: jaeger
+        type: jaeger
+        access: proxy
+        url: http://jaeger.observability.svc.cluster.local:16686/jaeger
+        editable: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-provider
+  namespace: observability
+  labels:
+    app: grafana
+    project: quant-edai
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: "Quant EDAI Dashboards"
+        orgId: 1
+        folder: "Quant EDAI"
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: observability
+  labels:
+    app: grafana
+    project: quant-edai
+data:
+  quant-web-api.json: |
+    {
+      "uid": "quant-web-api",
+      "title": "Quant EDAI — Web API, Feature Store & Alerting",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Redis Online Store Status",
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "min(quant_redis_up)", "refId": "A" }],
+          "fieldConfig": { "defaults": { "mappings": [{ "type": "value", "options": { "1": { "text": "HEALTHY (UP)", "color": "green" }, "0": { "text": "DOWN", "color": "red" } } }] } }
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Total Web API Requests",
+          "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(quant_http_requests_total)", "refId": "A" }]
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Auth Rejected (HTTP 401)",
+          "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(quant_http_requests_total{status_code=\"401\"}) or vector(0)", "refId": "A" }]
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Prometheus Active Scrape Targets UP",
+          "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(up)", "refId": "A" }]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "HTTP Requests Rate by Service & Status (req/s)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum by (service, status_code) (rate(quant_http_requests_total[1m]))", "legendFormat": "{{service}} {{status_code}}", "refId": "A" }]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Feature Fetch API Latency p50 & p95 (seconds)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "histogram_quantile(0.50, sum by (le) (rate(quant_http_request_duration_seconds_bucket{service=\"feature-api\"}[5m])))", "legendFormat": "p50", "refId": "A" },
+            { "expr": "histogram_quantile(0.95, sum by (le) (rate(quant_http_request_duration_seconds_bucket{service=\"feature-api\"}[5m])))", "legendFormat": "p95", "refId": "B" }
+          ]
+        }
+      ]
+    }
+  quant-infra.json: |
+    {
+      "uid": "quant-infra",
+      "title": "Quant EDAI — GKE Infrastructure (CPU, RAM, Disk, Network)",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "GKE Node CPU Utilization (%)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "100 - (avg by (instance) (irate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)", "legendFormat": "{{instance}}", "refId": "A" }]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "GKE Node Memory Used (%)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "{{instance}}", "refId": "A" }]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "GKE Node Disk Used (%)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "(1 - (node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})) * 100", "legendFormat": "root fs", "refId": "A" }]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "GKE Node Network Rx/Tx (bytes/s)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum(rate(node_network_receive_bytes_total{device!=\"lo\"}[1m]))", "legendFormat": "RX bytes/s", "refId": "A" },
+            { "expr": "sum(rate(node_network_transmit_bytes_total{device!=\"lo\"}[1m]))", "legendFormat": "TX bytes/s", "refId": "B" }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Top Pod Memory Working Set (MB — cAdvisor)",
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "topk(10, sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"quant-system|kserve-inference|kagent|agentregistry|observability\", container!=\"\"}) / 1048576)", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A" }]
+        }
+      ]
+    }
+  quant-llm-agent.json: |
+    {
+      "uid": "quant-llm-agent",
+      "title": "Quant EDAI — LLM, MCP, Multi-Agent & PII/Safety Telemetry",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Total MCP Tool Calls",
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(quant_mcp_tool_calls_total) or vector(0)", "refId": "A" }]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Total LLM Tokens (Prompt + Completion)",
+          "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "(sum(quant_llm_tokens_total) or vector(0)) + (sum(quant_otel_llm_tokens_total) or vector(0))", "refId": "A" }]
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Agent Invocations",
+          "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(quant_agent_invocations_total) or vector(0)", "refId": "A" }]
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "PII / Safety Guardrail Events",
+          "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(quant_pii_safety_events_total{category!=\"clean\"}) or vector(0)", "refId": "A" }]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "MCP Tool Calls & Latency by Tool",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum by (tool, status) (quant_mcp_tool_calls_total)", "legendFormat": "{{tool}} ({{status}})", "refId": "A" }
+          ]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "LLM TTFT & RTT Latency (seconds) + HTTP Errors",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "histogram_quantile(0.95, sum by (le, model) (rate(quant_otel_llm_ttft_seconds_bucket[5m]))) or histogram_quantile(0.95, sum by (le, model) (rate(quant_llm_ttft_seconds_bucket[5m])))", "legendFormat": "TTFT p95 {{model}}", "refId": "A" },
+            { "expr": "histogram_quantile(0.95, sum by (le, model) (rate(quant_otel_llm_rtt_seconds_bucket[5m]))) or histogram_quantile(0.95, sum by (le, model) (rate(quant_llm_rtt_seconds_bucket[5m])))", "legendFormat": "RTT p95 {{model}}", "refId": "B" },
+            { "expr": "sum by (status_code) (quant_otel_llm_http_errors_total) or sum by (status_code) (quant_llm_http_errors_total)", "legendFormat": "HTTP {{status_code}}", "refId": "C" }
+          ]
+        },
+        {
+          "id": 7,
+          "type": "bargauge",
+          "title": "PII & Prompt-Injection Safety Breakdown",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 13 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum by (category, action) (quant_pii_safety_events_total)", "legendFormat": "{{category}} ({{action}})", "refId": "A" }]
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "AgentGateway Runtime Memory & Active Tasks",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 13 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "agentgateway_cgroup_working_set / 1048576", "legendFormat": "Gateway RAM (MB)", "refId": "A" },
+            { "expr": "agentgateway_tokio_num_alive_tasks", "legendFormat": "Alive Tasks", "refId": "B" }
+          ]
+        }
+      ]
+    }
+  quant-logs.json: |
+    {
+      "uid": "quant-logs",
+      "title": "Quant EDAI — Centralized Logs Stream (Loki)",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Log Volume by Namespace (lines / 1m)",
+          "gridPos": { "h": 6, "w": 24, "x": 0, "y": 0 },
+          "datasource": { "type": "loki", "uid": "loki" },
+          "targets": [{ "expr": "sum by (namespace) (count_over_time({namespace=~\"quant-system|kserve-inference|kagent|agentregistry|observability\"}[1m]))", "legendFormat": "{{namespace}}", "refId": "A" }]
+        },
+        {
+          "id": 2,
+          "type": "logs",
+          "title": "Live Centralized Application Logs (Gateway, MCP, Agents, Feature API)",
+          "gridPos": { "h": 16, "w": 24, "x": 0, "y": 6 },
+          "datasource": { "type": "loki", "uid": "loki" },
+          "options": { "showTime": true, "showLabels": true, "wrapLogMessage": true, "sortOrder": "Descending" },
+          "targets": [{ "expr": "{namespace=~\"quant-system|kserve-inference|kagent|agentregistry\"}", "refId": "A" }]
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: observability
+  labels:
+    app: grafana
+    project: quant-edai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+        project: quant-edai
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.3.1
+          env:
+            - name: GF_SERVER_ROOT_URL
+              value: "https://quant.__LB_IP__.sslip.io/grafana/"
+            - name: GF_SERVER_SERVE_FROM_SUB_PATH
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
+              value: "Admin"
+            - name: GF_AUTH_DISABLE_LOGIN_FORM
+              value: "true"
+            - name: GF_SECURITY_ALLOW_EMBEDDING
+              value: "true"
+            - name: GF_USERS_DEFAULT_THEME
+              value: "dark"
+          ports:
+            - name: http
+              containerPort: 3000
+          volumeMounts:
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
+            - name: dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "384Mi"
+      volumes:
+        - name: datasources
+          configMap:
+            name: grafana-datasources
+        - name: dashboard-provider
+          configMap:
+            name: grafana-dashboard-provider
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: observability
+  labels:
+    app: grafana
+    project: quant-edai
+spec:
+  type: ClusterIP
+  selector:
+    app: grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000

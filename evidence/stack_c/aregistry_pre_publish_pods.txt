@@ -1,0 +1,7 @@
+NAME                                            READY   STATUS    RESTARTS   AGE   IP           NODE                                               NOMINATED NODE   READINESS GATES
+pod/agentregistry-9c65fcb66-8grjw               1/1     Running   0          41h   10.20.0.29   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+pod/agentregistry-postgresql-54d5b6457f-k86z7   1/1     Running   0          41h   10.20.0.30   gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9   <none>           <none>
+
+NAME                               TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)               AGE   SELECTOR
+service/agentregistry              ClusterIP   10.30.7.45   <none>        12121/TCP,31313/TCP   41h   app.kubernetes.io/component=server,app.kubernetes.io/instance=agentregistry,app.kubernetes.io/name=agentregistry
+service/agentregistry-postgresql   ClusterIP   10.30.8.74   <none>        5432/TCP              41h   app.kubernetes.io/component=database,app.kubernetes.io/instance=agentregistry,app.kubernetes.io/name=agentregistry

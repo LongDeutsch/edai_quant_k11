@@ -1,0 +1,330 @@
+# ==============================================================================
+# Quant EDAI — AgentGateway v1.7.0 on GKE (Stack C: LLM + MCP + A2A Routes)
+# ==============================================================================
+# - Namespace: quant-system
+# - Service: ClusterIP :3000 (matches configs/llm/model_config.yaml)
+# - Admin UI :15001 locked strictly to 127.0.0.1 & NOT exposed via Service
+# - Routes ALL three planes through a single gateway:
+#     1. LLM: /v1/chat/completions -> OpenAI gpt-4o-mini (Bearer GATEWAY_API_KEY)
+#     2. MCP: /mcp & /sse -> quant-mcp.quant-system.svc.cluster.local:8005/sse
+#        (injects X-API-Key: MCP_API_KEY backend header)
+#     3. A2A: /a2a/quant-features-agent & /a2a/quant-research-agent -> kagent A2A :8080
+# ==============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentgateway-config
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    project: quant-edai
+    quant-edai.io/stack: stack-c
+data:
+  config.yaml: |
+    config:
+      database:
+        url: sqlite:///config/data/agentgateway.db
+      session:
+        key: ${SESSION_KEY}
+      statsAddr: "0.0.0.0:15020"
+      tracing:
+        otlpEndpoint: http://otel-collector.observability.svc.cluster.local:4317
+        randomSampling: true
+
+    gateways:
+      data_plane:
+        port: 3000
+        bindAddress: "0.0.0.0"
+
+      ui_gateway:
+        port: 15001
+        bindAddress: "${ADMIN_UI_BIND_ADDR}"
+        apiKey:
+          mode: strict
+          keys:
+            - key: ${ADMIN_UI_API_KEY}
+              metadata:
+                role: admin
+
+    ui:
+      gateways:
+        - ui_gateway
+
+    llm:
+      gateways:
+        - data_plane
+      policies:
+        apiKey:
+          mode: strict
+          keys:
+            - key: ${GATEWAY_API_KEY}
+              metadata:
+                client: quant-agent-client
+      models:
+        - name: "${LLM_ROUTE_NAME}"
+          provider: "openai"
+          params:
+            baseUrl: "${LLM_BASE_URL}"
+            model: "${LLM_UPSTREAM_MODEL}"
+            apiKey: "${LLM_UPSTREAM_API_KEY}"
+        - name: "${LLM_CANARY_MODEL}"
+          provider: "openai"
+          params:
+            baseUrl: "${LLM_BASE_URL}"
+            model: "${LLM_CANARY_MODEL}"
+            apiKey: "${LLM_UPSTREAM_API_KEY}"
+
+    mcp:
+      gateways:
+        - data_plane
+      prefixMode: conditional
+      failureMode: failClosed
+      sseKeepAlive: 30s
+      policies:
+        apiKey:
+          mode: strict
+          keys:
+            - key: ${GATEWAY_API_KEY}
+              metadata:
+                client: quant-agent-client
+      targets:
+        - name: quant-mcp
+          sse:
+            host: quant-mcp.quant-system.svc.cluster.local
+            port: 8005
+            path: /sse
+          policies:
+            requestHeaderModifier:
+              set:
+                x-api-key: "${MCP_API_KEY}"
+
+    routes:
+      - name: llm-ab-weighted
+        gateways:
+          - data_plane
+        matches:
+          - path:
+              pathPrefix: /ab/v1
+        policies:
+          apiKey:
+            mode: strict
+            keys:
+              - key: ${GATEWAY_API_KEY}
+                metadata:
+                  client: quant-ab-client
+          urlRewrite:
+            path:
+              prefix: /v1
+        backends:
+          - weight: 50
+            ai:
+              name: gpt-4o-mini
+              provider:
+                openAI:
+                  model: "${LLM_UPSTREAM_MODEL}"
+              policies:
+                backendAuth:
+                  key: "${LLM_UPSTREAM_API_KEY}"
+          - weight: 50
+            ai:
+              name: gpt-4.1-mini
+              provider:
+                openAI:
+                  model: "${LLM_CANARY_MODEL}"
+              policies:
+                backendAuth:
+                  key: "${LLM_UPSTREAM_API_KEY}"
+
+      - name: a2a-quant-features-agent
+        gateways:
+          - data_plane
+        matches:
+          - path:
+              pathPrefix: /a2a/quant-features-agent
+        policies:
+          a2a: {}
+          apiKey:
+            mode: strict
+            keys:
+              - key: ${GATEWAY_API_KEY}
+                metadata:
+                  client: quant-coordinator
+          urlRewrite:
+            path:
+              prefix: /
+        backends:
+          - host: quant-features-agent.quant-system.svc.cluster.local:8080
+
+      - name: a2a-quant-research-agent
+        gateways:
+          - data_plane
+        matches:
+          - path:
+              pathPrefix: /a2a/quant-research-agent
+        policies:
+          a2a: {}
+          apiKey:
+            mode: strict
+            keys:
+              - key: ${GATEWAY_API_KEY}
+                metadata:
+                  client: quant-coordinator
+          urlRewrite:
+            path:
+              prefix: /
+        backends:
+          - host: quant-research-agent.quant-system.svc.cluster.local:8080
+
+      - name: a2a-quant-features-agent-canary
+        gateways:
+          - data_plane
+        matches:
+          - path:
+              pathPrefix: /a2a/quant-features-agent-canary
+        policies:
+          a2a: {}
+          apiKey:
+            mode: strict
+            keys:
+              - key: ${GATEWAY_API_KEY}
+                metadata:
+                  client: quant-ab-evaluator
+          urlRewrite:
+            path:
+              prefix: /
+        backends:
+          - host: quant-features-agent-canary.quant-system.svc.cluster.local:8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentgateway
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    tier: llm-gateway
+    project: quant-edai
+    platform: gke
+    quant-edai.io/stack: stack-c
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agentgateway
+  template:
+    metadata:
+      labels:
+        app: agentgateway
+        tier: llm-gateway
+        platform: gke
+        quant-edai.io/stack: stack-c
+    spec:
+      securityContext:
+        fsGroup: 65532
+      containers:
+        - name: agentgateway
+          image: cr.agentgateway.dev/agentgateway:v1.7.0
+          imagePullPolicy: IfNotPresent
+          args: ["-f", "/config/config.yaml"]
+          ports:
+            - containerPort: 3000
+              name: http
+            - containerPort: 15020
+              name: metrics
+          env:
+            - name: LLM_BASE_URL
+              value: "https://api.openai.com/v1"
+            - name: LLM_ROUTE_NAME
+              value: "gpt-4o-mini"
+            - name: LLM_UPSTREAM_MODEL
+              value: "gpt-4o-mini"
+            - name: LLM_CANARY_MODEL
+              value: "gpt-4.1-mini"
+            - name: ADMIN_UI_BIND_ADDR
+              value: "127.0.0.1"
+            - name: LLM_UPSTREAM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: llm_upstream_api_key
+            - name: GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: gateway_api_key
+            - name: ADMIN_UI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: admin_ui_api_key
+            - name: SESSION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: session_key
+            - name: MCP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agentgateway-secrets
+                  key: mcp_api_key
+          volumeMounts:
+            - name: config-vol
+              mountPath: /config/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: data-vol
+              mountPath: /config/data
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "192Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+      volumes:
+        - name: config-vol
+          configMap:
+            name: agentgateway-config
+        - name: data-vol
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway
+  namespace: quant-system
+  labels:
+    app: agentgateway
+    project: quant-edai
+spec:
+  type: ClusterIP
+  selector:
+    app: agentgateway
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+    - name: metrics
+      port: 15020
+      targetPort: 15020

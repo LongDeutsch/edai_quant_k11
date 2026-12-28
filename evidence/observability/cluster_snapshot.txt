@@ -1,0 +1,86 @@
+NAMESPACE          NAME                                                           READY   STATUS    RESTARTS   AGE     IP           NODE                                               NOMINATED NODE   READINESS GATES
+agentregistry      pod/agentregistry-9c65fcb66-42jc7                              1/1     Running   0          8m41s   10.20.0.32   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+agentregistry      pod/agentregistry-postgresql-54d5b6457f-xq4gp                  1/1     Running   0          8m41s   10.20.0.33   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+gke-managed-cim    pod/kube-state-metrics-0                                       2/2     Running   0          45m     10.20.0.10   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+gmp-system         pod/collector-ffchh                                            2/2     Running   0          40m     10.20.0.15   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+gmp-system         pod/gmp-operator-86785d78df-gsn56                              1/1     Running   0          50m     10.20.0.11   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+ingress-nginx      pod/ingress-nginx-controller-5fd796cccd-fdc7g                  1/1     Running   0          19m     10.20.0.17   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kagent             pod/kagent-controller-d59779575-vzkvz                          1/1     Running   0          9m33s   10.20.0.30   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kagent             pod/kagent-kmcp-controller-manager-bbd798f4f-t4xtp             1/1     Running   0          9m33s   10.20.0.31   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kagent             pod/kagent-ui-86bb76f8c8-ltm8w                                 1/1     Running   0          9m33s   10.20.0.29   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kserve-inference   pod/quant-feature-fetch-api-9bb558b5d-9bjqn                    1/1     Running   0          14m     10.20.0.19   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kserve-inference   pod/quant-inference-85686b55c5-xdcx6                           1/1     Running   0          10m     10.20.0.25   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/anetd-qt97g                                                3/3     Running   0          40m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/antrea-controller-horizontal-autoscaler-7b445b5dcf-xr5bc   1/1     Running   0          48m     10.20.0.4    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/event-exporter-gke-5f887cd5cb-87fsm                        2/2     Running   0          51m     10.20.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/filestore-lock-release-controller-644894d7fd-5mdbm         2/2     Running   0          48m     10.20.0.2    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/filestore-node-fkkzx                                       4/4     Running   0          40m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/fluentbit-gke-g4hfv                                        3/3     Running   0          40m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/gke-metadata-server-sj9vx                                  1/1     Running   0          40m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/gke-metrics-agent-lg2pt                                    3/3     Running   0          40m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/konnectivity-agent-5778f6b6dd-9jhxs                        2/2     Running   0          50m     10.20.0.12   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/konnectivity-agent-autoscaler-57589595d8-28srf             1/1     Running   0          48m     10.20.0.7    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/kube-dns-78d7d55885-5p8w6                                  2/2     Running   0          48m     10.20.0.9    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/kube-dns-autoscaler-76c94c46f9-6mjcd                       1/1     Running   0          48m     10.20.0.8    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/l7-default-backend-6fdfb696bb-6wbm2                        1/1     Running   0          48m     10.20.0.13   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/metrics-server-v1.36.0-85d99cbc96-w8q2t                    1/1     Running   0          49m     10.20.0.6    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/netd-frcdp                                                 3/3     Running   0          40m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/node-local-dns-wdsmn                                       2/2     Running   0          40m     10.20.0.14   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+kube-system        pod/pdcsi-node-4x4vs                                           3/3     Running   0          40m     10.10.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+observability      pod/grafana-565f95d6cf-qzc69                                   1/1     Running   0          5m1s    10.20.0.45   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+observability      pod/jaeger-776dc7ddc7-z7n4q                                    1/1     Running   0          5m7s    10.20.0.41   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+observability      pod/loki-7696f4d4db-c4n6h                                      1/1     Running   0          5m6s    10.20.0.42   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+observability      pod/node-exporter-qjddp                                        1/1     Running   0          5m4s    10.10.0.5    gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+observability      pod/otel-collector-7685466f95-5tft6                            1/1     Running   0          5m8s    10.20.0.40   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+observability      pod/prometheus-898d58889-nhq26                                 1/1     Running   0          5m2s    10.20.0.44   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+observability      pod/promtail-v8ntw                                             1/1     Running   0          5m5s    10.20.0.43   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/agentgateway-5bf78dd997-w8cvc                              1/1     Running   0          9m50s   10.20.0.28   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/qdrant-56fb7457d8-56n6g                                    1/1     Running   0          12m     10.20.0.22   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/quant-chatbot-ui-8699c7c999-gkb6r                          1/1     Running   0          13m     10.20.0.21   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/quant-coordinator-agent-7564dc8674-7tjtv                   1/1     Running   0          7m58s   10.20.0.36   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/quant-coordinator-agent-7564dc8674-wqt9t                   1/1     Running   0          7m58s   10.20.0.37   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/quant-features-agent-864897c5fc-xxw22                      1/1     Running   0          7m59s   10.20.0.34   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/quant-mcp-79dc67fdcd-7gdds                                 1/1     Running   0          10m     10.20.0.27   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/quant-research-agent-57f6fc8576-666vw                      1/1     Running   0          7m58s   10.20.0.35   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+quant-system       pod/quant-retrieval-5f8477bb66-bb9f5                           1/1     Running   0          11m     10.20.0.24   gke-quant-edai-gke-quant-spot-pool-db69a1a0-wkbp   <none>           <none>
+
+NAMESPACE          NAME                                                     TYPE           CLUSTER-IP     EXTERNAL-IP      PORT(S)                                 AGE     SELECTOR
+agentregistry      service/agentregistry                                    ClusterIP      10.30.9.83     <none>           12121/TCP,31313/TCP                     8m41s   app.kubernetes.io/component=server,app.kubernetes.io/instance=agentregistry,app.kubernetes.io/name=agentregistry
+agentregistry      service/agentregistry-postgresql                         ClusterIP      10.30.12.171   <none>           5432/TCP                                8m41s   app.kubernetes.io/component=database,app.kubernetes.io/instance=agentregistry,app.kubernetes.io/name=agentregistry
+default            service/kubernetes                                       ClusterIP      10.30.0.1      <none>           443/TCP                                 52m     <none>
+gmp-system         service/alertmanager                                     ClusterIP      None           <none>           9093/TCP                                50m     app.kubernetes.io/name=alertmanager,app=managed-prometheus-alertmanager
+gmp-system         service/gmp-operator                                     ClusterIP      10.30.12.17    <none>           8443/TCP,443/TCP                        50m     app.kubernetes.io/component=operator,app.kubernetes.io/name=gmp-operator,app.kubernetes.io/part-of=gmp
+gmp-system         service/rule-evaluator                                   ClusterIP      10.30.4.48     <none>           19092/TCP                               50m     app.kubernetes.io/name=rule-evaluator
+ingress-nginx      service/ingress-nginx-controller                         LoadBalancer   10.30.10.156   35.186.144.209   80:30464/TCP,443:31396/TCP              19m     app.kubernetes.io/component=controller,app.kubernetes.io/instance=ingress-nginx,app.kubernetes.io/name=ingress-nginx
+ingress-nginx      service/ingress-nginx-controller-admission               ClusterIP      10.30.9.191    <none>           443/TCP                                 19m     app.kubernetes.io/component=controller,app.kubernetes.io/instance=ingress-nginx,app.kubernetes.io/name=ingress-nginx
+kagent             service/kagent-controller                                ClusterIP      10.30.12.21    <none>           8083/TCP                                9m33s   app.kubernetes.io/component=controller,app.kubernetes.io/instance=kagent,app.kubernetes.io/name=kagent
+kagent             service/kagent-kmcp-controller-manager-metrics-service   ClusterIP      10.30.5.221    <none>           8443/TCP                                9m33s   app.kubernetes.io/instance=kagent,app.kubernetes.io/name=kmcp,control-plane=controller-manager
+kagent             service/kagent-ui                                        ClusterIP      10.30.14.205   <none>           8080/TCP                                9m33s   app.kubernetes.io/component=ui,app.kubernetes.io/instance=kagent,app.kubernetes.io/name=kagent
+kserve-inference   service/quant-feature-fetch-api                          ClusterIP      10.30.1.73     <none>           8000/TCP                                14m     app=quant-feature-fetch-api
+kserve-inference   service/quant-inference                                  ClusterIP      10.30.14.105   <none>           8080/TCP                                10m     app=quant-inference
+kube-system        service/antrea                                           ClusterIP      10.30.1.4      <none>           443/TCP                                 49m     app=antrea
+kube-system        service/default-http-backend                             NodePort       10.30.5.213    <none>           80:32694/TCP                            50m     k8s-app=glbc
+kube-system        service/kube-dns                                         ClusterIP      10.30.0.10     <none>           53/UDP,53/TCP                           51m     k8s-app=kube-dns
+kube-system        service/kube-dns-upstream                                ClusterIP      10.30.12.15    <none>           53/UDP,53/TCP                           49m     k8s-app=kube-dns
+kube-system        service/metrics-server                                   ClusterIP      10.30.2.198    <none>           443/TCP                                 49m     k8s-app=metrics-server
+observability      service/grafana                                          ClusterIP      10.30.5.80     <none>           3000/TCP                                5m      app=grafana
+observability      service/jaeger                                           ClusterIP      10.30.11.52    <none>           16686/TCP,4317/TCP,4318/TCP,14269/TCP   5m7s    app=jaeger
+observability      service/loki                                             ClusterIP      10.30.13.6     <none>           3100/TCP                                5m6s    app=loki
+observability      service/node-exporter                                    ClusterIP      None           <none>           9100/TCP                                5m4s    app=node-exporter
+observability      service/otel-collector                                   ClusterIP      10.30.3.89     <none>           4317/TCP,4318/TCP,8889/TCP              5m7s    app=otel-collector
+observability      service/prometheus                                       ClusterIP      10.30.8.158    <none>           9090/TCP                                5m2s    app=prometheus
+quant-system       service/agentgateway                                     ClusterIP      10.30.8.118    <none>           3000/TCP,15020/TCP                      13m     app=agentgateway
+quant-system       service/qdrant                                           ClusterIP      10.30.9.82     <none>           6333/TCP,6334/TCP                       12m     app=qdrant
+quant-system       service/quant-chatbot-ui                                 ClusterIP      10.30.2.174    <none>           8501/TCP,9108/TCP                       13m     app=quant-chatbot-ui
+quant-system       service/quant-coordinator-agent                          ClusterIP      10.30.15.253   <none>           8080/TCP                                7m58s   app=kagent,kagent=quant-coordinator-agent
+quant-system       service/quant-features-agent                             ClusterIP      10.30.14.181   <none>           8080/TCP                                7m59s   app=kagent,kagent=quant-features-agent
+quant-system       service/quant-mcp                                        ClusterIP      10.30.5.15     <none>           8005/TCP                                10m     app=quant-mcp
+quant-system       service/quant-research-agent                             ClusterIP      10.30.7.193    <none>           8080/TCP                                7m58s   app=kagent,kagent=quant-research-agent
+quant-system       service/quant-retrieval                                  ClusterIP      10.30.13.191   <none>           8001/TCP                                11m     app=quant-retrieval
+
+NAMESPACE       NAME                                                    CLASS   HOSTS                              ADDRESS          PORTS     AGE
+agentregistry   ingress.networking.k8s.io/quant-registry-ui-ingress     nginx   registry.35.186.144.209.sslip.io   35.186.144.209   80, 443   4m15s
+kagent          ingress.networking.k8s.io/quant-agent-ui-ingress        nginx   agent.35.186.144.209.sslip.io      35.186.144.209   80, 443   4m15s
+observability   ingress.networking.k8s.io/quant-logs-redirect-ingress   nginx   quant.35.186.144.209.sslip.io      35.186.144.209   80, 443   4m15s
+observability   ingress.networking.k8s.io/quant-observability-ingress   nginx   quant.35.186.144.209.sslip.io      35.186.144.209   80, 443   4m15s
+quant-system    ingress.networking.k8s.io/quant-chatbot-ingress         nginx   quant.35.186.144.209.sslip.io      35.186.144.209   80, 443   5m53s

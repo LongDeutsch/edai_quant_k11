@@ -1,0 +1,533 @@
+{
+  "up_targets": {
+    "count": 9,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "up",
+          "instance": "localhost:9090",
+          "job": "prometheus"
+        },
+        "value": [
+          1798362641.225,
+          "1"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "up",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector"
+        },
+        "value": [
+          1798362641.225,
+          "1"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "up",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "tier": "mcp"
+        },
+        "value": [
+          1798362641.225,
+          "1"
+        ]
+      }
+    ]
+  },
+  "web_api_requests": {
+    "count": 5,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_http_requests_total",
+          "exported_service": "feature-api",
+          "instance": "quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000",
+          "job": "quant-feature-fetch-api",
+          "method": "GET",
+          "path": "/health/ready",
+          "service": "feature-api",
+          "status_code": "200",
+          "tier": "serving"
+        },
+        "value": [
+          1798362641.393,
+          "677"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_http_requests_total",
+          "exported_service": "feature-api",
+          "instance": "quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000",
+          "job": "quant-feature-fetch-api",
+          "method": "GET",
+          "path": "/v1/features/{ticker}",
+          "service": "feature-api",
+          "status_code": "401",
+          "tier": "serving"
+        },
+        "value": [
+          1798362641.393,
+          "1"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_http_requests_total",
+          "exported_service": "feature-api",
+          "instance": "quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000",
+          "job": "quant-feature-fetch-api",
+          "method": "GET",
+          "path": "/v1/features/{ticker}",
+          "service": "feature-api",
+          "status_code": "200",
+          "tier": "serving"
+        },
+        "value": [
+          1798362641.393,
+          "20"
+        ]
+      }
+    ]
+  },
+  "redis_up": {
+    "count": 3,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_redis_up",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "tier": "mcp"
+        },
+        "value": [
+          1798362641.558,
+          "1"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_redis_up",
+          "instance": "quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000",
+          "job": "quant-feature-fetch-api",
+          "service": "feature-api",
+          "tier": "serving"
+        },
+        "value": [
+          1798362641.558,
+          "1"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_redis_up",
+          "instance": "quant-chatbot-ui.quant-system.svc.cluster.local:9108",
+          "job": "quant-chatbot-ui",
+          "service": "quant-chatbot-ui",
+          "tier": "llm-ui"
+        },
+        "value": [
+          1798362641.558,
+          "1"
+        ]
+      }
+    ]
+  },
+  "feature_latency_count": {
+    "count": 4,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_feature_fetch_latency_ms_count",
+          "instance": "quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000",
+          "job": "quant-feature-fetch-api",
+          "service": "feature-api",
+          "ticker": "AAPL",
+          "tier": "serving"
+        },
+        "value": [
+          1798362641.716,
+          "12"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_feature_fetch_latency_ms_count",
+          "instance": "quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000",
+          "job": "quant-feature-fetch-api",
+          "service": "feature-api",
+          "ticker": "NVDA",
+          "tier": "serving"
+        },
+        "value": [
+          1798362641.716,
+          "3"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_feature_fetch_latency_ms_count",
+          "instance": "quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000",
+          "job": "quant-feature-fetch-api",
+          "service": "feature-api",
+          "ticker": "MSFT",
+          "tier": "serving"
+        },
+        "value": [
+          1798362641.716,
+          "2"
+        ]
+      }
+    ]
+  },
+  "mcp_tool_calls": {
+    "count": 4,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_mcp_tool_calls_total",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "status": "success",
+          "tier": "mcp",
+          "tool": "fetch_ticker_quant_features"
+        },
+        "value": [
+          1798362641.883,
+          "6"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_mcp_tool_calls_total",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "status": "success",
+          "tier": "mcp",
+          "tool": "search_filing_chunks"
+        },
+        "value": [
+          1798362641.883,
+          "7"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_mcp_tool_calls_total",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "status": "success",
+          "tier": "mcp",
+          "tool": "predict_ticker_direction"
+        },
+        "value": [
+          1798362641.883,
+          "6"
+        ]
+      }
+    ]
+  },
+  "agent_invocations": {
+    "count": 3,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_agent_invocations_total",
+          "agent": "quant-features-agent",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "status": "success",
+          "tier": "mcp"
+        },
+        "value": [
+          1798362642.045,
+          "6"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_agent_invocations_total",
+          "agent": "quant-research-agent",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "status": "success",
+          "tier": "mcp"
+        },
+        "value": [
+          1798362642.045,
+          "13"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_agent_invocations_total",
+          "agent": "quant-research-agent",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "status": "error",
+          "tier": "mcp"
+        },
+        "value": [
+          1798362642.045,
+          "1"
+        ]
+      }
+    ]
+  },
+  "pii_safety_events": {
+    "count": 18,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_pii_safety_events_total",
+          "action": "flagged",
+          "category": "email",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "tier": "mcp"
+        },
+        "value": [
+          1798362642.21,
+          "1"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_pii_safety_events_total",
+          "action": "flagged",
+          "category": "ssn",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "tier": "mcp"
+        },
+        "value": [
+          1798362642.21,
+          "0"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_pii_safety_events_total",
+          "action": "flagged",
+          "category": "credit_card",
+          "instance": "quant-mcp.quant-system.svc.cluster.local:8005",
+          "job": "quant-mcp",
+          "service": "quant-mcp",
+          "tier": "mcp"
+        },
+        "value": [
+          1798362642.21,
+          "0"
+        ]
+      }
+    ]
+  },
+  "llm_tokens_otel": {
+    "count": 4,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_otel_llm_tokens_total",
+          "exported_instance": "8db64382-5fd8-4f9d-9c9c-00f0b25afe84",
+          "exported_job": "quant-edai/quant-chatbot-ui",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector",
+          "model": "gpt-4o-mini",
+          "token_type": "completion"
+        },
+        "value": [
+          1798362642.37,
+          "633"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_otel_llm_tokens_total",
+          "exported_instance": "8db64382-5fd8-4f9d-9c9c-00f0b25afe84",
+          "exported_job": "quant-edai/quant-chatbot-ui",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector",
+          "model": "gpt-4o-mini",
+          "token_type": "prompt"
+        },
+        "value": [
+          1798362642.37,
+          "1268"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_otel_llm_tokens_total",
+          "exported_instance": "18b0db77-8fee-4dc4-a74a-550c36bae692",
+          "exported_job": "quant-edai/quant-chatbot-ui",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector",
+          "model": "gpt-4o-mini",
+          "token_type": "completion"
+        },
+        "value": [
+          1798362642.37,
+          "36"
+        ]
+      }
+    ]
+  },
+  "llm_rtt_otel": {
+    "count": 2,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_otel_llm_rtt_seconds_count",
+          "exported_instance": "8db64382-5fd8-4f9d-9c9c-00f0b25afe84",
+          "exported_job": "quant-edai/quant-chatbot-ui",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector",
+          "model": "gpt-4o-mini"
+        },
+        "value": [
+          1798362642.532,
+          "2"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_otel_llm_rtt_seconds_count",
+          "exported_instance": "18b0db77-8fee-4dc4-a74a-550c36bae692",
+          "exported_job": "quant-edai/quant-chatbot-ui",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector",
+          "model": "gpt-4o-mini"
+        },
+        "value": [
+          1798362642.532,
+          "2"
+        ]
+      }
+    ]
+  },
+  "llm_ttft_otel": {
+    "count": 2,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_otel_llm_ttft_seconds_count",
+          "exported_instance": "8db64382-5fd8-4f9d-9c9c-00f0b25afe84",
+          "exported_job": "quant-edai/quant-chatbot-ui",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector",
+          "model": "gpt-4o-mini"
+        },
+        "value": [
+          1798362642.691,
+          "2"
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "quant_otel_llm_ttft_seconds_count",
+          "exported_instance": "18b0db77-8fee-4dc4-a74a-550c36bae692",
+          "exported_job": "quant-edai/quant-chatbot-ui",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector",
+          "model": "gpt-4o-mini"
+        },
+        "value": [
+          1798362642.691,
+          "1"
+        ]
+      }
+    ]
+  },
+  "llm_errors_otel": {
+    "count": 1,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "quant_otel_llm_http_errors_total",
+          "exported_instance": "18b0db77-8fee-4dc4-a74a-550c36bae692",
+          "exported_job": "quant-edai/quant-chatbot-ui",
+          "instance": "otel-collector.observability.svc.cluster.local:8889",
+          "job": "otel-collector",
+          "model": "gpt-4o-mini",
+          "status_code": "429"
+        },
+        "value": [
+          1798362642.843,
+          "1"
+        ]
+      }
+    ]
+  },
+  "agentgateway_sync": {
+    "count": 1,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "agentgateway_config_synchronized",
+          "instance": "agentgateway.quant-system.svc.cluster.local:15020",
+          "job": "agentgateway",
+          "service": "agentgateway",
+          "tier": "llm-gateway"
+        },
+        "value": [
+          1798362643.003,
+          "1"
+        ]
+      }
+    ]
+  },
+  "node_cpu_metrics": {
+    "count": 1,
+    "sample": [
+      {
+        "metric": {},
+        "value": [
+          1798362643.157,
+          "32"
+        ]
+      }
+    ]
+  },
+  "node_mem_bytes": {
+    "count": 1,
+    "sample": [
+      {
+        "metric": {
+          "__name__": "node_memory_MemTotal_bytes",
+          "instance": "10.10.0.5:9100",
+          "job": "node-exporter"
+        },
+        "value": [
+          1798362643.32,
+          "16773111808"
+        ]
+      }
+    ]
+  },
+  "cadvisor_containers": {
+    "count": 1,
+    "sample": [
+      {
+        "metric": {},
+        "value": [
+          1798362643.47,
+          "167"
+        ]
+      }
+    ]
+  }
+}

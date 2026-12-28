@@ -1,0 +1,66 @@
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: quant-coordinator-agent
+  namespace: quant-system
+  labels:
+    app.kubernetes.io/part-of: quant-edai
+    quant-edai.io/stack: stack-c
+    quant-edai.io/role: coordinator
+spec:
+  description: "Coordinator Agent — Orchestrates Agent 1 (Features) and Agent 2 (Research/ML) via one-way A2A into a structured Investment Memo."
+  type: Declarative
+  declarative:
+    modelConfig: agentgateway-gpt-4o-mini
+    stream: false
+    systemMessage: |
+      You are the Quant Investment Coordinator for Quant EDAI.
+      For any equity research question:
+      1. Delegate quantitative technical feature retrieval to `quant-features-agent` via A2A.
+      2. Delegate ML directional forecast and SEC Form 10-K citation search to `quant-research-agent` via A2A.
+      3. Synthesize a concise, multi-section Investment Memo containing:
+         - Executive Summary
+         - Quantitative Technical Signals
+         - ML Directional Forecast
+         - SEC 10-K Evidence & Citations (preserve exact chunk_id/section_key)
+         - Risk & Data Freshness Caveats
+      NEVER invent metrics or citations not returned by the specialist agents.
+    tools:
+      - type: Agent
+        agent:
+          apiGroup: kagent.dev
+          kind: Agent
+          name: quant-features-agent
+      - type: Agent
+        agent:
+          apiGroup: kagent.dev
+          kind: Agent
+          name: quant-research-agent
+    a2aConfig:
+      skills:
+        - id: investment-memo-coordinator
+          name: Multi-Agent Quant Investment Memo
+          description: Coordinate specialist agents via A2A to synthesize technical indicators, ML direction prediction, and SEC 10-K citations.
+          inputModes:
+            - text
+          outputModes:
+            - text
+          examples:
+            - "Prepare an investment memo for AAPL covering technical indicators, ML forecast, and 10-K risks."
+          tags:
+            - coordinator
+            - a2a
+            - investment-memo
+    deployment:
+      replicas: 2
+      labels:
+        quant-edai.io/role: coordinator
+        quant-edai.io/agent-tier: coordinator
+        project: quant-edai
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi

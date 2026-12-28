@@ -1,0 +1,24 @@
+{
+  "stage": "stage4_observability_and_multi_ui_nginx_gke",
+  "timestamp_utc": "2026-12-27T09:12:41.046708+00:00",
+  "cloud_profile": "Cloud-C (e2-standard-4, 60 GB disk, Dataplane V2)",
+  "single_ingress_lb_ip": "34.87.22.228",
+  "prometheus_targets_and_5_alerts_verified": true,
+  "loki_centralized_logs_verified": true,
+  "jaeger_distributed_traces_verified": true,
+  "metrics_networkpolicy_isolated_verified": true,
+  "all_6_uis_https_basic_auth_429_verified": true,
+  "screenshots_captured": [
+    "01_grafana_web_api_dashboard.png",
+    "02_grafana_infra_dashboard.png",
+    "03_grafana_llm_agent_dashboard.png",
+    "04_grafana_loki_logs_ui.png",
+    "05_jaeger_traces_ui.png",
+    "06_kagent_agent_ui.png",
+    "07_aregistry_ui.png",
+    "08_chatbot_ui.png",
+    "09_prometheus_alert_rules.png",
+    "10_prometheus_targets.png"
+  ],
+  "live_verified": true
+}

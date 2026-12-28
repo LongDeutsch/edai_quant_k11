@@ -42,6 +42,19 @@ resource "google_project_iam_member" "gke_monitoring_viewer" {
   member  = "serviceAccount:${google_service_account.gke_sa.email}"
 }
 
+resource "google_storage_bucket_iam_member" "gke_lakehouse_viewer" {
+  count  = length(trimspace(var.lakehouse_bucket_name)) > 0 ? 1 : 0
+  bucket = var.lakehouse_bucket_name
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${google_service_account.gke_sa.email}"
+}
+
+resource "google_service_account_iam_member" "gke_qdrant_seed_wi" {
+  service_account_id = google_service_account.gke_sa.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "serviceAccount:${var.project_id}.svc.id.goog[quant-system/qdrant-seed-sa]"
+}
+
 resource "google_container_cluster" "primary" {
   name     = "${var.name_prefix}-gke"
   project  = var.project_id
@@ -53,6 +66,7 @@ resource "google_container_cluster" "primary" {
   remove_default_node_pool = true
   initial_node_count       = 1
   deletion_protection      = var.deletion_protection
+  datapath_provider        = var.enable_dataplane_v2 ? "ADVANCED_DATAPATH" : "DATAPATH_PROVIDER_UNSPECIFIED"
 
   release_channel {
     channel = var.release_channel

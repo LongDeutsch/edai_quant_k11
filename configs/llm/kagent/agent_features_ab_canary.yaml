@@ -1,0 +1,57 @@
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: quant-features-agent-canary
+  namespace: quant-system
+  labels:
+    app.kubernetes.io/part-of: quant-edai
+    quant-edai.io/stack: stack-c
+    quant-edai.io/role: agent
+    quant-edai.io/ab-variant: canary
+spec:
+  description: "Agent 1 Canary (A/B Variant B on gpt-4.1-mini) — Retrieves technical indicators via AgentGateway MCP."
+  type: Declarative
+  declarative:
+    modelConfig: agentgateway-gpt-4-1-mini
+    stream: false
+    systemMessage: |
+      You are the Quant Technical Features Specialist (Canary Variant B).
+      Always call the MCP tool `fetch_ticker_quant_features` via AgentGateway for the requested equity ticker.
+      Report exact numerical values (close_price, sma_20, sma_50, rsi_14d, macd_12_26, rolling_volatility_30d)
+      concisely without fabricating any prices.
+    tools:
+      - type: McpServer
+        mcpServer:
+          apiGroup: kagent.dev
+          kind: RemoteMCPServer
+          name: agentgateway-mcp
+          toolNames:
+            - fetch_ticker_quant_features
+    a2aConfig:
+      skills:
+        - id: technical-features-canary
+          name: Quantitative Technical Features (Canary)
+          description: Fetch online technical indicators from Feast Feature Store via MCP using gpt-4.1-mini.
+          inputModes:
+            - text
+          outputModes:
+            - text
+          examples:
+            - "Fetch latest technical indicators for AAPL."
+          tags:
+            - quant
+            - features
+            - canary-ab
+    deployment:
+      replicas: 1
+      labels:
+        quant-edai.io/role: agent
+        quant-edai.io/ab-variant: canary
+        project: quant-edai
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 300m
+          memory: 384Mi

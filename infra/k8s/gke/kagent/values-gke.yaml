@@ -1,0 +1,66 @@
+# ==============================================================================
+# kagent v0.7.2 Helm Values — GKE Cloud-C (Lean Control Plane + UI Only)
+# ==============================================================================
+# Disables all 10 built-in sample agents and built-in tool servers so cluster
+# resources are dedicated strictly to Quant EDAI Stack C agents (quant-system).
+# ==============================================================================
+
+controller:
+  replicas: 1
+  loglevel: "info"
+  watchNamespaces: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+ui:
+  replicas: 1
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+kmcp:
+  enabled: true
+  image:
+    tag: "0.1.9"
+
+kagent-tools:
+  enabled: false
+
+tools:
+  grafana-mcp:
+    enabled: false
+  querydoc:
+    enabled: false
+
+agents:
+  argo-rollouts-agent:
+    enabled: false
+  cilium-debug-agent:
+    enabled: false
+  cilium-manager-agent:
+    enabled: false
+  cilium-policy-agent:
+    enabled: false
+  helm-agent:
+    enabled: false
+  istio-agent:
+    enabled: false
+  k8s-agent:
+    enabled: false
+  kgateway-agent:
+    enabled: false
+  observability-agent:
+    enabled: false
+  promql-agent:
+    enabled: false

@@ -1,0 +1,36 @@
+{
+  "warmup": {
+    "all_ready": true,
+    "worker_pool_size": 2,
+    "checks": [
+      {
+        "component": "agentgateway_llm_models",
+        "endpoint": "http://127.0.0.1:13000/v1/models",
+        "ready": true,
+        "latency_ms": 303.67,
+        "detail": "HTTP 200"
+      },
+      {
+        "component": "a2a_card_quant-features-agent",
+        "endpoint": "http://127.0.0.1:13000/a2a/quant-features-agent/.well-known/agent-card.json",
+        "ready": true,
+        "latency_ms": 310.75,
+        "detail": "HTTP 200"
+      },
+      {
+        "component": "a2a_card_quant-research-agent",
+        "endpoint": "http://127.0.0.1:13000/a2a/quant-research-agent/.well-known/agent-card.json",
+        "ready": true,
+        "latency_ms": 81.89,
+        "detail": "HTTP 200"
+      }
+    ],
+    "warmed_at": "2026-12-27T09:07:56.626580+00:00"
+  },
+  "gateway_mcp_tools": [
+    "fetch_ticker_quant_features",
+    "predict_ticker_direction",
+    "search_filing_chunks"
+  ],
+  "mcp_3_tools_verified": true
+}

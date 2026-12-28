@@ -65,6 +65,10 @@ spec:
               value: "1.0"
             - name: PYTHONUNBUFFERED
               value: "1"
+            - name: OTEL_SERVICE_NAME
+              value: "quant-feature-fetch-api"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector.observability.svc.cluster.local:4318"
           readinessProbe:
             httpGet:
               path: /health/ready

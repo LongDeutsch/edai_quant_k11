@@ -1,0 +1,74 @@
+==> Running Hypothesis Property-Based Idempotency Suite...
+PYTHONPATH=src /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/.venv/bin/python -m pytest tests/unit/test_idempotency.py -v --hypothesis-show-statistics
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/.venv/bin/python
+cachedir: .pytest_cache
+hypothesis profile 'default'
+rootdir: /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai
+configfile: pyproject.toml
+plugins: platformdirs-4.14.5, hypothesis-6.170.15, cov-7.1.0, locust-2.47.0, typeguard-4.6.0, anyio-4.16.0
+collecting ... collected 5 items
+
+tests/unit/test_idempotency.py::test_calculate_psi_idempotency_and_invariants PASSED [ 20%]
+tests/unit/test_idempotency.py::test_calculate_ks_idempotency_and_bounds PASSED [ 40%]
+tests/unit/test_idempotency.py::test_calculate_ic_idempotency_and_bounds PASSED [ 60%]
+tests/unit/test_idempotency.py::test_feature_fetch_api_idempotency PASSED [ 80%]
+tests/unit/test_idempotency.py::test_trained_model_prediction_idempotency PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/unit/test_idempotency.py::test_calculate_ks_idempotency_and_bounds
+  /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/.venv/lib/python3.13/site-packages/numpy/lib/_function_base_impl.py:2611: RuntimeWarning: ks_2samp: Exact calculation unsuccessful. Switching to method=asymp.
+    outputs = ufunc(*args, out=...)
+
+tests/unit/test_idempotency.py: 120 warnings
+  /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/.venv/lib/python3.13/site-packages/sklearn/utils/validation.py:2830: UserWarning: X does not have valid feature names, but LGBMClassifier was fitted with feature names
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================ Hypothesis Statistics =============================
+tests/unit/test_idempotency.py::test_calculate_psi_idempotency_and_invariants:
+
+  - during generate phase (0.06 seconds):
+    - Typical runtimes: ~ 0-1 ms, of which < 1ms in data generation
+    - 50 passing, 0 failing, and 3 invalid test cases
+
+  - Stopped because settings.max_examples=50
+
+
+tests/unit/test_idempotency.py::test_calculate_ks_idempotency_and_bounds:
+
+  - during generate phase (0.08 seconds):
+    - Typical runtimes: ~ 1ms, of which < 1ms in data generation
+    - 50 passing, 0 failing, and 1 invalid test cases
+
+  - Stopped because settings.max_examples=50
+
+
+tests/unit/test_idempotency.py::test_calculate_ic_idempotency_and_bounds:
+
+  - during generate phase (0.10 seconds):
+    - Typical runtimes: ~ 0-2 ms, of which < 1ms in data generation
+    - 50 passing, 0 failing, and 3 invalid test cases
+
+  - Stopped because settings.max_examples=50
+
+
+tests/unit/test_idempotency.py::test_feature_fetch_api_idempotency:
+
+  - during generate phase (0.31 seconds):
+    - Typical runtimes: ~ 4-12 ms, of which < 1ms in data generation
+    - 40 passing, 0 failing, and 0 invalid test cases
+
+  - Stopped because settings.max_examples=40
+
+
+tests/unit/test_idempotency.py::test_trained_model_prediction_idempotency:
+
+  - during generate phase (0.37 seconds):
+    - Typical runtimes: ~ 1-2 ms, of which < 1ms in data generation
+    - 40 passing, 0 failing, and 0 invalid test cases
+
+  - Stopped because settings.max_examples=40
+
+
+======================= 5 passed, 121 warnings in 2.78s ========================

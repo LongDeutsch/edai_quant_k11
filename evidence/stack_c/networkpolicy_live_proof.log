@@ -1,0 +1,6 @@
+[PASS] ALLOWED: AgentGateway :3000 (agentgateway.quant-system.svc.cluster.local:3000) -> connected
+[PASS] BLOCKED: Direct MCP :8005 (quant-mcp.quant-system.svc.cluster.local:8005) -> blocked (timed out)
+[PASS] BLOCKED: Direct Qdrant :6333 (qdrant.quant-system.svc.cluster.local:6333) -> blocked (timed out)
+[PASS] BLOCKED: Direct Retrieval :8001 (quant-retrieval.quant-system.svc.cluster.local:8001) -> blocked (timed out)
+[PASS] BLOCKED: Direct Inference :8080 (quant-inference.kserve-inference.svc.cluster.local:8080) -> blocked (timed out)
+[PASS] BLOCKED: Direct VM Redis :6379 (10.10.0.2:6379) -> blocked (timed out)

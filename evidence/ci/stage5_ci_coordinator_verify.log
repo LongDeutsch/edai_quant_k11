@@ -1,0 +1,25 @@
+=== Stage 5 CI Coordinator Final Verification (2026-12-25T10:01:42Z) ===
+[OK] .github/workflows/ci-coordinator.yml valid YAML
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/.venv/bin/python
+cachedir: .pytest_cache
+hypothesis profile 'default'
+rootdir: /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai
+configfile: pyproject.toml
+plugins: platformdirs-4.14.5, hypothesis-6.170.15, cov-7.1.0, locust-2.47.0, typeguard-4.6.0, anyio-4.16.0
+collecting ... collected 11 items
+
+tests/unit/test_llm_agents.py::test_coordinator_synthesizes_memo_via_one_way_a2a_through_gateway PASSED [  9%]
+tests/unit/test_llm_agents.py::test_warmup_pool_probes_gateway_and_agent_cards PASSED [ 18%]
+tests/unit/test_coordinator_ci.py::test_coordinator_synthesizes_full_memo_and_preserves_citations PASSED [ 27%]
+tests/unit/test_coordinator_ci.py::test_coordinator_degrades_honestly_on_partial_and_total_a2a_failures PASSED [ 36%]
+tests/unit/test_coordinator_ci.py::test_kagent_and_ab_modelconfig_manifests_are_consistent PASSED [ 45%]
+tests/unit/test_coordinator_ci.py::test_agentgateway_stack_c_contains_weighted_ab_llm_and_a2a_routes PASSED [ 54%]
+tests/unit/test_observability.py::test_feature_api_metrics_exempt_from_api_key_while_v1_requires_auth PASSED [ 63%]
+tests/unit/test_observability.py::test_drift_api_metrics_and_drift_gauges PASSED [ 72%]
+tests/unit/test_observability.py::test_mcp_metrics_exempt_from_mcp_api_key_and_exports_server_metrics PASSED [ 81%]
+tests/unit/test_observability.py::test_llm_agent_and_pii_safety_telemetry PASSED [ 90%]
+tests/unit/test_observability.py::test_telemetry_noop_when_unconfigured PASSED [100%]
+
+============================== 11 passed in 2.77s ==============================
+Configuration is valid!

@@ -1,0 +1,37 @@
+replicaCount: 1
+
+image:
+  repository: asia-southeast1-docker.pkg.dev/PROJECT_ID/quant-edai/mcp-features
+  tag: "latest"
+  pullPolicy: Always
+
+service:
+  name: quant-mcp
+  type: ClusterIP
+  port: 8005
+
+secretName: quant-mcp-secrets
+
+env:
+  featureApiUrl: "http://quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000"
+  retrievalServiceUrl: "http://quant-retrieval.quant-system.svc.cluster.local:8001"
+  qdrantUrl: "http://qdrant.quant-system.svc.cluster.local:6333"
+  kserveInferenceUrl: "http://quant-inference.kserve-inference.svc.cluster.local:8080"
+  kserveModelName: "quant-direction-predictor"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL

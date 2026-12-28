@@ -1,0 +1,122 @@
+==> Running Mutmut Mutation Testing (api_feature_fetch.py)...
+rm -rf mutants
+PYTHONPATH=src .venv/bin/mutmut run --max-children 4
+⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠸ Generating mutants⠸ Generating mutants⠸ Generating mutants⠼ Generating mutants⠼ Generating mutants⠼ Generating mutants⠼ Generating mutants⠴ Generating mutants⠴ Generating mutants⠴ Generating mutants⠴ Generating mutants⠦ Generating mutants⠦ Generating mutants⠦ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠧ Generating mutants⠧ Generating mutants⠧ Generating mutants⠇ Generating mutants⠇ Generating mutants⠇ Generating mutants⠏ Generating mutants⠋ Generating mutants⠏ Generating mutants⠋ Generating mutants⠏ Generating mutants⠏ Generating mutants⠋ Generating mutants⠋ Generating mutants⠙ Generating mutants⠙ Generating mutants⠹ Generating mutants⠹ Generating mutants⠙ Generating mutants⠹ Generating mutants⠙ Generating mutants⠹ Generating mutants⠸ Generating mutants⠸ Generating mutants⠼ Generating mutants⠼ Generating mutants⠸ Generating mutants⠸ Generating mutants⠼ Generating mutants⠼ Generating mutants⠴ Generating mutants⠴ Generating mutants⠦ Generating mutants⠴ Generating mutants⠦ Generating mutants⠴ Generating mutants⠦ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠧ Generating mutants⠧ Generating mutants⠇ Generating mutants⠧ Generating mutants⠇ Generating mutants⠏ Generating mutants⠇ Generating mutants⠋ Generating mutants⠏ Generating mutants⠋ Generating mutants⠏ Generating mutants⠋ Generating mutants⠙ Generating mutants⠙ Generating mutants⠏ Generating mutants⠹ Generating mutants⠹ Generating mutants⠙ Generating mutants⠋ Generating mutants⠹ Generating mutants⠸ Generating mutants⠸ Generating mutants⠼ Generating mutants⠼ Generating mutants⠸ Generating mutants⠼ Generating mutants⠴ Generating mutants⠴ Generating mutants⠦ Generating mutants⠦ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠧ Generating mutants⠧ Generating mutants⠇ Generating mutants⠇ Generating mutants⠇ Generating mutants⠏ Generating mutants⠏ Generating mutants⠋ Generating mutants⠏ Generating mutants⠋ Generating mutants⠋ Generating mutants⠙ Generating mutants⠙ Generating mutants⠙ Generating mutants⠹ Generating mutants⠹ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠸ Generating mutants⠸ Generating mutants⠼ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠧ Generating mutants⠇ Generating mutants⠴ Generating mutants⠏ Generating mutants⠦ Generating mutants⠋ Generating mutants⠏ Generating mutants⠧ Generating mutants⠙ Generating mutants⠋ Generating mutants⠇ Generating mutants⠹ Generating mutants⠙ Generating mutants⠏ Generating mutants⠸ Generating mutants⠹ Generating mutants⠋ Generating mutants⠼ Generating mutants⠸ Generating mutants⠙ Generating mutants⠼ Generating mutants⠹ Generating mutants⠴ Generating mutants⠦ Generating mutants⠴ Generating mutants⠸ Generating mutants⠦ Generating mutants⠼ Generating mutants⠧ Generating mutants⠴ Generating mutants⠧ Generating mutants⠇ Generating mutants⠇ Generating mutants⠦ Generating mutants⠏ Generating mutants⠏ Generating mutants⠧ Generating mutants⠋ Generating mutants⠋ Generating mutants⠇ Generating mutants⠙ Generating mutants⠙ Generating mutants⠏ Generating mutants⠹ Generating mutants⠹ Generating mutants⠋ Generating mutants⠸ Generating mutants⠙ Generating mutants⠸ Generating mutants⠼ Generating mutants⠹ Generating mutants⠼ Generating mutants⠴ Generating mutants⠴ Generating mutants⠸ Generating mutants⠦ Generating mutants⠦ Generating mutants⠼ Generating mutants⠧ Generating mutants⠧ Generating mutants⠴ Generating mutants⠇ Generating mutants⠇ Generating mutants⠦ Generating mutants⠏ Generating mutants⠏ Generating mutants⠧ Generating mutants⠋ Generating mutants⠋ Generating mutants⠇ Generating mutants⠙ Generating mutants⠹ Generating mutants⠙ Generating mutants⠏ Generating mutants⠹ Generating mutants⠸ Generating mutants⠼ Generating mutants⠋ Generating mutants⠸ Generating mutants⠴ Generating mutants⠼ Generating mutants⠦ Generating mutants⠙ Generating mutants⠹ Generating mutants⠴ Generating mutants⠦ Generating mutants⠧ Generating mutants⠇ Generating mutants⠧ Generating mutants⠸ Generating mutants⠏ Generating mutants⠇ Generating mutants⠼ Generating mutants⠋ Generating mutants⠴ Generating mutants⠏ Generating mutants⠦ Generating mutants⠙ Generating mutants⠋ Generating mutants⠹ Generating mutants⠧ Generating mutants⠇ Generating mutants⠸ Generating mutants⠙ Generating mutants⠼ Generating mutants⠹ Generating mutants⠏ Generating mutants⠋ Generating mutants⠴ Generating mutants⠙ Generating mutants⠦ Generating mutants⠹ Generating mutants⠸ Generating mutants⠧ Generating mutants⠼ Generating mutants⠸ Generating mutants⠇ Generating mutants⠼ Generating mutants⠴ Generating mutants⠦ Generating mutants
+    done in 4784ms (1 files mutated, 119 ignored, 0 unmodified)
+⠸ Running stats     ⠼ Running stats⠴ Running stats⠦ Running stats⠧ Running stats⠇ Running stats⠏ Running stats⠋ Running stats⠙ Running stats⠹ Running stats⠸ Running stats⠼ Running stats⠴ Running stats⠦ Running stats⠧ Running stats⠇ Running stats⠏ Running stats⠋ Running stats⠙ Running stats⠹ Running stats⠸ Running stats⠼ Running stats⠴ Running stats⠦ Running stats⠧ Running stats⠇ Running stats⠏ Running stats⠋ Running stats⠙ Running stats⠹ Running stats⠸ Running stats⠼ Running stats⠴ Running stats⠦ Running stats⠧ Running stats⠇ Running stats⠏ Running stats⠋ Running stats⠙ Running stats⠹ Running stats⠸ Running stats⠼ Running stats⠴ Running stats⠦ Running stats⠧ Running stats⠇ Running stats⠏ Running stats⠋ Running stats⠙ Running stats⠹ Running stats⠸ Running stats⠼ Running stats⠴ Running stats⠦ Running stats⠧ Running stats⠇ Running stats⠏ Running stats⠋ Running stats⠙ Running stats⠹ Running stats⠸ Running stats
+    done
+⠼ Running clean tests⠴ Running clean tests⠦ Running clean tests⠧ Running clean tests⠇ Running clean tests⠏ Running clean tests⠋ Running clean tests⠙ Running clean tests⠹ Running clean tests⠸ Running clean tests⠼ Running clean tests⠴ Running clean tests⠦ Running clean tests⠧ Running clean tests⠇ Running clean tests⠏ Running clean tests⠋ Running clean tests⠙ Running clean tests⠹ Running clean tests⠸ Running clean tests⠼ Running clean tests⠴ Running clean tests⠦ Running clean tests⠧ Running clean tests⠇ Running clean tests⠏ Running clean tests⠋ Running clean tests⠙ Running clean tests⠹ Running clean tests⠸ Running clean tests⠼ Running clean tests⠴ Running clean tests⠦ Running clean tests⠧ Running clean tests⠇ Running clean tests⠏ Running clean tests⠋ Running clean tests⠙ Running clean tests⠹ Running clean tests⠸ Running clean tests⠼ Running clean tests⠴ Running clean tests⠦ Running clean tests⠧ Running clean tests⠇ Running clean tests⠏ Running clean tests⠋ Running clean tests⠙ Running clean tests⠹ Running clean tests⠸ Running clean tests⠼ Running clean tests⠴ Running clean tests⠦ Running clean tests⠧ Running clean tests⠇ Running clean tests⠏ Running clean tests⠋ Running clean tests⠙ Running clean tests⠹ Running clean tests⠸ Running clean tests⠼ Running clean tests
+    done
+⠴ Running forced fail test⠦ Running forced fail test⠧ Running forced fail test⠇ Running forced fail test⠏ Running forced fail test⠋ Running forced fail test⠙ Running forced fail test⠹ Running forced fail test⠸ Running forced fail test⠼ Running forced fail test⠴ Running forced fail test⠦ Running forced fail test⠧ Running forced fail test⠇ Running forced fail test⠏ Running forced fail test⠋ Running forced fail test⠙ Running forced fail test⠹ Running forced fail test⠸ Running forced fail test⠼ Running forced fail test⠴ Running forced fail test⠦ Running forced fail test⠧ Running forced fail test⠇ Running forced fail test⠏ Running forced fail test⠋ Running forced fail test⠙ Running forced fail test⠹ Running forced fail test⠸ Running forced fail test⠼ Running forced fail test⠴ Running forced fail test⠦ Running forced fail test⠧ Running forced fail test⠇ Running forced fail test⠏ Running forced fail test⠋ Running forced fail test⠙ Running forced fail test⠹ Running forced fail test⠸ Running forced fail test⠼ Running forced fail test
+    done
+Running mutation testing
+⠴ 0/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 0  🔇 0  🧙 0⠦ 0/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 0  🔇 0  🧙 0⠧ 0/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 0  🔇 0  🧙 0⠇ 0/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 0  🔇 0  🧙 0⠏ 0/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 0  🔇 0  🧙 0⠋ 1/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 1  🔇 0  🧙 0⠙ 2/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 2  🔇 0  🧙 0⠹ 3/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 3  🔇 0  🧙 0⠸ 4/107  🎉 0 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠼ 5/107  🎉 1 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠴ 6/107  🎉 2 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠦ 7/107  🎉 3 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠧ 8/107  🎉 4 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠇ 9/107  🎉 5 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠏ 10/107  🎉 6 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠋ 11/107  🎉 7 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠙ 12/107  🎉 8 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠹ 13/107  🎉 9 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠸ 14/107  🎉 10 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠼ 15/107  🎉 11 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠴ 16/107  🎉 12 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠦ 17/107  🎉 13 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠧ 18/107  🎉 14 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠇ 19/107  🎉 15 🫥 0  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0⠏ 20/107  🎉 15 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠋ 21/107  🎉 16 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠙ 22/107  🎉 17 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠹ 23/107  🎉 18 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠸ 24/107  🎉 19 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠼ 25/107  🎉 20 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠴ 26/107  🎉 21 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠦ 27/107  🎉 22 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠧ 28/107  🎉 23 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠇ 29/107  🎉 24 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠏ 30/107  🎉 25 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠋ 31/107  🎉 26 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠙ 32/107  🎉 27 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠹ 33/107  🎉 28 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠸ 34/107  🎉 29 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠼ 35/107  🎉 30 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠴ 36/107  🎉 31 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠦ 37/107  🎉 32 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠧ 38/107  🎉 33 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠇ 39/107  🎉 34 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠏ 40/107  🎉 35 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠋ 41/107  🎉 36 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠙ 42/107  🎉 37 🫥 0  ⏰ 0  🤔 0  🙁 5  🔇 0  🧙 0⠹ 43/107  🎉 37 🫥 0  ⏰ 0  🤔 0  🙁 6  🔇 0  🧙 0⠸ 44/107  🎉 37 🫥 0  ⏰ 0  🤔 0  🙁 7  🔇 0  🧙 0⠼ 45/107  🎉 38 🫥 0  ⏰ 0  🤔 0  🙁 7  🔇 0  🧙 0⠴ 46/107  🎉 39 🫥 0  ⏰ 0  🤔 0  🙁 7  🔇 0  🧙 0⠦ 47/107  🎉 39 🫥 0  ⏰ 0  🤔 0  🙁 8  🔇 0  🧙 0⠧ 48/107  🎉 39 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠇ 49/107  🎉 40 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠏ 50/107  🎉 41 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠋ 51/107  🎉 42 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠙ 52/107  🎉 43 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠹ 53/107  🎉 44 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠸ 54/107  🎉 45 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠼ 55/107  🎉 46 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠴ 56/107  🎉 47 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠦ 57/107  🎉 48 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠧ 58/107  🎉 49 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠇ 59/107  🎉 50 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠏ 60/107  🎉 51 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠋ 61/107  🎉 52 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠙ 62/107  🎉 53 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠹ 63/107  🎉 54 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠸ 64/107  🎉 55 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠼ 65/107  🎉 56 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠴ 66/107  🎉 57 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠦ 67/107  🎉 58 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠧ 68/107  🎉 59 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠇ 69/107  🎉 60 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠏ 70/107  🎉 61 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠋ 71/107  🎉 62 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠙ 72/107  🎉 63 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠹ 73/107  🎉 64 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠸ 74/107  🎉 65 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠼ 75/107  🎉 66 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠴ 76/107  🎉 67 🫥 0  ⏰ 0  🤔 0  🙁 9  🔇 0  🧙 0⠦ 77/107  🎉 67 🫥 0  ⏰ 0  🤔 0  🙁 10  🔇 0  🧙 0⠧ 78/107  🎉 68 🫥 0  ⏰ 0  🤔 0  🙁 10  🔇 0  🧙 0⠇ 79/107  🎉 68 🫥 0  ⏰ 0  🤔 0  🙁 11  🔇 0  🧙 0⠏ 80/107  🎉 68 🫥 0  ⏰ 0  🤔 0  🙁 12  🔇 0  🧙 0⠋ 81/107  🎉 69 🫥 0  ⏰ 0  🤔 0  🙁 12  🔇 0  🧙 0⠙ 82/107  🎉 70 🫥 0  ⏰ 0  🤔 0  🙁 12  🔇 0  🧙 0⠹ 83/107  🎉 71 🫥 0  ⏰ 0  🤔 0  🙁 12  🔇 0  🧙 0⠸ 84/107  🎉 72 🫥 0  ⏰ 0  🤔 0  🙁 12  🔇 0  🧙 0⠼ 85/107  🎉 73 🫥 0  ⏰ 0  🤔 0  🙁 12  🔇 0  🧙 0⠴ 86/107  🎉 74 🫥 0  ⏰ 0  🤔 0  🙁 12  🔇 0  🧙 0⠦ 87/107  🎉 75 🫥 0  ⏰ 0  🤔 0  🙁 12  🔇 0  🧙 0⠧ 88/107  🎉 75 🫥 0  ⏰ 0  🤔 0  🙁 13  🔇 0  🧙 0⠇ 89/107  🎉 75 🫥 0  ⏰ 0  🤔 0  🙁 14  🔇 0  🧙 0⠏ 90/107  🎉 75 🫥 0  ⏰ 0  🤔 0  🙁 15  🔇 0  🧙 0⠋ 91/107  🎉 76 🫥 0  ⏰ 0  🤔 0  🙁 15  🔇 0  🧙 0⠙ 92/107  🎉 77 🫥 0  ⏰ 0  🤔 0  🙁 15  🔇 0  🧙 0⠹ 93/107  🎉 78 🫥 0  ⏰ 0  🤔 0  🙁 15  🔇 0  🧙 0⠸ 94/107  🎉 79 🫥 0  ⏰ 0  🤔 0  🙁 15  🔇 0  🧙 0⠼ 95/107  🎉 80 🫥 0  ⏰ 0  🤔 0  🙁 15  🔇 0  🧙 0⠴ 96/107  🎉 80 🫥 0  ⏰ 0  🤔 0  🙁 16  🔇 0  🧙 0⠦ 97/107  🎉 81 🫥 0  ⏰ 0  🤔 0  🙁 16  🔇 0  🧙 0⠧ 98/107  🎉 82 🫥 0  ⏰ 0  🤔 0  🙁 16  🔇 0  🧙 0⠇ 99/107  🎉 83 🫥 0  ⏰ 0  🤔 0  🙁 16  🔇 0  🧙 0⠏ 100/107  🎉 84 🫥 0  ⏰ 0  🤔 0  🙁 16  🔇 0  🧙 0⠋ 101/107  🎉 85 🫥 0  ⏰ 0  🤔 0  🙁 16  🔇 0  🧙 0⠙ 102/107  🎉 86 🫥 0  ⏰ 0  🤔 0  🙁 16  🔇 0  🧙 0⠹ 107/107  🎉 91 🫥 0  ⏰ 0  🤔 0  🙁 16  🔇 0  🧙 0
+45.19 mutations/second
+.venv/bin/mutmut results --all true
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_1: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_2: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_3: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_4: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_5: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_6: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_7: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_8: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_9: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_10: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_11: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_12: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_13: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_14: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_15: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_16: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_17: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_18: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_19: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_20: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_21: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_22: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_23: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_24: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_25: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_26: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_27: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_28: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_29: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_30: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_31: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_32: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_33: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_34: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_35: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_36: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_37: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_38: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_39: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_40: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_41: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_42: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_43: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_44: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_45: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_46: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_47: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_48: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_49: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_50: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_51: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_52: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_53: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_54: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_55: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_56: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_57: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_58: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_59: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_60: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_61: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_62: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_63: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_64: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_65: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_66: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_67: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_68: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_69: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_70: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_71: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_72: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_73: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_74: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_75: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_76: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_77: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_78: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_79: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_80: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_81: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_82: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_83: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_84: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_85: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_86: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_87: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_88: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_89: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_90: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_91: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_92: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_93: survived
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_94: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_95: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_96: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_97: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_98: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_99: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_100: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_101: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_102: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_103: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_104: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_105: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_106: killed
+    quant_edai.serving.api_feature_fetch.x_smoke_test__mutmut_107: killed

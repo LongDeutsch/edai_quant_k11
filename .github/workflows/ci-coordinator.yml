@@ -1,0 +1,85 @@
+name: CI — Coordinator Agent & Multi-Agent Contract
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/quant_edai/llm/agents/**"
+      - "configs/llm/model_config.yaml"
+      - "configs/llm/kagent/**"
+      - "configs/llm/aregistry/**"
+      - "infra/k8s/gke/agentgateway_stack_c_gke.yaml"
+      - "tests/unit/test_llm_agents.py"
+      - "tests/unit/test_coordinator_ci.py"
+      - "pyproject.toml"
+      - ".github/workflows/ci-coordinator.yml"
+  pull_request:
+    paths:
+      - "src/quant_edai/llm/agents/**"
+      - "configs/llm/model_config.yaml"
+      - "configs/llm/kagent/**"
+      - "configs/llm/aregistry/**"
+      - "infra/k8s/gke/agentgateway_stack_c_gke.yaml"
+      - "tests/unit/test_llm_agents.py"
+      - "tests/unit/test_coordinator_ci.py"
+      - "pyproject.toml"
+      - ".github/workflows/ci-coordinator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coordinator-unit-and-manifests:
+    name: Coordinator A2A Unit Tests, kagent/aregistry Manifests & Gateway Schema
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,ci]"
+
+      - name: Run Coordinator, A2A, Warmup & Observability unit tests
+        env:
+          PYTHONPATH: src
+        run: |
+          pytest \
+            tests/unit/test_llm_agents.py \
+            tests/unit/test_coordinator_ci.py \
+            tests/unit/test_observability.py -v
+
+      - name: Validate AgentGateway v1.7.0 config (LLM + Weighted A/B + MCP + A2A)
+        run: |
+          python - <<'PY' | docker run --rm -i \
+            -e SESSION_KEY=0000000000000000000000000000000000000000000000000000000000000000 \
+            -e ADMIN_UI_BIND_ADDR=127.0.0.1 \
+            -e ADMIN_UI_API_KEY=ci-admin \
+            -e GATEWAY_API_KEY=ci-gw \
+            -e LLM_ROUTE_NAME=gpt-4o-mini \
+            -e LLM_BASE_URL=https://api.openai.com/v1 \
+            -e LLM_UPSTREAM_MODEL=gpt-4o-mini \
+            -e LLM_CANARY_MODEL=gpt-4.1-mini \
+            -e LLM_UPSTREAM_API_KEY=sk-ci-dummy \
+            -e MCP_API_KEY=ci-mcp \
+            cr.agentgateway.dev/agentgateway:v1.7.0 --validate-only -f /dev/stdin
+          import pathlib, yaml
+          for doc in yaml.safe_load_all(pathlib.Path("infra/k8s/gke/agentgateway_stack_c_gke.yaml").read_text()):
+              if doc and doc.get("kind") == "ConfigMap":
+                  print(doc["data"]["config.yaml"])
+          PY
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,98 @@
+{
+  "experiment": "M2-50_kagent_Multi_ModelConfig_AB_Agent_Comparison",
+  "timestamp_utc": "2026-12-27T09:19:07.886854+00:00",
+  "tickers": [
+    "AAPL",
+    "NVDA",
+    "MSFT"
+  ],
+  "summary": {
+    "variant_a_prod": {
+      "agent": "quant-features-agent",
+      "model_config": "agentgateway-gpt-4o-mini",
+      "model": "gpt-4o-mini",
+      "total_trials": 3,
+      "success_grounded": 3,
+      "avg_latency_ms": 4192.06,
+      "p50_latency_ms": 4071.07
+    },
+    "variant_b_canary": {
+      "agent": "quant-features-agent-canary",
+      "model_config": "agentgateway-gpt-4-1-mini",
+      "model": "gpt-4.1-mini",
+      "total_trials": 3,
+      "success_grounded": 3,
+      "avg_latency_ms": 3411.32,
+      "p50_latency_ms": 3473.95
+    }
+  },
+  "all_trials_passed": true,
+  "trials": [
+    {
+      "ticker": "AAPL",
+      "variant": "variant_a_prod",
+      "agent": "quant-features-agent",
+      "model_config": "agentgateway-gpt-4o-mini",
+      "model": "gpt-4o-mini",
+      "status": "SUCCESS",
+      "latency_ms": 4071.07,
+      "grounded_numbers": true,
+      "response_snippet": "As of the latest update, Apple's (AAPL) closing price is $133.28, with a 14-day RSI of 66.38 indicating that the stock is approaching overbought conditions. The 20-day and 50-day simple moving averages (SMA) are $132.09 and $130.83 respectively, resulting in a SMA ratio of 1.01, suggesting a bullish"
+    },
+    {
+      "ticker": "AAPL",
+      "variant": "variant_b_canary",
+      "agent": "quant-features-agent-canary",
+      "model_config": "agentgateway-gpt-4-1-mini",
+      "model": "gpt-4.1-mini",
+      "status": "SUCCESS",
+      "latency_ms": 3473.95,
+      "grounded_numbers": true,
+      "response_snippet": "The latest close price for AAPL is $133.28. The 20-day SMA is 132.09, the 50-day SMA is 130.83, and the 14-day RSI is 66.38, indicating moderate bullish momentum."
+    },
+    {
+      "ticker": "NVDA",
+      "variant": "variant_a_prod",
+      "agent": "quant-features-agent",
+      "model_config": "agentgateway-gpt-4o-mini",
+      "model": "gpt-4o-mini",
+      "status": "SUCCESS",
+      "latency_ms": 4966.91,
+      "grounded_numbers": true,
+      "response_snippet": "As of the latest data, NVIDIA (NVDA) has a closing price of $122.21, a 14-day RSI of 77.42, and a 20-day simple moving average (SMA) of $121.46. The 50-day SMA stands at $123.53, indicating a slightly bearish trend relative to the short-term average, while the RSI suggests that the stock may be appr"
+    },
+    {
+      "ticker": "NVDA",
+      "variant": "variant_b_canary",
+      "agent": "quant-features-agent-canary",
+      "model_config": "agentgateway-gpt-4-1-mini",
+      "model": "gpt-4.1-mini",
+      "status": "SUCCESS",
+      "latency_ms": 3230.93,
+      "grounded_numbers": true,
+      "response_snippet": "The latest close price of NVDA is $122.21. The 20-day SMA is 121.46, the 50-day SMA is 123.53, and the 14-day RSI is 77.42, indicating a potentially overbought condition."
+    },
+    {
+      "ticker": "MSFT",
+      "variant": "variant_a_prod",
+      "agent": "quant-features-agent",
+      "model_config": "agentgateway-gpt-4o-mini",
+      "model": "gpt-4o-mini",
+      "status": "SUCCESS",
+      "latency_ms": 3538.19,
+      "grounded_numbers": true,
+      "response_snippet": "The latest quantitative technical features for Microsoft Corporation (MSFT) include a close price of $299.35, a 14-day RSI of 49.18, and a 20-day SMA of $299.65. The SMA ratio of 20 to 50 days is approximately 0.998, indicating that MSFT is currently trading closely to its recent average price over "
+    },
+    {
+      "ticker": "MSFT",
+      "variant": "variant_b_canary",
+      "agent": "quant-features-agent-canary",
+      "model_config": "agentgateway-gpt-4-1-mini",
+      "model": "gpt-4.1-mini",
+      "status": "SUCCESS",
+      "latency_ms": 3529.09,
+      "grounded_numbers": true,
+      "response_snippet": "The latest close price for MSFT is $299.35 with a 20-day SMA of $299.65 and a 50-day SMA of $300.24, indicating the short-term average is slightly below the longer-term average (SMA ratio 0.998). The 14-day RSI is neutral at 49.18, suggesting neither overbought nor oversold conditions currently."
+    }
+  ]
+}

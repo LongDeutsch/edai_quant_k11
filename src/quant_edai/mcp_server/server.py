@@ -25,11 +25,20 @@ from quant_edai.mcp_server.adapters import (
     MLPredictionAdapter,
     RetrievalBackendAdapter,
 )
+from quant_edai.mcp_server.auth import MCPApiKeyMiddleware
 from quant_edai.mcp_server.contracts import (
     FetchTickerQuantFeaturesOutput,
     PredictTickerDirectionOutput,
     SearchFilingChunksOutput,
     generate_correlation_id,
+)
+from quant_edai.observability import (
+    init_telemetry,
+    metrics_response_bytes,
+    record_agent_call,
+    record_mcp_tool_call,
+    scan_and_record_pii_safety,
+    start_span,
 )
 
 # Configure structured logging
@@ -63,6 +72,18 @@ class ServerMetrics:
         else:
             self.error_count[tool_name] += 1
         self.total_latency_ms[tool_name] += latency_ms
+        record_mcp_tool_call(tool_name, success=success, latency_ms=latency_ms)
+        agent_owner = (
+            "quant-features-agent"
+            if tool_name == "fetch_ticker_quant_features"
+            else "quant-research-agent"
+        )
+        record_agent_call(
+            agent=agent_owner,
+            status="success" if success else "error",
+            tools_used=[tool_name],
+            error_type=None if success else "mcp_tool_error",
+        )
 
     def snapshot(self) -> Dict[str, Any]:
         """Return aggregated call counts, error rates, and average latency per MCP tool."""
@@ -107,13 +128,12 @@ def check_backend_readiness(
         logger.warning(f"Qdrant readiness probe failed: {e}")
         qdrant_ok = False
 
-    # 2. Redis / Feast
+    # 2. Feature Store (HTTP Feature API on GKE or Redis fallback locally)
     redis_ok = False
     try:
-        r_client = fst._get_manager().get_redis_client()
-        redis_ok = r_client is not None and bool(r_client.ping())
+        redis_ok = fst.is_backend_ready()
     except Exception as e:
-        logger.warning(f"Redis readiness probe failed: {e}")
+        logger.warning(f"Feature backend readiness probe failed: {e}")
         redis_ok = False
 
     # 3. Model
@@ -168,6 +188,32 @@ def create_mcp_server(
     server.metrics = metrics
     server.check_backend_readiness = lambda: check_backend_readiness(_retrieval, _feast, _ml)
     server.get_metrics = lambda: metrics.snapshot()
+    init_telemetry("quant-mcp-backend")
+
+    @server.custom_route("/metrics", methods=["GET"])
+    async def prometheus_metrics_route(request):
+        from starlette.responses import Response
+        payload, content_type = metrics_response_bytes()
+        return Response(content=payload, media_type=content_type)
+
+    @server.custom_route("/health", methods=["GET"])
+    @server.custom_route("/health/live", methods=["GET"])
+    async def health_live_route(request):
+        from starlette.responses import JSONResponse
+        return JSONResponse(
+            {
+                "status": "ALIVE",
+                "service": "quant-mcp-backend",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+
+    @server.custom_route("/health/ready", methods=["GET"])
+    async def health_ready_route(request):
+        from starlette.responses import JSONResponse
+        readiness = await asyncio.to_thread(check_backend_readiness, _retrieval, _feast, _ml)
+        code = 200 if readiness.get("is_ready") else 503
+        return JSONResponse(readiness, status_code=code)
 
     # --------------------------------------------------------------------------
     # Tool 1: search_filing_chunks
@@ -188,22 +234,24 @@ def create_mcp_server(
         form: Optional[str] = None,
     ) -> SearchFilingChunksOutput:
         corr_id = generate_correlation_id("mcp-rag")
+        scan_and_record_pii_safety(f"{ticker} {query}")
         logger.info(
             f"[{corr_id}] CALL search_filing_chunks: ticker={ticker}, top_k={top_k}, section={section}, query={query[:60]}..."
         )
         t0 = time.perf_counter()
         try:
-            res = await asyncio.wait_for(
-                _retrieval.search(
-                    query=query,
-                    ticker=ticker,
-                    top_k=top_k,
-                    section=section,
-                    form=form,
-                    correlation_id=corr_id,
-                ),
-                timeout=15.0,
-            )
+            with start_span("mcp.tool.search_filing_chunks", {"quant.ticker": ticker, "mcp.correlation_id": corr_id}):
+                res = await asyncio.wait_for(
+                    _retrieval.search(
+                        query=query,
+                        ticker=ticker,
+                        top_k=top_k,
+                        section=section,
+                        form=form,
+                        correlation_id=corr_id,
+                    ),
+                    timeout=15.0,
+                )
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             metrics.record("search_filing_chunks", success=(res.status == "SUCCESS"), latency_ms=elapsed_ms)
             logger.info(
@@ -240,17 +288,19 @@ def create_mcp_server(
         dataset_id: Optional[str] = None,
     ) -> FetchTickerQuantFeaturesOutput:
         corr_id = generate_correlation_id("mcp-feast")
+        scan_and_record_pii_safety(ticker)
         logger.info(f"[{corr_id}] CALL fetch_ticker_quant_features: ticker={ticker}, dataset_id={dataset_id}")
         t0 = time.perf_counter()
         try:
-            res = await asyncio.wait_for(
-                _feast.fetch_features(
-                    ticker=ticker,
-                    dataset_id=dataset_id,
-                    correlation_id=corr_id,
-                ),
-                timeout=5.0,
-            )
+            with start_span("mcp.tool.fetch_ticker_quant_features", {"quant.ticker": ticker, "mcp.correlation_id": corr_id}):
+                res = await asyncio.wait_for(
+                    _feast.fetch_features(
+                        ticker=ticker,
+                        dataset_id=dataset_id,
+                        correlation_id=corr_id,
+                    ),
+                    timeout=5.0,
+                )
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             metrics.record("fetch_ticker_quant_features", success=(res.status == "SUCCESS"), latency_ms=elapsed_ms)
             logger.info(
@@ -285,17 +335,19 @@ def create_mcp_server(
         model_version: Optional[str] = None,
     ) -> PredictTickerDirectionOutput:
         corr_id = generate_correlation_id("mcp-ml")
+        scan_and_record_pii_safety(ticker)
         logger.info(f"[{corr_id}] CALL predict_ticker_direction: ticker={ticker}, model_version={model_version}")
         t0 = time.perf_counter()
         try:
-            res = await asyncio.wait_for(
-                _ml.predict(
-                    ticker=ticker,
-                    model_version=model_version,
-                    correlation_id=corr_id,
-                ),
-                timeout=10.0,
-            )
+            with start_span("mcp.tool.predict_ticker_direction", {"quant.ticker": ticker, "mcp.correlation_id": corr_id}):
+                res = await asyncio.wait_for(
+                    _ml.predict(
+                        ticker=ticker,
+                        model_version=model_version,
+                        correlation_id=corr_id,
+                    ),
+                    timeout=10.0,
+                )
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             metrics.record("predict_ticker_direction", success=(res.status == "SUCCESS"), latency_ms=elapsed_ms)
             logger.info(
@@ -316,6 +368,16 @@ def create_mcp_server(
             )
 
     return server
+
+
+def build_sse_asgi_app(
+    server: MCPServer,
+    host: str = "0.0.0.0",
+    api_key: Optional[str] = None,
+):
+    """Build Starlette SSE ASGI app wrapped with pure ASGI MCP_API_KEY authentication."""
+    sse_app = server.sse_app(host=host)
+    return MCPApiKeyMiddleware(sse_app, api_key=api_key)
 
 
 def main() -> None:
@@ -345,8 +407,17 @@ def main() -> None:
         logger.info("Starting Quant MCP Server via stdio transport...")
         server.run(transport="stdio")
     elif args.transport == "sse":
-        logger.info(f"Starting Quant MCP Server via SSE transport on {args.host}:{args.port}...")
-        server.run(transport="sse", host=args.host, port=args.port)
+        import uvicorn
+
+        auth_enabled = bool(os.environ.get("MCP_API_KEY", "").strip())
+        logger.info(
+            "Starting Quant MCP Server via SSE transport on %s:%s (auth_enabled=%s)...",
+            args.host,
+            args.port,
+            auth_enabled,
+        )
+        asgi_app = build_sse_asgi_app(server, host=args.host)
+        uvicorn.run(asgi_app, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

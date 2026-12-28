@@ -1,0 +1,210 @@
+{
+  "experiment": "M2-51_AgentGateway_LLM_Weighted_AB_Split",
+  "timestamp_utc": "2026-12-27T09:18:44.751532+00:00",
+  "gateway_route": "/ab/v1/chat/completions",
+  "configured_weights": {
+    "gpt-4o-mini": 50,
+    "gpt-4.1-mini": 50
+  },
+  "total_requests": 20,
+  "successful_requests": 20,
+  "variant_summary": {
+    "gpt-4.1-mini": {
+      "requests": 8,
+      "traffic_share_pct": 40.0,
+      "latency_p50_ms": 1089.08,
+      "latency_avg_ms": 1095.57,
+      "total_tokens": 240
+    },
+    "gpt-4o-mini": {
+      "requests": 12,
+      "traffic_share_pct": 60.0,
+      "latency_p50_ms": 983.59,
+      "latency_avg_ms": 1149.67,
+      "total_tokens": 360
+    }
+  },
+  "both_variants_served": true,
+  "requests": [
+    {
+      "request_id": 1,
+      "http_status": 200,
+      "model_served": "gpt-4.1-mini-2025-04-14",
+      "variant": "gpt-4.1-mini",
+      "latency_ms": 1169.18,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 2,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 1006.16,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 3,
+      "http_status": 200,
+      "model_served": "gpt-4.1-mini-2025-04-14",
+      "variant": "gpt-4.1-mini",
+      "latency_ms": 980.5,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 4,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 2950.27,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 5,
+      "http_status": 200,
+      "model_served": "gpt-4.1-mini-2025-04-14",
+      "variant": "gpt-4.1-mini",
+      "latency_ms": 950.55,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 6,
+      "http_status": 200,
+      "model_served": "gpt-4.1-mini-2025-04-14",
+      "variant": "gpt-4.1-mini",
+      "latency_ms": 1013.03,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 7,
+      "http_status": 200,
+      "model_served": "gpt-4.1-mini-2025-04-14",
+      "variant": "gpt-4.1-mini",
+      "latency_ms": 1274.84,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 8,
+      "http_status": 200,
+      "model_served": "gpt-4.1-mini-2025-04-14",
+      "variant": "gpt-4.1-mini",
+      "latency_ms": 1141.72,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 9,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 991.53,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 10,
+      "http_status": 200,
+      "model_served": "gpt-4.1-mini-2025-04-14",
+      "variant": "gpt-4.1-mini",
+      "latency_ms": 1036.43,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 11,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 1040.14,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 12,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 857.83,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 13,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 1143.69,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 14,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 975.65,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 15,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 1160.81,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 16,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 932.61,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 17,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 957.4,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 18,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 967.72,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 19,
+      "http_status": 200,
+      "model_served": "gpt-4o-mini-2024-07-18",
+      "variant": "gpt-4o-mini",
+      "latency_ms": 812.29,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    },
+    {
+      "request_id": 20,
+      "http_status": 200,
+      "model_served": "gpt-4.1-mini-2025-04-14",
+      "variant": "gpt-4.1-mini",
+      "latency_ms": 1198.32,
+      "prompt_tokens": 27,
+      "completion_tokens": 3
+    }
+  ]
+}

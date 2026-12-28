@@ -98,9 +98,11 @@ module "gke" {
   pods_range_name           = module.network.pods_range_name
   services_range_name       = module.network.services_range_name
   artifact_registry_repo_id = module.artifact_registry.repository_id
+  lakehouse_bucket_name     = module.storage.bucket_name
   node_machine_type         = var.gke_node_machine_type
   node_disk_size_gb         = var.gke_node_disk_size_gb
   min_node_count            = var.gke_min_nodes
   max_node_count            = var.gke_max_nodes
   spot_nodes                = var.gke_spot_nodes
+  enable_dataplane_v2       = var.gke_enable_dataplane_v2
 }

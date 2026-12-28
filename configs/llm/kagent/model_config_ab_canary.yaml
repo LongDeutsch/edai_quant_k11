@@ -1,0 +1,18 @@
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata:
+  name: agentgateway-gpt-4-1-mini
+  namespace: quant-system
+  labels:
+    app.kubernetes.io/name: kagent
+    app.kubernetes.io/component: model-config
+    app.kubernetes.io/part-of: quant-edai
+    quant-edai.io/stack: stack-c
+    quant-edai.io/ab-variant: canary
+spec:
+  provider: OpenAI
+  model: "gpt-4.1-mini"
+  apiKeySecret: agentgateway-secrets
+  apiKeySecretKey: gateway_api_key
+  openAI:
+    baseUrl: "http://agentgateway.quant-system.svc.cluster.local:3000/v1"

@@ -1,0 +1,25 @@
+==============================================================================
+ GCP Cleanup Check — Project: my-k8s-lab-2026-516613
+==============================================================================
+
+=== 1. GKE Clusters (tính phí node & regional control plane) ===
+
+=== 2. Compute Engine VMs ===
+
+=== 3. Persistent Disks (vẫn tính phí nếu mồ côi sau khi xóa VM/GKE) ===
+
+=== 4. Static / Reserved External IP Addresses (tính phí nếu không gắn VM) ===
+
+=== 5. Custom Firewall Rules (bỏ qua rule default-*) ===
+
+=== 6. GCS Buckets (giữ lại bucket *-quant-tf-state để dùng cho lần sau) ===
+NAME                                   LOCATION         STORAGE_CLASS  ENABLED
+my-k8s-lab-2026-516613-quant-tf-state  ASIA-SOUTHEAST1
+
+=== 7. Forwarding Rules (NGINX Ingress / GCP Load Balancer — Batch B) ===
+
+=== 8. Target Pools (Network LB của ingress-nginx) ===
+
+=== 9. Backend Services (HTTP(S) Load Balancer nếu còn sót) ===
+
+[DONE] Nếu vẫn còn VM, GKE, Disk hoặc Load Balancer chạy sót, chạy 'make iac-teardown-ingress' rồi 'make iac-destroy'.

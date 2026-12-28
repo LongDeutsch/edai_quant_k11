@@ -1,0 +1,31 @@
+# ==============================================================================
+# Agent Registry (aregistry v0.5.0) Helm Values — GKE Cloud-C
+# ==============================================================================
+# - Bundled PostgreSQL for ephemeral coursework sessions (no Cloud SQL cost)
+# - ClusterIP :12121 (Ingress added in Stage 4)
+# - Lean resource requests for Cloud-C e2-standard-4 (16 GB)
+# ==============================================================================
+
+replicaCount: 1
+
+config:
+  serverAddress: ":8080"
+  enableRegistryValidation: "false"
+
+service:
+  type: ClusterIP
+  ports:
+    http: 12121
+    mcp: 31313
+
+database:
+  postgres:
+    type: bundled
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

@@ -20,8 +20,11 @@ if ! kubectl cluster-info >/dev/null 2>&1; then
   exit 0
 fi
 
-echo "==> [1/2] Xóa Ingress quant-chatbot-ingress (namespace: quant-system)..."
+echo "==> [1/2] Xóa toàn bộ Ingress (Batch B + Stage 4 Multi-UI)..."
 kubectl -n quant-system delete ingress quant-chatbot-ingress --ignore-not-found
+kubectl -n observability delete ingress quant-observability-ingress quant-logs-redirect-ingress --ignore-not-found
+kubectl -n kagent delete ingress quant-agent-ui-ingress --ignore-not-found
+kubectl -n agentregistry delete ingress quant-registry-ui-ingress --ignore-not-found
 
 echo "==> [2/2] Gỡ cài đặt Helm release ingress-nginx để GCP xóa External Load Balancer..."
 if helm status ingress-nginx -n ingress-nginx >/dev/null 2>&1; then

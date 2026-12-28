@@ -1,0 +1,81 @@
+{
+    "query": "What are Apple key supply chain and macroeconomic risk factors?",
+    "ticker": "AAPL",
+    "total_hits": 2,
+    "hits": [
+        {
+            "point_id": "44d3c7ca-02e9-5eae-95b7-505199a7aeb0",
+            "chunk_id": "AAPL_10-K_risk_factors_01_000",
+            "document_id": "doc_AAPL_10-K_ef69b3dc4172",
+            "score": 0.73724294,
+            "text": "The Company\u2019s operations and performance depend significantly on global and regional economic conditions. The Company has international operations with sales outside the U.S. representing a majority of the Company\u2019s total net sales. In addition, the Company\u2019s global supply chain is large and complex and a majority of the Company\u2019s supplier facilities, including manufacturing and assembly sites, are located outside the U.S. Adverse macroeconomic conditions, including slow growth or recession, high unemployment, inflation, tighter credit, higher interest rates, and currency fluctuations, can adversely impact consumer confidence and spending and materially adversely affect demand for the Company\u2019s products and services. In addition, consumer confidence and spending can be materially adversely affected by changes in fiscal and monetary policy, financial market volatility, declines in income or asset values, and other economic factors. Uncertainty about, or a decline in, global or regional economic conditions can also have a significant impact on the Company\u2019s developers, suppliers, contract manufacturers, logistics providers, distributors, cellular network carriers and other channel partners. Potential outcomes include financial instability, inability to obtain credit, and insolvency. Adverse economic conditions can also lead to increased credit and collectibility risk on the Company\u2019s trade receivables; the failure of derivative counterparties and other financial institutions;",
+            "ticker": "AAPL",
+            "form": "10-K",
+            "section_key": "risk_factors",
+            "section_title": "Item 1A. Risk Factors",
+            "subsection_index": 1,
+            "subsection_title": "Macroeconomic and Industry Risks",
+            "chunk_index": 0,
+            "word_count": 200,
+            "content_sha256": "a813d9aa4e192eee08b096191a04617c13f5129aa5f22ea9658eedf476ef8a29",
+            "embedding_model": "BAAI/bge-small-en-v1.5",
+            "embedding_dim": 384,
+            "chunker_version": "v1.0.0-hierarchical-200-20",
+            "provenance_status": "METADATA_MATCHED",
+            "published_at": "2026-11-03T00:00:00Z",
+            "ingested_at": "2026-11-19T12:10:02.122414Z",
+            "iceberg_snapshot_id": "5192720081250031668",
+            "citation": {
+                "document_id": "doc_AAPL_10-K_ef69b3dc4172",
+                "source_name": "SEC Form 10-K (AAPL)",
+                "freshness": {
+                    "published_at": "2026-11-03T00:00:00Z",
+                    "ingested_at": "2026-11-19T12:10:02.122414Z",
+                    "as_of": null
+                },
+                "title": "AAPL 10-K - Item 1A. Risk Factors: Macroeconomic and Industry Risks",
+                "uri": null,
+                "snippet": "The Company\u2019s operations and performance depend significantly on global and regional economic conditions. The Company has international operations with sales outside the U.S. representing a majority o"
+            }
+        },
+        {
+            "point_id": "df01cf3c-c202-570f-aebf-51d3d3fdf9b3",
+            "chunk_id": "AAPL_10-K_risk_factors_01_005",
+            "document_id": "doc_AAPL_10-K_ef69b3dc4172",
+            "score": 0.73356396,
+            "text": "suppliers\u2019 operations, retail stores, data centers and other facilities are subject to the risk of interruption by fire, power shortages, nuclear power plant accidents and other industrial accidents, terrorist attacks and other hostile acts, ransomware and other cybersecurity attacks, labor disputes, public health issues and other events beyond the Company\u2019s control. Such events can make it difficult or impossible for the Company to manufacture and deliver products, create delays and inefficiencies in the Company\u2019s supply and manufacturing chain, result in slowdowns and outages to the Company\u2019s service offerings, increase costs, and negatively impact consumer spending and demand in affected areas. The Company\u2019s operations are also subject to the risks of industrial accidents at its suppliers and contract manufacturers. While the Company\u2019s suppliers and contract manufacturers are required to maintain safe working environments and operations, an industrial accident could occur and could result in serious injuries or loss of life, disruption to the Company\u2019s business, and harm to the Company\u2019s reputation. Major public health issues, including pandemics, have adversely affected, and could in the future materially adversely affect, the Company due to their impact on the global economy and demand for consumer products; the imposition of protective public safety measures, such",
+            "ticker": "AAPL",
+            "form": "10-K",
+            "section_key": "risk_factors",
+            "section_title": "Item 1A. Risk Factors",
+            "subsection_index": 1,
+            "subsection_title": "Macroeconomic and Industry Risks",
+            "chunk_index": 5,
+            "word_count": 200,
+            "content_sha256": "62d157b0cf9fad5c860e455775a5690a7d599409c538a363618245d474e10ad8",
+            "embedding_model": "BAAI/bge-small-en-v1.5",
+            "embedding_dim": 384,
+            "chunker_version": "v1.0.0-hierarchical-200-20",
+            "provenance_status": "METADATA_MATCHED",
+            "published_at": "2026-11-03T00:00:00Z",
+            "ingested_at": "2026-11-19T12:10:02.122414Z",
+            "iceberg_snapshot_id": "5192720081250031668",
+            "citation": {
+                "document_id": "doc_AAPL_10-K_ef69b3dc4172",
+                "source_name": "SEC Form 10-K (AAPL)",
+                "freshness": {
+                    "published_at": "2026-11-03T00:00:00Z",
+                    "ingested_at": "2026-11-19T12:10:02.122414Z",
+                    "as_of": null
+                },
+                "title": "AAPL 10-K - Item 1A. Risk Factors: Macroeconomic and Industry Risks",
+                "uri": null,
+                "snippet": "suppliers\u2019 operations, retail stores, data centers and other facilities are subject to the risk of interruption by fire, power shortages, nuclear power plant accidents and other industrial accidents, "
+            }
+        }
+    ],
+    "search_duration_ms": 459.72,
+    "embedding_duration_ms": 248.77,
+    "iceberg_snapshot_id": "5192720081250031668",
+    "qdrant_collection": "financial_filings_en_active"
+}

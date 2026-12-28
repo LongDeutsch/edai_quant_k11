@@ -1,0 +1,103 @@
+# ==============================================================================
+# Quant EDAI — Idempotent Qdrant GCS Seed Job (733 points + active alias)
+# ==============================================================================
+# Downloads gs://__LAKEHOUSE_BUCKET__/gold/feat_document_chunks.parquet &
+# gold_snapshot_metadata.json using GKE Node SA (roles/storage.objectViewer),
+# upserts into financial_filings_en_v1 via sync_from_gold_parquet(), creates
+# alias financial_filings_en_active -> financial_filings_en_v1, and asserts 733 points.
+# ==============================================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: qdrant-seed-sa
+  namespace: quant-system
+  annotations:
+    iam.gke.io/gcp-service-account: "__GKE_SA_EMAIL__"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: qdrant-gcs-seed
+  namespace: quant-system
+  labels:
+    app: qdrant-seed
+    project: quant-edai
+    quant-edai.io/stack: stack-c
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: qdrant-seed
+        project: quant-edai
+    spec:
+      serviceAccountName: qdrant-seed-sa
+      restartPolicy: Never
+      containers:
+        - name: qdrant-seed
+          image: __ARTIFACT_REPO_URL__/quant-retrieval:__IMAGE_TAG__
+          imagePullPolicy: Always
+          env:
+            - name: LAKEHOUSE_BUCKET
+              value: "__LAKEHOUSE_BUCKET__"
+            - name: QDRANT_URL
+              value: "http://qdrant.quant-system.svc.cluster.local:6333"
+          command: ["python", "-c"]
+          args:
+            - |
+              import json, os, sys
+              from pathlib import Path
+              from google.cloud import storage
+              from qdrant_client.http import models
+              from quant_edai.rag.qdrant_sync import QdrantDocumentStoreManager
+
+              bucket_name = os.environ["LAKEHOUSE_BUCKET"]
+              qdrant_url = os.environ["QDRANT_URL"]
+              work_dir = Path("/tmp/qdrant_seed")
+              work_dir.mkdir(parents=True, exist_ok=True)
+
+              parquet_local = work_dir / "feat_document_chunks.parquet"
+              meta_local = work_dir / "gold_snapshot_metadata.json"
+
+              print(f"==> Downloading Gold chunks from gs://{bucket_name}/gold/ ...")
+              gcs = storage.Client()
+              bucket = gcs.bucket(bucket_name)
+              bucket.blob("gold/feat_document_chunks.parquet").download_to_filename(str(parquet_local))
+              bucket.blob("gold/gold_snapshot_metadata.json").download_to_filename(str(meta_local))
+              print(f"    Downloaded parquet ({parquet_local.stat().st_size} bytes) & metadata.")
+
+              mgr = QdrantDocumentStoreManager(url=qdrant_url, collection_name="financial_filings_en_v1")
+              res = mgr.sync_from_gold_parquet(
+                  source_parquet=parquet_local,
+                  metadata_path=meta_local,
+                  recreate=False,
+                  enforce_snapshot_verification=False,
+              )
+              print("Sync result:", json.dumps(res, indent=2))
+
+              mgr.client.update_collection_aliases(
+                  change_aliases_operations=[
+                      models.CreateAliasOperation(
+                          create_alias=models.CreateAlias(
+                              collection_name="financial_filings_en_v1",
+                              alias_name="financial_filings_en_active",
+                          )
+                      )
+                  ]
+              )
+              cnt = mgr.client.count("financial_filings_en_active", exact=True).count
+              print(f"Verified alias financial_filings_en_active -> financial_filings_en_v1: points_count={cnt}")
+              assert cnt == 733, f"Expected 733 points, got {cnt}"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi

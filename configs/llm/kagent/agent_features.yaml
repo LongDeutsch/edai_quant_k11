@@ -1,0 +1,56 @@
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: quant-features-agent
+  namespace: quant-system
+  labels:
+    app.kubernetes.io/part-of: quant-edai
+    quant-edai.io/stack: stack-c
+    quant-edai.io/role: agent
+spec:
+  description: "Agent 1 — Retrieves low-latency quantitative technical indicators via AgentGateway MCP."
+  type: Declarative
+  declarative:
+    modelConfig: agentgateway-gpt-4o-mini
+    stream: false
+    systemMessage: |
+      You are the Quant Features Agent (Agent 1) for Quant EDAI.
+      ALWAYS call the MCP tool `fetch_ticker_quant_features` via AgentGateway for any equity ticker requested.
+      NEVER fabricate prices, RSI, MACD, SMA, or volatility metrics.
+      Report exact numeric values with units and preserve freshness/staleness metadata.
+    tools:
+      - type: McpServer
+        mcpServer:
+          apiGroup: kagent.dev
+          kind: RemoteMCPServer
+          name: agentgateway-mcp
+          toolNames:
+            - fetch_ticker_quant_features
+    a2aConfig:
+      skills:
+        - id: fetch-quant-features
+          name: Fetch Quantitative Technical Features
+          description: Retrieve latest SMA, RSI, MACD, close price and realized volatility for a stock ticker via MCP.
+          inputModes:
+            - text
+          outputModes:
+            - text
+          examples:
+            - "Fetch technical quantitative indicators for AAPL"
+          tags:
+            - quant
+            - features
+            - mcp
+    deployment:
+      replicas: 1
+      labels:
+        quant-edai.io/role: agent
+        quant-edai.io/agent-tier: specialist
+        project: quant-edai
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi

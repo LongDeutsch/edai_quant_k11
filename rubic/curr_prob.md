@@ -1,7 +1,17 @@
-# Danh Sách Vấn Đề & Bug Hiện Tại (`curr_prob.md`)
+# [HISTORICAL ARCHIVE — 2026-12-12] Danh Sách Vấn Đề & Bug Cũ (`curr_prob.md`)
 
-> **Mục tiêu:** Đảm bảo hệ thống đạt mức **vận hành production chấp nhận được cho coursework** (dữ liệu thật, không fallback giả âm thầm, healthcheck đúng chuẩn, bảo mật cơ bản ổn, test/evidence khớp code).  
-> **Ngày rà soát:** 2026-12-12 | **Trạng thái:** Chỉ rà soát, chưa chỉnh sửa source code.
+> **⚠️ TRẠNG THÁI TÀI LIỆU: HISTORICAL (LƯU TRỮ LỊCH SỬ — ĐÃ XỬ LÝ)**
+> Tài liệu này ghi lại ảnh chụp rà soát ngày **2026-12-12** trước khi hoàn thiện Phase 4 MLOps, IaC Batch A/B và 5 Chặng LLM Serving / Stack C / Observability. Toàn bộ các hạng mục P0/P1/P2 trọng yếu (#1–#14) đã được xử lý và kiểm chứng trong source hiện tại (cập nhật 2026-12-25):
+> - **P0 (#1–#6):** Đã chuẩn hóa MinIO credentials qua `.env`, bỏ public bucket policy, fail-closed Redis pool + auto-reconnect (`503` khi Redis down), KFP v2 `@dsl.pipeline` + MLflow Model Registry binary/aliases, KServe v0.15 `model-inside-image` canary/rollback, và HashiCorp Vault + Ansible Vault + Gitleaks `0 leaks`.
+> - **P1 (#7–#11):** Đã sửa `/health` trả `503` khi degraded, `get_running_loop()`, tail-open PSI, Kafka→Feast streaming consumer (`FeastStreamFeatureConsumer`), live Iceberg `rewrite_data_files`, live DataHub GMS HTTP ingestion, `max_active_runs=1`, và `httpx.AsyncClient` deadline propagation.
+> - **P2 (#12–#14):** Đã sửa `pyproject.toml` (`httpx[http2]`), chuẩn hóa logging, và đồng bộ toàn bộ `README.md`, `RUBRIC_TRACKER.md`, `IAC_GCP_ARCHITECTURE.md`, `progress_report.md`, `LLM_SERVING_RUNBOOK.md`.
+>
+> **Xem trạng thái hiện hành tại:** `docs/plan/RUBRIC_TRACKER.md`, `rubic/progress_report.md` và `docs/LLM_SERVING_RUNBOOK.md`.
+
+---
+
+> **Mục tiêu (bản gốc 2026-12-12):** Đảm bảo hệ thống đạt mức **vận hành production chấp nhận được cho coursework** (dữ liệu thật, không fallback giả âm thầm, healthcheck đúng chuẩn, bảo mật cơ bản ổn, test/evidence khớp code).  
+> **Ngày rà soát gốc:** 2026-12-12 | **Trạng thái gốc:** Chỉ rà soát, chưa chỉnh sửa source code.
 
 ---
 

@@ -1,0 +1,71 @@
+"""Observability utilities (Prometheus metrics, OpenTelemetry tracing, PII/safety telemetry).
+
+Designed for low-overhead cloud serving on GKE Cloud-C while degrading gracefully
+when optional observability dependencies are absent in minimal environments.
+"""
+
+from quant_edai.observability.metrics import (
+    AGENT_ERRORS_TOTAL,
+    AGENT_INVOCATIONS_TOTAL,
+    AGENT_TOOL_CALLS_TOTAL,
+    DRIFT_DETECTED_FEATURES,
+    DRIFT_KS_PVALUE,
+    DRIFT_PSI_SCORE,
+    DRIFT_RETRAIN_RECOMMENDED,
+    FEATURE_FETCH_LATENCY_MS,
+    HTTP_REQUEST_DURATION_SECONDS,
+    HTTP_REQUESTS_TOTAL,
+    LLM_HTTP_ERRORS_TOTAL,
+    LLM_RTT_SECONDS,
+    LLM_TOKENS_TOTAL,
+    LLM_TTFT_SECONDS,
+    MCP_TOOL_CALLS_TOTAL,
+    MCP_TOOL_ERRORS_TOTAL,
+    MCP_TOOL_LATENCY_SECONDS,
+    PII_SAFETY_EVENTS_TOTAL,
+    REDIS_UP,
+    metrics_response_bytes,
+    record_agent_call,
+    record_drift_result,
+    record_http_request,
+    record_llm_call,
+    record_mcp_tool_call,
+    scan_and_record_pii_safety,
+)
+from quant_edai.observability.telemetry import (
+    init_telemetry,
+    instrument_fastapi_app,
+    start_span,
+)
+
+__all__ = [
+    "AGENT_ERRORS_TOTAL",
+    "AGENT_INVOCATIONS_TOTAL",
+    "AGENT_TOOL_CALLS_TOTAL",
+    "DRIFT_DETECTED_FEATURES",
+    "DRIFT_KS_PVALUE",
+    "DRIFT_PSI_SCORE",
+    "DRIFT_RETRAIN_RECOMMENDED",
+    "FEATURE_FETCH_LATENCY_MS",
+    "HTTP_REQUEST_DURATION_SECONDS",
+    "HTTP_REQUESTS_TOTAL",
+    "LLM_HTTP_ERRORS_TOTAL",
+    "LLM_RTT_SECONDS",
+    "LLM_TOKENS_TOTAL",
+    "LLM_TTFT_SECONDS",
+    "MCP_TOOL_CALLS_TOTAL",
+    "MCP_TOOL_ERRORS_TOTAL",
+    "MCP_TOOL_LATENCY_SECONDS",
+    "PII_SAFETY_EVENTS_TOTAL",
+    "REDIS_UP",
+    "init_telemetry",
+    "instrument_fastapi_app",
+    "metrics_response_bytes",
+    "record_agent_call",
+    "record_drift_result",
+    "record_http_request",
+    "record_llm_call",
+    "record_mcp_tool_call",
+    "scan_and_record_pii_safety",
+    "start_span",
+]

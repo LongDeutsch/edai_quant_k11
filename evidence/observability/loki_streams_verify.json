@@ -1,0 +1,135 @@
+{
+  "stream_count": 13,
+  "namespaces_observed": [
+    "kagent",
+    "kserve-inference",
+    "quant-system"
+  ],
+  "sample_streams": [
+    {
+      "stream": {
+        "container": "ui",
+        "filename": "/var/log/pods/kagent_kagent-ui-86bb76f8c8-zmhv8_1d028e0d-6263-4b3f-98fb-e846951b69e8/ui/0.log",
+        "namespace": "kagent",
+        "pod": "kagent-ui-86bb76f8c8-zmhv8",
+        "service_name": "ui",
+        "stream": "stdout"
+      },
+      "sample_line": ""
+    },
+    {
+      "stream": {
+        "container": "controller",
+        "filename": "/var/log/pods/kagent_kagent-controller-d59779575-4t8z5_00599078-ebbd-4983-9175-e02c048dfe42/controller/0.log",
+        "namespace": "kagent",
+        "pod": "kagent-controller-d59779575-4t8z5",
+        "service_name": "controller",
+        "stream": "stderr"
+      },
+      "sample_line": "\t/root/go/pkg/mod/sigs.k8s.io/controller-runtime@v0.22.1/pkg/internal/controller/controller.go:296"
+    },
+    {
+      "stream": {
+        "container": "controller",
+        "detected_level": "error",
+        "filename": "/var/log/pods/kagent_kagent-controller-d59779575-4t8z5_00599078-ebbd-4983-9175-e02c048dfe42/controller/0.log",
+        "namespace": "kagent",
+        "pod": "kagent-controller-d59779575-4t8z5",
+        "service_name": "controller",
+        "stream": "stderr"
+      },
+      "sample_line": "2026-12-27T09:10:37Z\tERROR\treconciler\tfailed to upsert tool server for remote mcp server\t{\"remoteMCPServer\": \"kagent/kagent-tool-server\", \"error\": \"failed to fetch tools for toolServer kagent/kagent-t"
+    },
+    {
+      "stream": {
+        "app": "quant-mcp",
+        "container": "quant-mcp",
+        "detected_level": "info",
+        "filename": "/var/log/pods/quant-system_quant-mcp-67dbb6fbb8-4hfsc_3e463fea-7606-4877-a936-cddb358581e6/quant-mcp/0.log",
+        "namespace": "quant-system",
+        "pod": "quant-mcp-67dbb6fbb8-4hfsc",
+        "service_name": "quant-mcp",
+        "stream": "stdout"
+      },
+      "sample_line": "INFO:     169.254.4.6:60630 - \"GET /health HTTP/1.1\" 200 OK"
+    },
+    {
+      "stream": {
+        "app": "quant-inference",
+        "container": "quant-inference",
+        "detected_level": "info",
+        "filename": "/var/log/pods/kserve-inference_quant-inference-85686b55c5-zc7jv_06a31915-55d9-4523-9da1-42fe234e7f91/quant-inference/0.log",
+        "namespace": "kserve-inference",
+        "pod": "quant-inference-85686b55c5-zc7jv",
+        "service_name": "quant-inference",
+        "stream": "stdout"
+      },
+      "sample_line": "INFO:     169.254.4.6:45522 - \"GET /v2/health/ready HTTP/1.1\" 200 OK"
+    },
+    {
+      "stream": {
+        "app": "quant-feature-fetch-api",
+        "container": "feature-api",
+        "detected_level": "info",
+        "filename": "/var/log/pods/kserve-inference_quant-feature-fetch-api-b75777bf5-7xnbz_41e7c47d-ea02-4bff-b5cd-1cc09f6b3787/feature-api/0.log",
+        "namespace": "kserve-inference",
+        "pod": "quant-feature-fetch-api-b75777bf5-7xnbz",
+        "service_name": "quant-feature-fetch-api",
+        "stream": "stdout"
+      },
+      "sample_line": "INFO:     10.20.0.42:34480 - \"GET /metrics HTTP/1.1\" 200 OK"
+    },
+    {
+      "stream": {
+        "app": "quant-feature-fetch-api",
+        "container": "feature-api",
+        "detected_level": "info",
+        "filename": "/var/log/pods/kserve-inference_quant-feature-fetch-api-b75777bf5-7xnbz_41e7c47d-ea02-4bff-b5cd-1cc09f6b3787/feature-api/0.log",
+        "namespace": "kserve-inference",
+        "pod": "quant-feature-fetch-api-b75777bf5-7xnbz",
+        "service_name": "quant-feature-fetch-api",
+        "stream": "stderr"
+      },
+      "sample_line": "2026-12-27 09:10:39,291 [INFO] Connected to Redis online store at localhost:6379"
+    },
+    {
+      "stream": {
+        "app": "kagent",
+        "container": "kagent",
+        "detected_level": "info",
+        "filename": "/var/log/pods/quant-system_quant-research-agent-57f6fc8576-xn4fd_dd884296-4ecf-4c25-a930-f0a9eefa90a1/kagent/0.log",
+        "namespace": "quant-system",
+        "pod": "quant-research-agent-57f6fc8576-xn4fd",
+        "service_name": "kagent",
+        "stream": "stdout"
+      },
+      "sample_line": "INFO:     169.254.4.6:34686 - \"GET /health HTTP/1.1\" 200 OK"
+    },
+    {
+      "stream": {
+        "app": "kagent",
+        "container": "kagent",
+        "detected_level": "info",
+        "filename": "/var/log/pods/quant-system_quant-features-agent-864897c5fc-sz5v7_5142f7f2-b744-42e4-8554-16791d17a8a2/kagent/0.log",
+        "namespace": "quant-system",
+        "pod": "quant-features-agent-864897c5fc-sz5v7",
+        "service_name": "kagent",
+        "stream": "stdout"
+      },
+      "sample_line": "INFO:     169.254.4.6:56292 - \"GET /health HTTP/1.1\" 200 OK"
+    },
+    {
+      "stream": {
+        "app": "kagent",
+        "container": "kagent",
+        "detected_level": "info",
+        "filename": "/var/log/pods/quant-system_quant-coordinator-agent-7564dc8674-mt45j_b162afe9-e373-4f86-8196-d5c4d57fda11/kagent/0.log",
+        "namespace": "quant-system",
+        "pod": "quant-coordinator-agent-7564dc8674-mt45j",
+        "service_name": "kagent",
+        "stream": "stdout"
+      },
+      "sample_line": "INFO:     169.254.4.6:47946 - \"GET /health HTTP/1.1\" 200 OK"
+    }
+  ]
+}

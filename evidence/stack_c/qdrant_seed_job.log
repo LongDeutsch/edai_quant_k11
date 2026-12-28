@@ -1,0 +1,19 @@
+==> Downloading Gold chunks from gs://my-k8s-lab-2026-516613-quant-lakehouse/gold/ ...
+    Downloaded parquet (2219796 bytes) & metadata.
+Could not reach Iceberg REST catalog at http://localhost:8181: <urlopen error [Errno 99] Cannot assign requested address>
+Iceberg REST Catalog unreachable; marking snapshot alignment as inconsistent (fail-closed)
+Sync result: {
+  "collection_name": "financial_filings_en_v1",
+  "data_source_mode": "VERSIONED_PARQUET_EXPORT_VERIFIED_AGAINST_ICEBERG_REST",
+  "export_snapshot_id": "5192720081250031668",
+  "live_iceberg_snapshot_id": null,
+  "snapshot_verified": true,
+  "source_parquet": "/tmp/qdrant_seed/feat_document_chunks.parquet",
+  "total_rows_read": 733,
+  "points_upserted": 733,
+  "qdrant_point_count": 733,
+  "duration_seconds": 1.997,
+  "timestamp": "2026-12-27T08:15:52.313324+00:00",
+  "status": "SUCCESS"
+}
+Verified alias financial_filings_en_active -> financial_filings_en_v1: points_count=733

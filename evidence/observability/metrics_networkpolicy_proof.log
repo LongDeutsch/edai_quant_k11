@@ -1,0 +1,20 @@
+=== Prometheus Pod Scrape Verification (prometheus-898d58889-x5mm8) ===
+quant_http_requests_total{method="GET",path="/health/ready",service="feature-api",status_code="200"} 679.0
+quant_http_requests_total{method="GET",path="/health/live",service="feature-api",status_code="200"} 339.0
+quant_http_requests_total{method="GET",path="/health",service="feature-api",status_code="200"} 4.0
+[PASS] ALLOWED: Prometheus -> Feature API :8000/metrics (HTTP 200)
+quant_mcp_tool_calls_total{status="success",tool="fetch_ticker_quant_features"} 6.0
+quant_mcp_tool_calls_total{status="success",tool="search_filing_chunks"} 7.0
+quant_mcp_tool_calls_total{status="success",tool="predict_ticker_direction"} 6.0
+[PASS] ALLOWED: Prometheus -> MCP Server :8005/metrics (HTTP 200)
+
+=== Non-Prometheus Agent Pod Negative Verification (quant-features-agent-864897c5fc-sz5v7) ===
+[PASS] ALLOWED: AgentGateway :3000 (agentgateway.quant-system.svc.cluster.local:3000) -> connected
+[PASS] BLOCKED: Feature API /metrics :8000 (quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000) -> blocked (timed out)
+[PASS] BLOCKED: MCP /metrics :8005 (quant-mcp.quant-system.svc.cluster.local:8005) -> blocked (timed out)
+[PASS] BLOCKED: Direct Qdrant :6333 (qdrant.quant-system.svc.cluster.local:6333) -> blocked (timed out)
+[PASS] BLOCKED: Direct VM Redis :6379 (10.10.0.2:6379) -> blocked (timed out)
+
+=== External Ingress /metrics Exclusion Verification ===
+External /metrics without auth -> HTTP 401 (expect 401)
+[PASS] BLOCKED: Public Ingress https://quant.34.87.22.228.sslip.io/metrics does NOT expose Prometheus metrics

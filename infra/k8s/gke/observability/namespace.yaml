@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    project: quant-edai
+    managed-by: iac
+    quant-edai.io/stack: stage4-observability

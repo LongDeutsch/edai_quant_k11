@@ -1,0 +1,85 @@
+{
+  "targets": [
+    {
+      "job": "agentgateway",
+      "health": "up",
+      "scrapeUrl": "http://agentgateway.quant-system.svc.cluster.local:15020/metrics",
+      "lastError": ""
+    },
+    {
+      "job": "kubernetes-cadvisor",
+      "health": "up",
+      "scrapeUrl": "https://kubernetes.default.svc:443/api/v1/nodes/gke-quant-edai-gke-quant-spot-pool-c27c5fd3-5cd9/proxy/metrics/cadvisor",
+      "lastError": ""
+    },
+    {
+      "job": "node-exporter",
+      "health": "up",
+      "scrapeUrl": "http://10.10.0.5:9100/metrics",
+      "lastError": ""
+    },
+    {
+      "job": "otel-collector",
+      "health": "up",
+      "scrapeUrl": "http://otel-collector.observability.svc.cluster.local:8889/metrics",
+      "lastError": ""
+    },
+    {
+      "job": "prometheus",
+      "health": "up",
+      "scrapeUrl": "http://localhost:9090/metrics",
+      "lastError": ""
+    },
+    {
+      "job": "quant-chatbot-ui",
+      "health": "up",
+      "scrapeUrl": "http://quant-chatbot-ui.quant-system.svc.cluster.local:9108/metrics",
+      "lastError": ""
+    },
+    {
+      "job": "quant-feature-fetch-api",
+      "health": "up",
+      "scrapeUrl": "http://quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000/metrics",
+      "lastError": ""
+    },
+    {
+      "job": "quant-mcp",
+      "health": "up",
+      "scrapeUrl": "http://quant-mcp.quant-system.svc.cluster.local:8005/metrics",
+      "lastError": ""
+    },
+    {
+      "job": "vm-feature-fetch-api",
+      "health": "down",
+      "scrapeUrl": "http://10.10.0.2:8000/metrics",
+      "lastError": "Get \"http://10.10.0.2:8000/metrics\": context deadline exceeded"
+    }
+  ],
+  "alert_rules": [
+    {
+      "name": "QuantHighHTTP5xxRate",
+      "state": "inactive",
+      "type": "alerting"
+    },
+    {
+      "name": "QuantFeatureAPIP95LatencyBreach",
+      "state": "inactive",
+      "type": "alerting"
+    },
+    {
+      "name": "QuantPodCrashLooping",
+      "state": "inactive",
+      "type": "alerting"
+    },
+    {
+      "name": "QuantRedisDown",
+      "state": "inactive",
+      "type": "alerting"
+    },
+    {
+      "name": "QuantGateway429OrTimeoutSpike",
+      "state": "inactive",
+      "type": "alerting"
+    }
+  ]
+}

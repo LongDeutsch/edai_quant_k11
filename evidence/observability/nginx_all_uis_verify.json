@@ -1,0 +1,54 @@
+{
+  "single_load_balancer_services": [
+    "ingress-nginx/ingress-nginx-controller"
+  ],
+  "nodeport_services": [],
+  "single_lb_verified": true,
+  "ui_routes": [
+    {
+      "ui": "chatbot_ui",
+      "url": "https://quant.34.87.22.228.sslip.io/_stcore/health",
+      "unauth_http": "401",
+      "auth_http": "200",
+      "passed": true
+    },
+    {
+      "ui": "grafana_ui",
+      "url": "https://quant.34.87.22.228.sslip.io/grafana/api/health",
+      "unauth_http": "401",
+      "auth_http": "200",
+      "passed": true
+    },
+    {
+      "ui": "logs_ui_loki",
+      "url": "https://quant.34.87.22.228.sslip.io/logs",
+      "unauth_http": "401",
+      "auth_http": "200",
+      "passed": true
+    },
+    {
+      "ui": "jaeger_ui",
+      "url": "https://quant.34.87.22.228.sslip.io/jaeger/",
+      "unauth_http": "401",
+      "auth_http": "200",
+      "passed": true
+    },
+    {
+      "ui": "kagent_agent_ui",
+      "url": "https://agent.34.87.22.228.sslip.io/",
+      "unauth_http": "401",
+      "auth_http": "200",
+      "passed": true
+    },
+    {
+      "ui": "aregistry_ui",
+      "url": "https://registry.34.87.22.228.sslip.io/",
+      "unauth_http": "401",
+      "auth_http": "200",
+      "passed": true
+    }
+  ],
+  "all_6_uis_401_and_200": true,
+  "rate_limit_429_observed": true,
+  "rate_limit_429_count": 18
+}

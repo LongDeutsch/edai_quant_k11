@@ -32,12 +32,17 @@ class FeatureFetchApiUser(HttpUser):
 
     wait_time = between(0.05, 0.20)
 
+    def _auth_headers(self) -> dict[str, str]:
+        api_key = os.getenv("FEATURE_API_KEY", "").strip()
+        return {"X-API-Key": api_key} if api_key else {}
+
     @task(5)
     def get_single_ticker_features(self) -> None:
         """Fetch online features for a single random ticker."""
         ticker = random.choice(DEFAULT_TICKERS)
         with self.client.get(
             f"/v1/features/{ticker}",
+            headers=self._auth_headers(),
             name="/v1/features/[ticker]",
             catch_response=True,
         ) as resp:
@@ -57,6 +62,7 @@ class FeatureFetchApiUser(HttpUser):
         batch = random.sample(DEFAULT_TICKERS, k=k)
         with self.client.post(
             "/v1/features/batch",
+            headers=self._auth_headers(),
             json={"tickers": batch},
             name="/v1/features/batch",
             catch_response=True,

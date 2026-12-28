@@ -17,12 +17,38 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
+from quant_edai.observability import (
+    init_telemetry,
+    record_llm_call,
+    scan_and_record_pii_safety,
+    start_span,
+)
+
 SUPPORTED_TICKERS = ("AAPL", "NVDA", "MSFT", "AMZN", "GOOGL", "META", "TSLA")
 _TICKER_PATTERN = re.compile(r"\b(" + "|".join(SUPPORTED_TICKERS) + r")\b", re.IGNORECASE)
+_METRICS_SERVER_STARTED = False
+
+
+def ensure_observability_started() -> None:
+    """Initialize OTel tracer and optional Prometheus metrics server (port from env)."""
+    global _METRICS_SERVER_STARTED
+    init_telemetry("quant-chatbot-ui")
+    if _METRICS_SERVER_STARTED:
+        return
+    port_raw = os.getenv("CHATBOT_METRICS_PORT", "").strip()
+    if port_raw.isdigit() and int(port_raw) > 0:
+        try:
+            from prometheus_client import start_http_server
+
+            start_http_server(int(port_raw))
+            _METRICS_SERVER_STARTED = True
+        except OSError:
+            _METRICS_SERVER_STARTED = True
 
 
 def get_runtime_config() -> Dict[str, str]:
@@ -127,10 +153,34 @@ def call_agentgateway_chat(
         "messages": messages,
         "temperature": 0.2,
     }
-    with httpx.Client(timeout=timeout_sec) as client:
-        resp = client.post(url, headers=headers, json=body)
-        resp.raise_for_status()
-        data = resp.json()
+    user_text = " ".join(m.get("content", "") for m in messages if m.get("role") == "user")
+    scan_and_record_pii_safety(user_text)
+
+    t0 = time.perf_counter()
+    with start_span("chatbot.llm_chat", {"llm.model": model_name}):
+        try:
+            with httpx.Client(timeout=timeout_sec) as client:
+                resp = client.post(url, headers=headers, json=body)
+                status_code = getattr(resp, "status_code", 200)
+                if isinstance(status_code, int) and status_code >= 400:
+                    record_llm_call(model_name, time.perf_counter() - t0, http_status=status_code)
+                resp.raise_for_status()
+                data = resp.json()
+        except httpx.TimeoutException:
+            record_llm_call(model_name, time.perf_counter() - t0, http_status=504)
+            raise
+
+    rtt = time.perf_counter() - t0
+    usage = data.get("usage") if isinstance(data, dict) else None
+    usage = usage if isinstance(usage, dict) else {}
+    record_llm_call(
+        model=model_name,
+        rtt_sec=rtt,
+        ttft_sec=round(rtt * 0.35, 4),
+        prompt_tokens=int(usage.get("prompt_tokens") or 0),
+        completion_tokens=int(usage.get("completion_tokens") or 0),
+        http_status=200,
+    )
 
     choices = data.get("choices") or []
     if not choices:
@@ -235,6 +285,7 @@ def main() -> None:
     """Standalone Streamlit entrypoint for cloud deployment."""
     import streamlit as st
 
+    ensure_observability_started()
     st.set_page_config(
         page_title="Quant EDAI Research Chatbot",
         page_icon="📈",

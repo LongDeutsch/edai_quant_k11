@@ -25,7 +25,12 @@ RUN --mount=type=cache,target=/root/.cache/pip \
         "numpy>=1.26.0" \
         "pandas>=2.1.0" \
         "pyarrow>=14.0.0" \
-        "ruamel.yaml>=0.17.0"
+        "ruamel.yaml>=0.17.0" \
+        "prometheus-client>=0.20.0" \
+        "opentelemetry-api>=1.25.0" \
+        "opentelemetry-sdk>=1.25.0" \
+        "opentelemetry-exporter-otlp-proto-http>=1.25.0" \
+        "opentelemetry-instrumentation-fastapi>=0.46b0"
 
 FROM python:3.11-slim AS runtime
 

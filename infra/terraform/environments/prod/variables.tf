@@ -207,3 +207,9 @@ variable "gke_spot_nodes" {
   type        = bool
   default     = true
 }
+
+variable "gke_enable_dataplane_v2" {
+  description = "Enable GKE Dataplane V2 (ADVANCED_DATAPATH) for native NetworkPolicy enforcement on Cloud-C (Stage 3+)"
+  type        = bool
+  default     = false
+}

@@ -1,0 +1,50 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai
+configfile: pyproject.toml
+plugins: platformdirs-4.14.5, hypothesis-6.170.15, cov-7.1.0, locust-2.47.0, typeguard-4.6.0, anyio-4.16.0
+collected 115 items
+
+tests/unit/test_observability.py .....                                   [  4%]
+tests/unit/test_ep_bva.py .............................................. [ 44%]
+............                                                             [ 54%]
+tests/unit/test_phase4_mlops.py ........                                 [ 61%]
+tests/unit/test_mlops_workflow.py ............                           [ 72%]
+tests/unit/test_quant_metrics.py ..........                              [ 80%]
+tests/unit/test_feature_api_auth.py ....                                 [ 84%]
+tests/unit/test_chatbot_app.py .......                                   [ 90%]
+tests/unit/test_mcp_cloud_adapters_and_auth.py .....                     [ 94%]
+tests/unit/test_llm_agents.py ..                                         [ 96%]
+tests/unit/test_coordinator_ci.py ....                                   [100%]
+
+=============================== warnings summary ===============================
+src/quant_edai/ml/feast/entities.py:6
+  /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/ml/feast/entities.py:6: DeprecationWarning: Entity value_type will be mandatory in the next release. Please specify a value_type for entity 'ticker_symbol'.
+    ticker_symbol = Entity(
+
+src/quant_edai/ml/feast/entities.py:13
+  /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/src/quant_edai/ml/feast/entities.py:13: DeprecationWarning: Entity value_type will be mandatory in the next release. Please specify a value_type for entity 'chunk_id'.
+    chunk_id = Entity(
+
+tests/unit/test_phase4_mlops.py::test_quant_trainer_and_mlflow_registry
+  /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/.venv/lib/python3.13/site-packages/mlflow/store/tracking/sqlalchemy_store.py:356: SADeprecationWarning: The ``noload`` loader strategy is deprecated and will be removed in a future release.  This option produces incorrect results by returning ``None`` for related items. (deprecated since: 2.1)
+    sqlalchemy.orm.configure_mappers()
+
+tests/unit/test_mlops_workflow.py::test_master_summary_does_not_wait_for_feast
+  /Users/nguyenbuihoanglong/Desktop/FSDS/edai_11/quant_edai/orchestration/dags/dag_e2e_quant_pipeline.py:61: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    "timestamp": datetime.utcnow().isoformat(),
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+______________ coverage: platform darwin, python 3.13.12-final-0 _______________
+
+Name                                          Stmts   Miss  Cover   Missing
+---------------------------------------------------------------------------
+src/quant_edai/ml/drift_api.py                  205      9    96%   141, 397-407
+src/quant_edai/quant/metrics.py                 214     26    88%   93, 99, 117, 128, 163, 170, 172, 175-176, 178, 191-192, 198-199, 238, 249, 252, 285, 294, 321, 355, 414, 422, 477, 479, 527
+src/quant_edai/serving/api_feature_fetch.py     146      0   100%
+---------------------------------------------------------------------------
+TOTAL                                           565     35    94%
+Coverage HTML written to dir evidence/verification/coverage_html
+Required test coverage of 90% reached. Total coverage: 93.81%
+======================= 115 passed, 4 warnings in 14.07s =======================

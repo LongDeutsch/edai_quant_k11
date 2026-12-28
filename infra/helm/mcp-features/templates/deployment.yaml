@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.service.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-features.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: quant-mcp
+  template:
+    metadata:
+      labels:
+        {{- include "mcp-features.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: quant-mcp
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "--transport"
+            - "sse"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "{{ .Values.service.port }}"
+          ports:
+            - name: http-sse
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          env:
+            - name: FEATURE_API_URL
+              value: {{ .Values.env.featureApiUrl | quote }}
+            - name: RETRIEVAL_SERVICE_URL
+              value: {{ .Values.env.retrievalServiceUrl | quote }}
+            - name: QDRANT_URL
+              value: {{ .Values.env.qdrantUrl | quote }}
+            - name: KSERVE_INFERENCE_URL
+              value: {{ .Values.env.kserveInferenceUrl | quote }}
+            - name: KSERVE_MODEL_NAME
+              value: {{ .Values.env.kserveModelName | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: "quant-mcp-backend"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector.observability.svc.cluster.local:4318"
+            - name: FEATURE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: feature_api_key
+            - name: MCP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: mcp_api_key
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.service.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: {{ .Values.service.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

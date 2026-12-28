@@ -4,7 +4,8 @@
 [![Architecture: Medallion Iceberg](https://img.shields.io/badge/Architecture-Medallion%20Iceberg-teal.svg)](docs/STORAGE_AND_LAKEHOUSE.md)
 [![Serving: ClickHouse OLAP](https://img.shields.io/badge/Serving-ClickHouse%20OLAP-yellow.svg)](docs/STORAGE_AND_LAKEHOUSE.md)
 [![MLOps: Feast + KFP v2 + MLflow + KServe](https://img.shields.io/badge/MLOps-Feast%20%7C%20KFP%20v2%20%7C%20MLflow%20%7C%20KServe-orange.svg)](domain/quant/02_ml_platform.md)
-[![Stack 8: Stack A & B Verified | Stack C Planned](https://img.shields.io/badge/Stack%208-A%20%26%20B%20Verified%20%7C%20C%20Planned-purple.svg)](domain/quant/03_llm_agent_platform.md)
+[![Stack 8: Stack A, B & C Live Verified on GKE](https://img.shields.io/badge/Stack%208-A%2C%20B%20%26%20C%20Live%20Verified-purple.svg)](docs/LLM_SERVING_RUNBOOK.md)
+[![CI/CD & Cloud: 5 GitHub Workflows | GCP GKE Dataplane V2](https://img.shields.io/badge/Cloud%20%26%20CI-5%20Workflows%20%7C%20GKE%20DPv2-brightgreen.svg)](docs/IAC_GCP_ARCHITECTURE.md)
 [![Rubric: EDAI K11](https://img.shields.io/badge/Rubric-EDAI%20K11-green.svg)](docs/plan/RUBRIC_TRACKER.md)
 
 End-to-end **Data Engineering, MLOps, Quantitative Alpha Research, Event-Driven Paper Trading, and RAG/LLM Research Platform** for US Equities (S&P 500 + 7 Mega-Cap Tech tickers: `AAPL`, `NVDA`, `MSFT`, `AMZN`, `GOOGL`, `META`, `TSLA`).
@@ -56,7 +57,9 @@ flowchart TD
         Iceberg -->|"SEC 10-K Chunks + BGE-small"| Qdrant["Qdrant Vector Store"]
         Qdrant --> MCP["Stack A Retrieval & Quant MCP Server"]
         Feast --> MCP
-        MCP --> Gateway["Stack B AgentGateway v1.7.0 + Ollama qwen2.5:7b-ctx8k"]
+        MCP --> Gateway["Stack B/C AgentGateway v1.7.0 (LLM + Weighted A/B + MCP + A2A)"]
+        Gateway --> Agents["kagent v0.7.2 (3+1 Agents + HPA) & aregistry v0.5.0"]
+        Gateway --> Obs["Observability (Prometheus, Grafana, Loki, Jaeger, OTel) + 6-UI NGINX Ingress"]
     end
 ```
 
@@ -73,7 +76,7 @@ flowchart TD
 | **Stack 7 — Quant Terminal** | Interactive multi-page Streamlit terminal (candlesticks, signals, PM controls, replay) | **Implemented** | `src/quant_edai/serving/dashboard/` |
 | **Stack 8A — RAG & MCP Server** | SEC 10-K Medallion Iceberg pipeline (`dag_rag_10k_gold`), Qdrant 384d BGE index, Feast chunk store, DataHub RAG lineage, Retrieval Service & Quant MCP Server | **Implemented & Live Verified** | `src/quant_edai/rag/`, `src/quant_edai/mcp_server/` |
 | **Stack 8B — LLM Gateway & Interop** | Ollama Metal `qwen2.5:7b-ctx8k`, official `agentgateway:v1.7.0` (Bearer auth + loopback Admin UI), async `LLMToMCPInteropHarness` with cross-layer deadline propagation | **Implemented & Live Verified** | `infra/agentgateway/`, `src/quant_edai/research_agent/interop_harness.py` |
-| **Stack 8C — K8s Multi-Agent & Ops** | Multi-agent `kagent` fleet, `aregistry`, MCP/A2A Gateway routes, NGINX Ingress, Observability stack, CI/CD, IaC, Vault | **Planned** | `domain/quant/03_llm_agent_platform.md` |
+| **Stack 8C — GKE Multi-Agent, IaC, Vault, CI/CD & Observability** | Terraform (5 modules, GKE Dataplane V2) + Ansible (3 roles), HashiCorp Vault (K8s Auth + Agent Injector), 5 GitHub Actions CI workflows, MCP Helm `--atomic`, `kagent` v0.7.2 (3 Agents + Coordinator HPA + A/B Canary), `aregistry` v0.5.0, AgentGateway LLM/MCP/A2A/Weighted A/B, Dataplane V2 NetworkPolicies, Prometheus/Grafana/Loki/Promtail/Jaeger/OTel + 6-UI Single-LB NGINX Ingress | **Implemented & Live Verified on GKE** | `infra/terraform/`, `infra/ansible/`, `infra/helm/mcp-features/`, `infra/k8s/gke/`, `src/quant_edai/llm/agents/`, `src/quant_edai/observability/`, `.github/workflows/` |
 
 ---
 
@@ -140,7 +143,18 @@ make feast-stream-consumer                                        # Kafka market
 
 ## 5. Verification, Evidence & Live UI Gallery
 
-- **Unit Regression Suite (`225/225 PASSED, 0 failed, 0 skipped`):** `OMP_NUM_THREADS=1 .venv/bin/pytest tests/unit/ -v`
+- **Unit & Verification Gates:**
+  - Pytest Coverage Gate: **`93.81%`** (`api_feature_fetch.py` 100%, `drift_api.py` 96%, `115/115` tests PASS — `evidence/verification/coverage_html`)
+  - Mutmut Mutation Testing: **`85.05%`** (`91/107` killed — `evidence/verification/mutmut_results.txt`)
+  - Hypothesis Property-Based Idempotency: **`5/5 PASSED`** (`230` generated examples — `evidence/verification/hypothesis_idempotency.log`)
+  - Locust Web API Load Test (with `X-API-Key` auth): **`577.75 req/s`**, **`p50 = 3ms`**, **`p95 = 6ms`**, **`0.00%` fail** (`evidence/verification/locust_sla_report.html`)
+  - 5 GitHub Actions CI Workflows: `.github/workflows/ci-{rag-pipeline,stream-features,mcp-agent,coordinator,iac}.yml` (`evidence/ci/`)
+- **Live Cloud GKE Verification (Stages 1–5):**
+  - Batch A/B IaC + HTTPS Basic Auth (`401/200`) + Rate Limit (`429`): `evidence/iac/`
+  - HashiCorp Vault standalone non-dev + K8s Auth + Agent Injector (`403` cross-role isolation): `evidence/vault/`
+  - Stack C Multi-Agent (Qdrant `733 points`, MCP Helm `--atomic` + `401` auth, `kagent` v0.7.2 3 Agents + Coordinator HPA, `aregistry` v0.5.0, Dataplane V2 NetworkPolicy `6/6 PASS`, live AAPL memo): `evidence/stack_c/`
+  - Observability & 6-UI Single-LB NGINX Ingress (Prometheus 7 UP + 5 Alert Rules, Grafana 4 Dashboards, Loki Logs, Jaeger 20 Traces, `/metrics` NetworkPolicy isolation, 10 live PNG screenshots): `evidence/observability/`
+  - Live A/B LLM Weighted Routing (`gpt-4o-mini` vs `gpt-4.1-nano`) & A/B Agent Multi-ModelConfig Comparison: `evidence/ab_testing/`
 - **Live Reliability & Integration Tests:**
   - Kafka → Redis + Iceberg upsert & monotonic guard: `.venv/bin/pytest tests/integration/test_stream_consumer_live_reliability.py -v`
   - Crash recovery, Redis AOF restart & idempotency: `.venv/bin/pytest tests/integration/test_p1_reliability_and_recovery.py -v`
@@ -164,9 +178,13 @@ make feast-stream-consumer                                        # Kafka market
 |---|---|
 | ![MLflow Registry](docs/screenshots/05_mlflow_registry.png) | ![KFP v2 Run](docs/screenshots/06_kfp_pipeline_run.png) |
 
-| Quant Terminal (Streamlit) |
-|---|
-| ![Streamlit Quant Terminal](docs/screenshots/07_streamlit_quant_terminal.png) |
+| Quant Terminal (Streamlit) | Cloud Multi-UI Observability (Grafana / Loki / Jaeger / kagent / aregistry) |
+|---|---|
+| ![Streamlit Quant Terminal](docs/screenshots/07_streamlit_quant_terminal.png) | ![Grafana LLM & Agent Telemetry](evidence/observability/screenshots/03_grafana_llm_agent_dashboard.png) |
+
+| Jaeger Distributed Traces (Gateway → MCP) | kagent Multi-Agent UI & Agent Registry |
+|---|---|
+| ![Jaeger Traces](evidence/observability/screenshots/05_jaeger_traces_ui.png) | ![kagent Agents UI](evidence/observability/screenshots/06_kagent_agent_ui.png) |
 
 ---
 

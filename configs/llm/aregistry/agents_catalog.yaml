@@ -1,0 +1,49 @@
+# ==============================================================================
+# Quant EDAI — Agent Registry (aregistry v0.5.0) Declarative Catalog (ar.dev/v1alpha1)
+# ==============================================================================
+# Publish via:
+#   curl -X POST -H "Content-Type: application/yaml" \
+#     --data-binary @configs/llm/aregistry/agents_catalog.yaml \
+#     http://127.0.0.1:12121/v0/apply
+# ==============================================================================
+apiVersion: ar.dev/v1alpha1
+kind: Agent
+metadata:
+  name: quant-features-agent
+  tag: "1.0.0"
+spec:
+  title: "Quant Features Agent (Agent 1)"
+  description: "Retrieves quantitative technical indicators (close, SMA, RSI, MACD, volatility) via AgentGateway MCP tool fetch_ticker_quant_features."
+  modelProvider: openai
+  modelName: gpt-4o-mini
+  source:
+    image: "ghcr.io/kagent-dev/kagent/app:0.7.2"
+    protocol: A2A
+---
+apiVersion: ar.dev/v1alpha1
+kind: Agent
+metadata:
+  name: quant-research-agent
+  tag: "1.0.0"
+spec:
+  title: "Quant Research & ML Agent (Agent 2)"
+  description: "Combines KServe v2 ML directional forecast (predict_ticker_direction) and SEC Form 10-K citation search (search_filing_chunks) via AgentGateway MCP."
+  modelProvider: openai
+  modelName: gpt-4o-mini
+  source:
+    image: "ghcr.io/kagent-dev/kagent/app:0.7.2"
+    protocol: A2A
+---
+apiVersion: ar.dev/v1alpha1
+kind: Agent
+metadata:
+  name: quant-coordinator-agent
+  tag: "1.0.0"
+spec:
+  title: "Quant Investment Coordinator"
+  description: "Orchestrates quant-features-agent and quant-research-agent over one-way A2A through AgentGateway into structured Investment Memos (replicas >= 2 + HPA)."
+  modelProvider: openai
+  modelName: gpt-4o-mini
+  source:
+    image: "ghcr.io/kagent-dev/kagent/app:0.7.2"
+    protocol: A2A

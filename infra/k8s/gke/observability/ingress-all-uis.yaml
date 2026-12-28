@@ -1,0 +1,164 @@
+# ==============================================================================
+# Quant EDAI — Extended NGINX Ingress for All UIs (Single GCP Load Balancer)
+# ==============================================================================
+# Shares the SAME ingress-nginx controller & External Load Balancer deployed in
+# Batch B. ZERO extra LoadBalancers, ZERO NodePorts. All UIs remain ClusterIP
+# and are protected by HTTPS (SAN Self-Signed TLS), Basic Auth, and Rate Limit
+# (HTTP 429). Public /metrics is NEVER routed.
+#
+# Routes exposed over the single LB IP (__LB_IP__):
+#   1. Chatbot UI        -> https://quant.__LB_IP__.sslip.io/           (Batch B Ingress)
+#   2. Grafana UI        -> https://quant.__LB_IP__.sslip.io/grafana
+#   3. Logs UI (Loki)    -> https://quant.__LB_IP__.sslip.io/logs       (-> Grafana Loki Logs)
+#   4. Jaeger UI         -> https://quant.__LB_IP__.sslip.io/jaeger
+#   5. kagent Agent UI   -> https://agent.__LB_IP__.sslip.io/
+#   6. Agent Registry UI -> https://registry.__LB_IP__.sslip.io/
+# ==============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: quant-observability-ingress
+  namespace: observability
+  labels:
+    project: quant-edai
+    quant-edai.io/stack: stage4-observability
+  annotations:
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: chatbot-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Quant EDAI Observability"
+    nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - quant.__LB_IP__.sslip.io
+      secretName: quant-chatbot-tls
+  rules:
+    - host: quant.__LB_IP__.sslip.io
+      http:
+        paths:
+          - path: /grafana
+            pathType: Prefix
+            backend:
+              service:
+                name: grafana
+                port:
+                  number: 3000
+          - path: /jaeger
+            pathType: Prefix
+            backend:
+              service:
+                name: jaeger
+                port:
+                  number: 16686
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: quant-logs-redirect-ingress
+  namespace: observability
+  labels:
+    project: quant-edai
+    quant-edai.io/stack: stage4-observability
+  annotations:
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: chatbot-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Quant EDAI Centralized Logs"
+    nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/temporal-redirect: "https://quant.__LB_IP__.sslip.io/grafana/d/quant-logs/quant-centralized-logs?orgId=1&from=now-30m&to=now"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - quant.__LB_IP__.sslip.io
+      secretName: quant-chatbot-tls
+  rules:
+    - host: quant.__LB_IP__.sslip.io
+      http:
+        paths:
+          - path: /logs
+            pathType: Prefix
+            backend:
+              service:
+                name: grafana
+                port:
+                  number: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: quant-agent-ui-ingress
+  namespace: kagent
+  labels:
+    project: quant-edai
+    quant-edai.io/stack: stage4-observability
+  annotations:
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: chatbot-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Quant EDAI Agent UI"
+    nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - agent.__LB_IP__.sslip.io
+      secretName: quant-chatbot-tls
+  rules:
+    - host: agent.__LB_IP__.sslip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kagent-ui
+                port:
+                  number: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: quant-registry-ui-ingress
+  namespace: agentregistry
+  labels:
+    project: quant-edai
+    quant-edai.io/stack: stage4-observability
+  annotations:
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: chatbot-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Quant EDAI Agent Registry"
+    nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - registry.__LB_IP__.sslip.io
+      secretName: quant-chatbot-tls
+  rules:
+    - host: registry.__LB_IP__.sslip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agentregistry
+                port:
+                  number: 12121

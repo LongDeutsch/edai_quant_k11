@@ -23,16 +23,23 @@ import json
 import logging
 import os
 from pathlib import Path
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from quant_edai.common.dataset_paths import gold_feature_parquet
+from quant_edai.observability import (
+    instrument_fastapi_app,
+    metrics_response_bytes,
+    record_drift_result,
+    record_http_request,
+)
 
 import numpy as np
 import pandas as pd
 from scipy import stats
 
 try:
-    from fastapi import FastAPI, HTTPException, status
+    from fastapi import FastAPI, HTTPException, Request, Response, status
     from fastapi.responses import JSONResponse
     from pydantic import BaseModel, Field
     FASTAPI_AVAILABLE = True
@@ -234,6 +241,26 @@ def create_drift_app(monitor: Optional[FeatureDriftMonitor] = None) -> FastAPI:
     """FastAPI service for real-time drift evaluation."""
     app = FastAPI(title="Quant EDAI Drift Detection API", version="1.0.0")
     mon = monitor or FeatureDriftMonitor()
+    instrument_fastapi_app(app, "quant-drift-api")
+
+    @app.middleware("http")
+    async def record_drift_http_metrics(request: Request, call_next):
+        t0 = time.perf_counter()
+        resp = await call_next(request)
+        if request.url.path != "/metrics":
+            record_http_request(
+                "drift-api",
+                request.method,
+                request.url.path,
+                resp.status_code,
+                time.perf_counter() - t0,
+            )
+        return resp
+
+    @app.get("/metrics", include_in_schema=False)
+    async def prometheus_metrics() -> Response:
+        payload, content_type = metrics_response_bytes()
+        return Response(content=payload, media_type=content_type)
 
     @app.get("/health/live")
     async def health_live():
@@ -266,7 +293,7 @@ def create_drift_app(monitor: Optional[FeatureDriftMonitor] = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="Empty feature list")
         df_curr = pd.DataFrame(request.features)
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(
+        result = await loop.run_in_executor(
             None,
             lambda: mon.evaluate_drift(
                 df_curr,
@@ -274,6 +301,8 @@ def create_drift_app(monitor: Optional[FeatureDriftMonitor] = None) -> FastAPI:
                 allow_synthetic_reference=False,
             ),
         )
+        record_drift_result(result)
+        return result
 
     return app
 

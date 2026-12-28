@@ -1,0 +1,51 @@
+{
+  "services": [
+    "quant-feature-fetch-api",
+    "quant-mcp-backend",
+    "agentgateway",
+    "quant-chatbot-ui",
+    "jaeger-all-in-one"
+  ],
+  "traces_by_service": {
+    "quant-feature-fetch-api": {
+      "trace_count": 5,
+      "sample_operations": [
+        "GET /health/live",
+        "GET /health/live http send",
+        "GET /health/ready",
+        "GET /health/ready http send",
+        "GET /metrics",
+        "GET /metrics http send"
+      ]
+    },
+    "quant-mcp-backend": {
+      "trace_count": 5,
+      "sample_operations": [
+        "initialize",
+        "initialize quant-mcp",
+        "notifications/initialized",
+        "notifications/initialized quant-mcp",
+        "tools/list",
+        "tools/list quant-mcp"
+      ]
+    },
+    "agentgateway": {
+      "trace_count": 5,
+      "sample_operations": [
+        "DELETE /mcp/*",
+        "initialize",
+        "initialize quant-mcp",
+        "notifications/initialized",
+        "notifications/initialized quant-mcp",
+        "tools/list",
+        "tools/list quant-mcp"
+      ]
+    },
+    "quant-chatbot-ui": {
+      "trace_count": 2,
+      "sample_operations": [
+        "chatbot.llm_chat"
+      ]
+    }
+  }
+}

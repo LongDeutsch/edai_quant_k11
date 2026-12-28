@@ -1,0 +1,70 @@
+{
+    "items": [
+        {
+            "apiVersion": "ar.dev/v1alpha1",
+            "kind": "Agent",
+            "metadata": {
+                "name": "quant-coordinator-agent",
+                "uid": "890c4a30-6ec1-492a-b498-5033ad6052eb",
+                "tag": "1.0.0",
+                "createdAt": "2026-12-25T15:11:30.965165Z",
+                "updatedAt": "2026-12-25T15:11:30.965165Z"
+            },
+            "spec": {
+                "title": "Quant Investment Coordinator",
+                "description": "Orchestrates quant-features-agent and quant-research-agent over one-way A2A through AgentGateway into structured Investment Memos (replicas >= 2 + HPA).",
+                "modelProvider": "openai",
+                "modelName": "gpt-4o-mini",
+                "source": {
+                    "image": "ghcr.io/kagent-dev/kagent/app:0.7.2",
+                    "protocol": "A2A"
+                }
+            },
+            "status": {}
+        },
+        {
+            "apiVersion": "ar.dev/v1alpha1",
+            "kind": "Agent",
+            "metadata": {
+                "name": "quant-features-agent",
+                "uid": "054fe8b3-9d6a-4d23-9a55-8b57e673ffc1",
+                "tag": "1.0.0",
+                "createdAt": "2026-12-25T15:11:30.953132Z",
+                "updatedAt": "2026-12-25T15:11:30.953132Z"
+            },
+            "spec": {
+                "title": "Quant Features Agent (Agent 1)",
+                "description": "Retrieves quantitative technical indicators (close, SMA, RSI, MACD, volatility) via AgentGateway MCP tool fetch_ticker_quant_features.",
+                "modelProvider": "openai",
+                "modelName": "gpt-4o-mini",
+                "source": {
+                    "image": "ghcr.io/kagent-dev/kagent/app:0.7.2",
+                    "protocol": "A2A"
+                }
+            },
+            "status": {}
+        },
+        {
+            "apiVersion": "ar.dev/v1alpha1",
+            "kind": "Agent",
+            "metadata": {
+                "name": "quant-research-agent",
+                "uid": "208235ce-9c5a-4246-a71c-91703392aaa8",
+                "tag": "1.0.0",
+                "createdAt": "2026-12-25T15:11:30.961462Z",
+                "updatedAt": "2026-12-25T15:11:30.961462Z"
+            },
+            "spec": {
+                "title": "Quant Research & ML Agent (Agent 2)",
+                "description": "Combines KServe v2 ML directional forecast (predict_ticker_direction) and SEC Form 10-K citation search (search_filing_chunks) via AgentGateway MCP.",
+                "modelProvider": "openai",
+                "modelName": "gpt-4o-mini",
+                "source": {
+                    "image": "ghcr.io/kagent-dev/kagent/app:0.7.2",
+                    "protocol": "A2A"
+                }
+            },
+            "status": {}
+        }
+    ]
+}

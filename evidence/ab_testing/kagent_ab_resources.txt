@@ -1,0 +1,9 @@
+NAME                                               PROVIDER   MODEL
+modelconfig.kagent.dev/agentgateway-gpt-4-1-mini   OpenAI     gpt-4.1-mini
+modelconfig.kagent.dev/agentgateway-gpt-4o-mini    OpenAI     gpt-4o-mini
+
+NAME                                           TYPE          READY   ACCEPTED
+agent.kagent.dev/quant-coordinator-agent       Declarative   True    True
+agent.kagent.dev/quant-features-agent          Declarative   True    True
+agent.kagent.dev/quant-features-agent-canary   Declarative   True    True
+agent.kagent.dev/quant-research-agent          Declarative   True    True

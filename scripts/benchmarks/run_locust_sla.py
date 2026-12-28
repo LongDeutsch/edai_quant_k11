@@ -26,36 +26,36 @@ def _seed_redis_if_needed(mgr: FeastFeatureStoreManager) -> bool:
     """Return True if live Redis is reachable; seed default tickers if missing."""
     if not mgr.ping_redis(True):
         return False
+    redis_client = mgr.get_redis_client()
     existing = mgr.get_online_features([{"ticker_symbol": t} for t in SEED_TICKERS], require_redis=True)
     missing = [
         r["ticker_symbol"]
         for r in existing.get("records", [])
         if r.get("status") == "NOT_FOUND"
     ]
-    if missing and getattr(mgr, "redis_client", None) is not None:
-        now = "2026-12-13T15:00:00+00:00"
+    if missing and redis_client is not None:
+        now = "2026-12-25T09:00:00+00:00"
         for sym in missing:
-            key = f"feast:quant_edai:ticker:{sym}"
-            mgr.redis_client.hset(
-                key,
-                mapping={
-                    "ticker_symbol": sym,
-                    "close_price": "185.50",
-                    "sma_20": "182.10",
-                    "sma_50": "176.40",
-                    "sma_ratio_20_50": "1.0323",
-                    "rsi_14d": "57.80",
-                    "macd_12_26": "1.20",
-                    "macd_signal_9": "0.95",
-                    "macd_histogram": "0.25",
-                    "rolling_volatility_30d": "0.19",
-                    "intraday_return_1d": "0.0085",
-                    "rolling_vwap_5m": "185.30",
-                    "rolling_volatility_5m": "0.0035",
-                    "intraday_vwap_spread": "0.0011",
-                    "last_updated": now,
-                },
-            )
+            mapping = {
+                "ticker_symbol": sym,
+                "close_price": "185.50",
+                "sma_20": "182.10",
+                "sma_50": "176.40",
+                "sma_ratio_20_50": "1.0323",
+                "rsi_14d": "57.80",
+                "macd_12_26": "1.20",
+                "macd_signal_9": "0.95",
+                "macd_histogram": "0.25",
+                "rolling_volatility_30d": "0.19",
+                "intraday_return_1d": "0.0085",
+                "rolling_vwap_5m": "185.30",
+                "rolling_volatility_5m": "0.0035",
+                "intraday_vwap_spread": "0.0011",
+                "last_updated": now,
+            }
+            redis_client.hset(f"fv_ticker_technical_indicators:{sym}", mapping=mapping)
+            if mgr.dataset_id:
+                redis_client.hset(f"fv_ticker_technical_indicators:{mgr.dataset_id}:{sym}", mapping=mapping)
     return True
 
 
@@ -110,8 +110,8 @@ def main() -> int:
     server_proc = subprocess.Popen(
         server_cmd,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     try:
         base_url = f"http://{args.host}:{args.port}"

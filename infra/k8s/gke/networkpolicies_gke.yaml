@@ -1,0 +1,286 @@
+# ==============================================================================
+# Quant EDAI — Zero-Trust NetworkPolicies on GKE Dataplane V2 (Stage 3 Stack C)
+# ==============================================================================
+# Enforced natively by GKE Dataplane V2 (datapath_provider = ADVANCED_DATAPATH):
+#   1. Agents (quant-edai.io/role=agent): egress ONLY to AgentGateway (:3000),
+#      kagent controller (:8083), and kube-dns (:53). Blocked from Redis/Qdrant/
+#      Retrieval/Inference/MCP directly.
+#   2. MCP Server (app=quant-mcp): ingress ONLY from AgentGateway (:8005);
+#      egress ONLY to Feature API (:8000), Retrieval (:8001), Qdrant (:6333),
+#      Inference (:8080), and kube-dns (:53).
+#   3. Qdrant (app=qdrant): ingress ONLY from Retrieval, MCP, and Seed Job.
+#   4. Inference (app=quant-inference): ingress ONLY from MCP Server.
+# ==============================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quant-agents-egress-gateway-only
+  namespace: quant-system
+spec:
+  podSelector:
+    matchLabels:
+      quant-edai.io/role: agent
+  policyTypes:
+    - Egress
+  egress:
+    # DNS resolution via kube-dns
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Sole allowed data-plane path: AgentGateway (:3000) for LLM, MCP, and A2A
+    - to:
+        - podSelector:
+            matchLabels:
+              app: agentgateway
+      ports:
+        - protocol: TCP
+          port: 3000
+    # kagent controller session/task store inside kagent namespace
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kagent
+      ports:
+        - protocol: TCP
+          port: 8083
+    # OpenTelemetry trace export to OTel Collector (observability namespace)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app: otel-collector
+      ports:
+        - protocol: TCP
+          port: 4317
+        - protocol: TCP
+          port: 4318
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quant-coordinator-egress-controlled
+  namespace: quant-system
+spec:
+  podSelector:
+    matchLabels:
+      quant-edai.io/role: coordinator
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: agentgateway
+      ports:
+        - protocol: TCP
+          port: 3000
+    - to:
+        - podSelector:
+            matchLabels:
+              quant-edai.io/role: agent
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kagent
+      ports:
+        - protocol: TCP
+          port: 8083
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app: otel-collector
+      ports:
+        - protocol: TCP
+          port: 4317
+        - protocol: TCP
+          port: 4318
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quant-mcp-strict-isolation
+  namespace: quant-system
+spec:
+  podSelector:
+    matchLabels:
+      app: quant-mcp
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: agentgateway
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - protocol: TCP
+          port: 8005
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kserve-inference
+          podSelector:
+            matchLabels:
+              app: quant-feature-fetch-api
+      ports:
+        - protocol: TCP
+          port: 8000
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kserve-inference
+          podSelector:
+            matchLabels:
+              app: quant-inference
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - podSelector:
+            matchLabels:
+              app: quant-retrieval
+      ports:
+        - protocol: TCP
+          port: 8001
+    - to:
+        - podSelector:
+            matchLabels:
+              app: qdrant
+      ports:
+        - protocol: TCP
+          port: 6333
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app: otel-collector
+      ports:
+        - protocol: TCP
+          port: 4317
+        - protocol: TCP
+          port: 4318
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quant-qdrant-ingress-only-backends
+  namespace: quant-system
+spec:
+  podSelector:
+    matchLabels:
+      app: qdrant
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: quant-retrieval
+        - podSelector:
+            matchLabels:
+              app: quant-mcp
+        - podSelector:
+            matchLabels:
+              app: qdrant-seed
+      ports:
+        - protocol: TCP
+          port: 6333
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quant-inference-ingress-only-mcp
+  namespace: kserve-inference
+spec:
+  podSelector:
+    matchLabels:
+      app: quant-inference
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: quant-system
+          podSelector:
+            matchLabels:
+              app: quant-mcp
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quant-feature-api-strict-metrics
+  namespace: kserve-inference
+spec:
+  podSelector:
+    matchLabels:
+      app: quant-feature-fetch-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: quant-system
+          podSelector:
+            matchLabels:
+              app: quant-mcp
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: quant-system
+          podSelector:
+            matchLabels:
+              app: quant-chatbot-ui
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - protocol: TCP
+          port: 8000
