@@ -77,6 +77,14 @@ resource "google_container_cluster" "primary" {
       cidr_block   = var.admin_cidr
       display_name = "admin-workstation"
     }
+
+    dynamic "cidr_blocks" {
+      for_each = var.extra_authorized_cidrs
+      content {
+        cidr_block   = cidr_blocks.value.cidr_block
+        display_name = cidr_blocks.value.display_name
+      }
+    }
   }
 
   # Keep temporary bootstrap default-pool minimal (avoids 100GB disk & stockout before removal)

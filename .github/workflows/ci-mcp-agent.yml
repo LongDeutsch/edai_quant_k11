@@ -12,7 +12,9 @@ on:
       - "infra/docker/Dockerfile.serving"
       - "infra/docker/Dockerfile.dashboard"
       - "infra/docker/Dockerfile.mcp"
+      - "infra/docker/Dockerfile.kserve"
       - "infra/helm/mcp-features/**"
+      - "models/**"
       - "tests/unit/test_chatbot_app.py"
       - "tests/unit/test_mcp_cloud_adapters_and_auth.py"
       - "tests/unit/test_llm_agents.py"
@@ -28,7 +30,9 @@ on:
       - "infra/docker/Dockerfile.serving"
       - "infra/docker/Dockerfile.dashboard"
       - "infra/docker/Dockerfile.mcp"
+      - "infra/docker/Dockerfile.kserve"
       - "infra/helm/mcp-features/**"
+      - "models/**"
       - "tests/unit/test_chatbot_app.py"
       - "tests/unit/test_mcp_cloud_adapters_and_auth.py"
       - "tests/unit/test_llm_agents.py"
@@ -115,37 +119,57 @@ jobs:
         run: |
           docker build -f infra/docker/Dockerfile.serving -t quant-edai/feature-api:ci .
 
-      - name: Trivy scan Feature API image
+      - name: Trivy scan Feature API image (blocking CRITICAL)
         uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: "quant-edai/feature-api:ci"
           format: "table"
-          severity: "CRITICAL,HIGH"
+          severity: "CRITICAL"
           ignore-unfixed: true
-          exit-code: "0"
+          exit-code: "1"
 
       - name: Build Chatbot UI image (Dockerfile.dashboard)
         run: |
           docker build -f infra/docker/Dockerfile.dashboard -t quant-edai/chatbot-ui:ci .
 
-      - name: Trivy scan Chatbot UI image
+      - name: Trivy scan Chatbot UI image (blocking CRITICAL)
         uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: "quant-edai/chatbot-ui:ci"
           format: "table"
-          severity: "CRITICAL,HIGH"
+          severity: "CRITICAL"
           ignore-unfixed: true
-          exit-code: "0"
+          exit-code: "1"
 
       - name: Build MCP Server image (Dockerfile.mcp)
         run: |
           docker build -f infra/docker/Dockerfile.mcp -t quant-edai/mcp-features:ci .
 
-      - name: Trivy scan MCP Server image
+      - name: Trivy scan MCP Server image (blocking CRITICAL)
         uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: "quant-edai/mcp-features:ci"
           format: "table"
-          severity: "CRITICAL,HIGH"
+          severity: "CRITICAL"
           ignore-unfixed: true
-          exit-code: "0"
+          exit-code: "1"
+
+  kserve-build-and-trivy:
+    name: Build KServe Inference Image + Trivy CRITICAL Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build KServe ML Inference image (Dockerfile.kserve)
+        run: |
+          docker build -f infra/docker/Dockerfile.kserve -t quant-edai/quant-inference:ci .
+
+      - name: Trivy scan KServe Inference image (blocking CRITICAL)
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          image-ref: "quant-edai/quant-inference:ci"
+          format: "table"
+          severity: "CRITICAL"
+          ignore-unfixed: true
+          exit-code: "1"

@@ -32,10 +32,15 @@ trap 'rm -f "${TMP_INIT_FILE}"' EXIT
 
 mkdir -p "${EVIDENCE_DIR}"
 
-GKE_CLUSTER="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name 2>/dev/null || true)"
-GKE_ZONE="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_zone 2>/dev/null || true)"
-PROJECT_ID="$(terraform -chdir="${TF_PROD}" output -raw project_id 2>/dev/null || gcloud config get-value project 2>/dev/null || true)"
-VM_INTERNAL_IP="$(terraform -chdir="${TF_PROD}" output -raw vm_internal_ip 2>/dev/null || true)"
+if [[ "${CD_MODE:-0}" == "1" ]]; then
+  echo "[ERROR] deploy-vault-gke.sh chỉ dành cho bootstrap Vault 1 lần — cấm chạy trong App CD lặp lại." >&2
+  exit 1
+fi
+
+GKE_CLUSTER="${GKE_CLUSTER:-$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name 2>/dev/null || true)}"
+GKE_ZONE="${GKE_ZONE:-$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_zone 2>/dev/null || true)}"
+PROJECT_ID="${PROJECT_ID:-$(terraform -chdir="${TF_PROD}" output -raw project_id 2>/dev/null || gcloud config get-value project 2>/dev/null || true)}"
+VM_INTERNAL_IP="${VM_INTERNAL_IP:-$(terraform -chdir="${TF_PROD}" output -raw vm_internal_ip 2>/dev/null || true)}"
 
 if [[ -z "${GKE_CLUSTER}" || "${GKE_CLUSTER}" == "null" || -z "${GKE_ZONE}" || "${GKE_ZONE}" == "null" ]]; then
   echo "[ERROR] GKE chưa được bật. Hãy chạy make iac-apply với profile Cloud-B trước." >&2
@@ -67,12 +72,12 @@ read_vault_key() {
   fi
 }
 
-REDIS_PASS="$(read_vault_key vault_redis_password)"
-FEATURE_KEY="$(read_vault_key vault_feature_api_key)"
-OPENAI_KEY="$(read_vault_key vault_openai_api_key)"
-GW_KEY="$(read_vault_key vault_gateway_api_key)"
-ADMIN_KEY="$(read_vault_key vault_admin_ui_api_key)"
-SESS_KEY="$(read_vault_key vault_session_key)"
+REDIS_PASS="${REDIS_PASSWORD:-$(read_vault_key vault_redis_password)}"
+FEATURE_KEY="${FEATURE_API_KEY:-$(read_vault_key vault_feature_api_key)}"
+OPENAI_KEY="${OPENAI_API_KEY:-$(read_vault_key vault_openai_api_key)}"
+GW_KEY="${GATEWAY_API_KEY:-$(read_vault_key vault_gateway_api_key)}"
+ADMIN_KEY="${ADMIN_UI_API_KEY:-$(read_vault_key vault_admin_ui_api_key)}"
+SESS_KEY="${SESSION_KEY:-$(read_vault_key vault_session_key)}"
 
 REDIS_PASS_ENC="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${REDIS_PASS}")"
 REDIS_URL_VAL="redis://:${REDIS_PASS_ENC}@${VM_INTERNAL_IP}:6379/0"

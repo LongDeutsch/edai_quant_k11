@@ -6,7 +6,8 @@ on:
     paths:
       - "src/quant_edai/rag/**"
       - "src/quant_edai/research_agent/**"
-      - "orchestration/dags/dag_rag_10k_gold.py"
+      - "orchestration/dags/dag_*.py"
+      - "infra/docker/Dockerfile.retrieval"
       - "configs/rag/**"
       - "tests/unit/test_rag_pipeline.py"
       - "tests/unit/test_research_agent_contracts.py"
@@ -16,7 +17,8 @@ on:
     paths:
       - "src/quant_edai/rag/**"
       - "src/quant_edai/research_agent/**"
-      - "orchestration/dags/dag_rag_10k_gold.py"
+      - "orchestration/dags/dag_*.py"
+      - "infra/docker/Dockerfile.retrieval"
       - "configs/rag/**"
       - "tests/unit/test_rag_pipeline.py"
       - "tests/unit/test_research_agent_contracts.py"
@@ -76,18 +78,58 @@ jobs:
         run: |
           pytest tests/unit/test_rag_pipeline.py tests/unit/test_research_agent_contracts.py -v
 
-      - name: Validate Airflow DAG dag_rag_10k_gold.py syntax & structure
+      - name: Validate all 8 Airflow DAGs (AST syntax & dag_id check)
         run: |
           python - <<'PY'
           import ast, pathlib
-          p = pathlib.Path("orchestration/dags/dag_rag_10k_gold.py")
-          src = p.read_text(encoding="utf-8")
-          ast.parse(src, filename=str(p))
-          assert "dag_rag_10k_gold" in src, "Missing dag_id 'dag_rag_10k_gold'"
-          print(f"[OK] Validated {p} (AST syntax + dag_id present)")
+          dag_files = sorted(pathlib.Path("orchestration/dags").glob("dag_*.py"))
+          assert len(dag_files) >= 8, f"Expected >= 8 DAG files, found {len(dag_files)}"
+          for p in dag_files:
+              src = p.read_text(encoding="utf-8")
+              ast.parse(src, filename=str(p))
+              assert "DAG(" in src or "@dag" in src, f"Missing DAG definition in {p}"
+              print(f"[OK] Validated {p}")
+          print(f"[OK] All {len(dag_files)} Airflow DAG files passed AST validation.")
           PY
 
       - name: Gitleaks secret scan
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  retrieval-container-build-and-trivy:
+    name: Build Retrieval Image (PyTorch+BGE) + Trivy CRITICAL Scan
+    runs-on: ubuntu-latest
+    # Free GHA runner (~14 GB free disk) can hit disk limits on 3 GB PyTorch+BGE image;
+    # Jenkins on main (100 GB disk) is the mandatory blocking gate for quant-retrieval.
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Reclaim runner disk space for PyTorch+BGE build
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h /
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Retrieval image (Dockerfile.retrieval)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/Dockerfile.retrieval
+          load: true
+          tags: quant-edai/quant-retrieval:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy scan Retrieval image (blocking CRITICAL)
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          image-ref: "quant-edai/quant-retrieval:ci"
+          format: "table"
+          severity: "CRITICAL"
+          ignore-unfixed: true
+          exit-code: "1"

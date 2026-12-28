@@ -21,12 +21,20 @@ IMAGE_TAG="${IAC_IMAGE_TAG:-$(git -C "${REPO_ROOT}" rev-parse --short HEAD)}"
 
 mkdir -p "${EVIDENCE_DIR}"
 
-GKE_CLUSTER="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name)"
-GKE_ZONE="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_zone)"
-PROJECT_ID="$(terraform -chdir="${TF_PROD}" output -raw project_id)"
-AR_REPO="$(terraform -chdir="${TF_PROD}" output -raw artifact_repo_url)"
-LAKEHOUSE_BUCKET="$(terraform -chdir="${TF_PROD}" output -raw lakehouse_bucket)"
-GKE_SA_EMAIL="quant-edai-gke-sa@${PROJECT_ID}.iam.gserviceaccount.com"
+GKE_CLUSTER="${GKE_CLUSTER:-$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name 2>/dev/null || true)}"
+GKE_ZONE="${GKE_ZONE:-$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_zone 2>/dev/null || true)}"
+PROJECT_ID="${PROJECT_ID:-$(terraform -chdir="${TF_PROD}" output -raw project_id 2>/dev/null || gcloud config get-value project 2>/dev/null || true)}"
+AR_REPO="${AR_REPO:-$(terraform -chdir="${TF_PROD}" output -raw artifact_repo_url 2>/dev/null || true)}"
+LAKEHOUSE_BUCKET="${LAKEHOUSE_BUCKET:-$(terraform -chdir="${TF_PROD}" output -raw lakehouse_bucket 2>/dev/null || echo "${PROJECT_ID}-quant-lakehouse")}"
+GKE_SA_EMAIL="${GKE_SA_EMAIL:-quant-edai-gke-sa@${PROJECT_ID}.iam.gserviceaccount.com}"
+SKIP_PORT_FORWARD_SMOKE="${SKIP_PORT_FORWARD_SMOKE:-0}"
+
+for req_var in GKE_CLUSTER GKE_ZONE PROJECT_ID AR_REPO LAKEHOUSE_BUCKET; do
+  if [[ -z "${!req_var}" || "${!req_var}" == "null" ]]; then
+    echo "[ERROR] Thiếu biến ${req_var}. Truyền qua env hoặc khởi tạo Terraform state trước." >&2
+    exit 1
+  fi
+done
 
 echo "==> [1/4] Kết nối GKE (${GKE_CLUSTER}) & triển khai Qdrant (:6333)..."
 gcloud container clusters get-credentials "${GKE_CLUSTER}" --zone "${GKE_ZONE}" --project "${PROJECT_ID}"
@@ -57,18 +65,22 @@ sed \
 
 kubectl -n quant-system rollout status deployment/quant-retrieval --timeout=240s
 
-kubectl -n quant-system port-forward svc/quant-retrieval 18001:8001 >/tmp/ret_pf.log 2>&1 &
-RET_PID=$!
-trap 'kill "${RET_PID}" 2>/dev/null || true' EXIT
-sleep 3
+if [[ "${SKIP_PORT_FORWARD_SMOKE}" != "1" ]]; then
+  kubectl -n quant-system port-forward svc/quant-retrieval 18001:8001 >/tmp/ret_pf.log 2>&1 &
+  RET_PID=$!
+  trap 'kill "${RET_PID}" 2>/dev/null || true' EXIT
+  sleep 3
 
-curl -sf http://127.0.0.1:18001/v1/retrieval/ready | python3 -m json.tool | tee "${EVIDENCE_DIR}/retrieval_ready.json"
-curl -sf -X POST http://127.0.0.1:18001/v1/retrieval/search \
-  -H "Content-Type: application/json" \
-  -d '{"query":"What are Apple key supply chain and macroeconomic risk factors?","ticker":"AAPL","top_k":2}' \
-  | python3 -m json.tool | tee "${EVIDENCE_DIR}/retrieval_aapl_search.json"
-kill "${RET_PID}" 2>/dev/null || true
-trap - EXIT
+  curl -sf http://127.0.0.1:18001/v1/retrieval/ready | python3 -m json.tool | tee "${EVIDENCE_DIR}/retrieval_ready.json"
+  curl -sf -X POST http://127.0.0.1:18001/v1/retrieval/search \
+    -H "Content-Type: application/json" \
+    -d '{"query":"What are Apple key supply chain and macroeconomic risk factors?","ticker":"AAPL","top_k":2}' \
+    | python3 -m json.tool | tee "${EVIDENCE_DIR}/retrieval_aapl_search.json"
+  kill "${RET_PID}" 2>/dev/null || true
+  trap - EXIT
+else
+  echo "    [CD] SKIP_PORT_FORWARD_SMOKE=1 -> bỏ qua port-forward 18001 (dùng verify-k8s-smoke.sh in-cluster)."
+fi
 
 echo "==> [4/4] Triển khai KServe v2 ML Inference (:8080) trong kserve-inference..."
 sed \

@@ -62,7 +62,7 @@ jobs:
         run: |
           pytest tests/unit --collect-only -q
 
-      - name: Run streaming consumer, Feature API auth & schema tests
+      - name: Run streaming consumer, Feature API auth, schema & idempotency tests
         env:
           PYTHONPATH: src
         run: |
@@ -72,6 +72,7 @@ jobs:
             tests/unit/test_feature_api_auth.py \
             tests/unit/test_streaming_producer.py \
             tests/unit/test_schema_registry_and_avro.py \
+            tests/unit/test_idempotency.py \
             -v
 
       - name: Gitleaks secret scan

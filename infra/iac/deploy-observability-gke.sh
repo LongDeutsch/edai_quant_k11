@@ -26,10 +26,17 @@ VAULT_FILE="${REPO_ROOT}/infra/ansible/group_vars/vault.yml"
 VAULT_PASS_DEFAULT="${HOME}/iac-secrets/ansible-vault-pass"
 BASIC_USER="${INGRESS_BASIC_AUTH_USER:-quantadmin}"
 
-GKE_CLUSTER="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name)"
-GKE_ZONE="$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_zone)"
-PROJECT_ID="$(terraform -chdir="${TF_PROD}" output -raw project_id)"
-VM_INTERNAL_IP="$(terraform -chdir="${TF_PROD}" output -raw vm_internal_ip)"
+GKE_CLUSTER="${GKE_CLUSTER:-$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_name 2>/dev/null || true)}"
+GKE_ZONE="${GKE_ZONE:-$(terraform -chdir="${TF_PROD}" output -raw gke_cluster_zone 2>/dev/null || true)}"
+PROJECT_ID="${PROJECT_ID:-$(terraform -chdir="${TF_PROD}" output -raw project_id 2>/dev/null || gcloud config get-value project 2>/dev/null || true)}"
+VM_INTERNAL_IP="${VM_INTERNAL_IP:-$(terraform -chdir="${TF_PROD}" output -raw vm_internal_ip 2>/dev/null || true)}"
+
+for req_var in GKE_CLUSTER GKE_ZONE PROJECT_ID VM_INTERNAL_IP; do
+  if [[ -z "${!req_var}" || "${!req_var}" == "null" ]]; then
+    echo "[ERROR] Thiếu biến ${req_var}. Truyền qua env hoặc khởi tạo Terraform state trước." >&2
+    exit 1
+  fi
+done
 
 gcloud container clusters get-credentials "${GKE_CLUSTER}" --zone "${GKE_ZONE}" --project "${PROJECT_ID}"
 

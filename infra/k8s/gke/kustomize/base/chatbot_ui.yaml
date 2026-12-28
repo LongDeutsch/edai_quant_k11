@@ -1,0 +1,122 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: chatbot-ui-sa
+  namespace: quant-system
+  labels:
+    app: quant-chatbot-ui
+    project: quant-edai
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quant-chatbot-ui
+  namespace: quant-system
+  labels:
+    app: quant-chatbot-ui
+    tier: frontend
+    project: quant-edai
+    platform: gke
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: quant-chatbot-ui
+  template:
+    metadata:
+      labels:
+        app: quant-chatbot-ui
+        tier: frontend
+        platform: gke
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/role: "chatbot-ui-role"
+        vault.hashicorp.com/agent-inject-secret-chatbot-ui.env: "secret/data/quant-edai/chatbot-ui"
+        vault.hashicorp.com/agent-inject-template-chatbot-ui.env: |
+          {{- with secret "secret/data/quant-edai/chatbot-ui" -}}
+          GATEWAY_KEY_LEN={{ len .Data.data.gateway_api_key }}
+          FEATURE_KEY_LEN={{ len .Data.data.feature_api_key }}
+          {{- end -}}
+    spec:
+      serviceAccountName: chatbot-ui-sa
+      containers:
+        - name: chatbot-ui
+          image: quant-edai/chatbot-ui
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8501
+              name: http
+            - containerPort: 9108
+              name: metrics
+          env:
+            - name: AGENTGATEWAY_URL
+              value: "http://agentgateway.quant-system.svc.cluster.local:3000/v1"
+            - name: FEATURE_API_URL
+              value: "http://quant-feature-fetch-api.kserve-inference.svc.cluster.local:8000"
+            - name: LLM_ROUTE_NAME
+              value: "gpt-4o-mini"
+            - name: CHATBOT_METRICS_PORT
+              value: "9108"
+            - name: OTEL_SERVICE_NAME
+              value: "quant-chatbot-ui"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector.observability.svc.cluster.local:4318"
+            - name: GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: chatbot-ui-secrets
+                  key: gateway_api_key
+            - name: FEATURE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: chatbot-ui-secrets
+                  key: feature_api_key
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 8
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-chatbot-ui
+  namespace: quant-system
+  labels:
+    app: quant-chatbot-ui
+    project: quant-edai
+spec:
+  type: ClusterIP
+  selector:
+    app: quant-chatbot-ui
+  ports:
+    - name: http
+      port: 8501
+      targetPort: 8501
+    - name: metrics
+      port: 9108
+      targetPort: 9108

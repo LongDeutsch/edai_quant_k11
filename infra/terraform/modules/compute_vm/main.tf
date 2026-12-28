@@ -83,7 +83,10 @@ resource "google_compute_instance" "app_vm" {
   }
 
   metadata = {
-    ssh-keys       = "${var.ssh_user}:${trimspace(file(pathexpand(var.ssh_pub_key_path)))}"
+    ssh-keys = join("\n", [
+      for p in concat([var.ssh_pub_key_path], var.extra_ssh_pub_key_paths) :
+      "${var.ssh_user}:${trimspace(file(pathexpand(p)))}"
+    ])
     enable-oslogin = "FALSE"
   }
 

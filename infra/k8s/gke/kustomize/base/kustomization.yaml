@@ -1,0 +1,52 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# ==============================================================================
+# Quant EDAI — Kustomize Base for GKE App CD (Phase 0 Standardized)
+# ==============================================================================
+# - Replaces manual `sed` placeholders with declarative Kustomize image digests.
+# - Uses `configMapGenerator` for `agentgateway-config` so every config change
+#   produces an immutable hashed ConfigMap name and rewrites Deployment/agentgateway
+#   volume `config-vol` automatically (enabling clean full rollback of Recreate pod
+#   + ConfigMap via `last-good-manifests.yaml`).
+# - Includes ServiceAccount + HashiCorp Vault Agent Injector annotations natively
+#   so repeated `kubectl apply -k` never strips Vault injection.
+#
+# Usage (Jenkins CD digest pin example):
+#   kubectl kustomize infra/k8s/gke/kustomize/base
+# ==============================================================================
+
+resources:
+  - feature_api.yaml
+  - chatbot_ui.yaml
+  - retrieval.yaml
+  - inference.yaml
+  - agentgateway_deployment.yaml
+  - networkpolicies.yaml
+
+configMapGenerator:
+  - name: agentgateway-config
+    namespace: quant-system
+    options:
+      labels:
+        app: agentgateway
+        project: quant-edai
+        quant-edai.io/stack: stack-c
+    files:
+      - config.yaml=agentgateway_config.yaml
+
+# Default placeholder image mappings; Jenkins CD overrides newName + digest (@sha256:...)
+# into a temporary overlay or via `kustomize edit set image` before rendering manifests.
+images:
+  - name: quant-edai/feature-api
+    newName: asia-southeast1-docker.pkg.dev/PROJECT_ID/quant-edai/feature-api
+    newTag: UNSET_IMMUTABLE_TAG
+  - name: quant-edai/chatbot-ui
+    newName: asia-southeast1-docker.pkg.dev/PROJECT_ID/quant-edai/chatbot-ui
+    newTag: UNSET_IMMUTABLE_TAG
+  - name: quant-edai/quant-retrieval
+    newName: asia-southeast1-docker.pkg.dev/PROJECT_ID/quant-edai/quant-retrieval
+    newTag: UNSET_IMMUTABLE_TAG
+  - name: quant-edai/quant-inference
+    newName: asia-southeast1-docker.pkg.dev/PROJECT_ID/quant-edai/quant-inference
+    newTag: UNSET_IMMUTABLE_TAG

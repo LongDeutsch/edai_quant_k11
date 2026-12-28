@@ -14,6 +14,18 @@
   become: true
 
   pre_tasks:
+    - name: Check whether all 4 vault secrets were already injected via extra-vars
+      ansible.builtin.set_fact:
+        quant_secrets_preloaded: >-
+          {{
+            (vault_postgres_password is defined and (vault_postgres_password | length) > 0)
+            and (vault_clickhouse_password is defined and (vault_clickhouse_password | length) > 0)
+            and (vault_redis_password is defined and (vault_redis_password | length) > 0)
+            and (vault_feature_api_key is defined and (vault_feature_api_key | length) > 0)
+          }}
+      changed_when: false
+      no_log: true
+
     - name: Check if encrypted vault.yml exists on control node
       ansible.builtin.stat:
         path: "{{ playbook_dir }}/../group_vars/vault.yml"
@@ -21,11 +33,12 @@
       become: false
       register: quant_vault_file
       changed_when: false
+      when: not (quant_secrets_preloaded | bool)
 
     - name: Load Ansible Vault secrets from group_vars/vault.yml
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../group_vars/vault.yml"
-      when: quant_vault_file.stat.exists
+      when: not (quant_secrets_preloaded | bool) and (quant_vault_file.stat.exists | default(false))
       no_log: true
 
   roles:

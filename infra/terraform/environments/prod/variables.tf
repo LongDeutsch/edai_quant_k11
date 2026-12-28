@@ -86,6 +86,30 @@ variable "ssh_pub_key_path" {
   default     = "~/.ssh/id_ed25519.pub"
 }
 
+variable "extra_ssh_pub_key_paths" {
+  description = "Optional additional SSH public key paths (e.g. Jenkins Ansible Ed25519 key)"
+  type        = list(string)
+  default     = []
+}
+
+variable "jenkins_cidr" {
+  description = "Optional static IPv4 CIDR (/32) of the Jenkins CI/CD VM allowed to access GKE API alongside admin_cidr"
+  type        = string
+  default     = ""
+
+  validation {
+    condition = (
+      length(trimspace(var.jenkins_cidr)) == 0
+      || (
+        can(cidrhost(var.jenkins_cidr, 0))
+        && var.jenkins_cidr != "0.0.0.0/0"
+        && tonumber(split("/", var.jenkins_cidr)[1]) >= 24
+      )
+    )
+    error_message = "jenkins_cidr must be empty or a valid IPv4 CIDR with prefix length >= 24 (never 0.0.0.0/0)."
+  }
+}
+
 variable "vm_machine_type" {
   description = "Compute Engine machine type for quant_edai VM (e2-standard-2 = 2 vCPU, 8 GB RAM)"
   type        = string

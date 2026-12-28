@@ -27,6 +27,13 @@ ZONE="${ZONE:-asia-southeast1-b}"
 SA_KEY_PATH="${SA_KEY_PATH:-$HOME/iac-secrets/quant-ansible-inv-sa.json}"
 SSH_KEY_PATH="${SSH_KEY_PATH:-$HOME/.ssh/id_ed25519}"
 AUTH_KIND="${ANSIBLE_GCP_AUTH_KIND:-serviceaccount}"
+USE_INTERNAL_IP="${ANSIBLE_USE_INTERNAL_IP:-0}"
+
+if [[ "${USE_INTERNAL_IP}" == "1" || "${USE_INTERNAL_IP}" == "true" ]]; then
+  ANSIBLE_HOST_EXPR="networkInterfaces[0].networkIP"
+else
+  ANSIBLE_HOST_EXPR="networkInterfaces[0].accessConfigs[0].natIP"
+fi
 
 if [[ -z "${SSH_USER:-}" ]]; then
   TF_SSH_USER="$(terraform -chdir="${TF_PROD}" output -raw ssh_user 2>/dev/null || true)"
@@ -80,7 +87,7 @@ groups:
   quant_llm_servers: "labels.managed_by == 'ansible' and labels.project == 'quant-edai' and labels.role == 'quant-llm'"
 
 compose:
-  ansible_host: networkInterfaces[0].accessConfigs[0].natIP
+  ansible_host: ${ANSIBLE_HOST_EXPR}
   vm_internal_ip: networkInterfaces[0].networkIP
   ansible_user: "'${SSH_USER}'"
   ansible_ssh_private_key_file: "'${SSH_KEY_PATH}'"
@@ -88,7 +95,7 @@ EOF
 
 chmod 600 "${OUT_FILE}"
 echo "[OK] Đã tạo ${OUT_FILE} (chmod 600):"
-echo "     project = ${PROJECT_ID} | zone = ${ZONE} | ssh_user = ${SSH_USER} | auth_kind = ${AUTH_KIND}"
+echo "     project = ${PROJECT_ID} | zone = ${ZONE} | ssh_user = ${SSH_USER} | auth_kind = ${AUTH_KIND} | ansible_host = ${ANSIBLE_HOST_EXPR}"
 echo ""
 echo "Bước tiếp theo:"
 echo "  cd infra/ansible && ansible-inventory --graph"

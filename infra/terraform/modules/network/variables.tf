@@ -77,3 +77,9 @@ variable "llm_server_tag" {
   type        = string
   default     = "quant-llm-server"
 }
+
+variable "jenkins_server_tag" {
+  description = "Network tag attached to the dedicated Jenkins CI/CD VM inside the VPC"
+  type        = string
+  default     = "quant-jenkins-server"
+}

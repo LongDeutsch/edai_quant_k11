@@ -24,11 +24,17 @@ quant_postgres_db: quant_db
 quant_clickhouse_user: quant
 quant_kafka_external_host: localhost
 
-# Serving Image (immutable git SHA injected via IAC_IMAGE_TAG / -e quant_feature_api_tag=...)
+# Serving Image: prefer immutable digest (@sha256:...) for Jenkins CD, fallback to git SHA tag
 quant_gcp_project: "{{ lookup('env', 'PROJECT_ID') | default('your-gcp-project-id', true) }}"
 quant_artifact_repo: "{{ quant_region }}-docker.pkg.dev/{{ quant_gcp_project }}/quant-edai"
 quant_feature_api_tag: "{{ lookup('env', 'IAC_IMAGE_TAG') | default('UNSET_IMAGE_TAG', true) }}"
-quant_feature_api_image: "{{ quant_artifact_repo }}/feature-api:{{ quant_feature_api_tag }}"
+quant_feature_api_digest: "{{ lookup('env', 'IAC_IMAGE_DIGEST') | default('', true) }}"
+quant_feature_api_image: >-
+  {{
+    (quant_artifact_repo ~ '/feature-api@' ~ (quant_feature_api_digest | trim))
+    if ((quant_feature_api_digest | trim | length) > 0)
+    else (quant_artifact_repo ~ '/feature-api:' ~ quant_feature_api_tag)
+  }}
 
 quant_lakehouse_bucket: "{{ quant_gcp_project }}-quant-lakehouse"
 quant_gold_parquet_object: "gold_features/feat_ticker_technical_indicators.parquet"

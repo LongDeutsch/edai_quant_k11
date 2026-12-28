@@ -53,12 +53,16 @@ jobs:
           ansible-playbook -i localhost, --syntax-check playbooks/site.yml
           ansible-playbook -i localhost, --syntax-check playbooks/healthcheck.yml
 
-      - name: Verify shell scripts syntax
+      - name: Verify shell scripts syntax (bash -n & shellcheck)
         run: |
           for s in infra/iac/*.sh; do
             bash -n "$s"
           done
-          echo "[OK] All infra/iac/*.sh syntax checks passed."
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          fi
+          shellcheck -S error -x infra/iac/*.sh
+          echo "[OK] All infra/iac/*.sh bash -n & shellcheck checks passed."
 
       - name: Gitleaks secret scan
         uses: gitleaks/gitleaks-action@v2

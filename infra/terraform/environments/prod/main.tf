@@ -77,6 +77,7 @@ module "compute_vm" {
   subnet_self_link          = module.network.subnet_self_link
   ssh_user                  = var.ssh_user
   ssh_pub_key_path          = var.ssh_pub_key_path
+  extra_ssh_pub_key_paths   = var.extra_ssh_pub_key_paths
   artifact_registry_repo_id = module.artifact_registry.repository_id
   lakehouse_bucket_name     = module.storage.bucket_name
 }
@@ -85,12 +86,17 @@ module "gke" {
   count  = var.enable_gke ? 1 : 0
   source = "../../modules/gke"
 
-  project_id                = var.project_id
-  region                    = var.region
-  zone                      = var.zone
-  name_prefix               = var.name_prefix
-  env                       = var.env
-  admin_cidr                = var.admin_cidr
+  project_id  = var.project_id
+  region      = var.region
+  zone        = var.zone
+  name_prefix = var.name_prefix
+  env         = var.env
+  admin_cidr  = var.admin_cidr
+  extra_authorized_cidrs = (
+    length(trimspace(var.jenkins_cidr)) > 0
+    ? [{ cidr_block = trimspace(var.jenkins_cidr), display_name = "jenkins-ci-cd" }]
+    : []
+  )
   release_channel           = var.gke_release_channel
   deletion_protection       = var.gke_deletion_protection
   network_self_link         = module.network.network_self_link

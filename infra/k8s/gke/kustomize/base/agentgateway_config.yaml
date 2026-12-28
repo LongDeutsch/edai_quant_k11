@@ -1,0 +1,173 @@
+config:
+  database:
+    url: sqlite:///config/data/agentgateway.db
+  session:
+    key: ${SESSION_KEY}
+  statsAddr: "0.0.0.0:15020"
+  tracing:
+    otlpEndpoint: http://otel-collector.observability.svc.cluster.local:4317
+    randomSampling: true
+
+gateways:
+  data_plane:
+    port: 3000
+    bindAddress: "0.0.0.0"
+
+  ui_gateway:
+    port: 15001
+    bindAddress: "${ADMIN_UI_BIND_ADDR}"
+    apiKey:
+      mode: strict
+      keys:
+        - key: ${ADMIN_UI_API_KEY}
+          metadata:
+            role: admin
+
+ui:
+  gateways:
+    - ui_gateway
+
+llm:
+  gateways:
+    - data_plane
+  policies:
+    apiKey:
+      mode: strict
+      keys:
+        - key: ${GATEWAY_API_KEY}
+          metadata:
+            client: quant-agent-client
+  models:
+    - name: "${LLM_ROUTE_NAME}"
+      provider: "openai"
+      params:
+        baseUrl: "${LLM_BASE_URL}"
+        model: "${LLM_UPSTREAM_MODEL}"
+        apiKey: "${LLM_UPSTREAM_API_KEY}"
+    - name: "${LLM_CANARY_MODEL}"
+      provider: "openai"
+      params:
+        baseUrl: "${LLM_BASE_URL}"
+        model: "${LLM_CANARY_MODEL}"
+        apiKey: "${LLM_UPSTREAM_API_KEY}"
+
+mcp:
+  gateways:
+    - data_plane
+  prefixMode: conditional
+  failureMode: failClosed
+  sseKeepAlive: 30s
+  policies:
+    apiKey:
+      mode: strict
+      keys:
+        - key: ${GATEWAY_API_KEY}
+          metadata:
+            client: quant-agent-client
+  targets:
+    - name: quant-mcp
+      sse:
+        host: quant-mcp.quant-system.svc.cluster.local
+        port: 8005
+        path: /sse
+      policies:
+        requestHeaderModifier:
+          set:
+            x-api-key: "${MCP_API_KEY}"
+
+routes:
+  - name: llm-ab-weighted
+    gateways:
+      - data_plane
+    matches:
+      - path:
+          pathPrefix: /ab/v1
+    policies:
+      apiKey:
+        mode: strict
+        keys:
+          - key: ${GATEWAY_API_KEY}
+            metadata:
+              client: quant-ab-client
+      urlRewrite:
+        path:
+          prefix: /v1
+    backends:
+      - weight: 50
+        ai:
+          name: gpt-4o-mini
+          provider:
+            openAI:
+              model: "${LLM_UPSTREAM_MODEL}"
+          policies:
+            backendAuth:
+              key: "${LLM_UPSTREAM_API_KEY}"
+      - weight: 50
+        ai:
+          name: gpt-4.1-mini
+          provider:
+            openAI:
+              model: "${LLM_CANARY_MODEL}"
+          policies:
+            backendAuth:
+              key: "${LLM_UPSTREAM_API_KEY}"
+
+  - name: a2a-quant-features-agent
+    gateways:
+      - data_plane
+    matches:
+      - path:
+          pathPrefix: /a2a/quant-features-agent
+    policies:
+      a2a: {}
+      apiKey:
+        mode: strict
+        keys:
+          - key: ${GATEWAY_API_KEY}
+            metadata:
+              client: quant-coordinator
+      urlRewrite:
+        path:
+          prefix: /
+    backends:
+      - host: quant-features-agent.quant-system.svc.cluster.local:8080
+
+  - name: a2a-quant-research-agent
+    gateways:
+      - data_plane
+    matches:
+      - path:
+          pathPrefix: /a2a/quant-research-agent
+    policies:
+      a2a: {}
+      apiKey:
+        mode: strict
+        keys:
+          - key: ${GATEWAY_API_KEY}
+            metadata:
+              client: quant-coordinator
+      urlRewrite:
+        path:
+          prefix: /
+    backends:
+      - host: quant-research-agent.quant-system.svc.cluster.local:8080
+
+  - name: a2a-quant-features-agent-canary
+    gateways:
+      - data_plane
+    matches:
+      - path:
+          pathPrefix: /a2a/quant-features-agent-canary
+    policies:
+      a2a: {}
+      apiKey:
+        mode: strict
+        keys:
+          - key: ${GATEWAY_API_KEY}
+            metadata:
+              client: quant-ab-evaluator
+      urlRewrite:
+        path:
+          prefix: /
+    backends:
+      - host: quant-features-agent-canary.quant-system.svc.cluster.local:8080

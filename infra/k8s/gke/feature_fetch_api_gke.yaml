@@ -19,6 +19,15 @@ metadata:
     project: quant-edai
     managed-by: iac
 ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: feature-api-sa
+  namespace: kserve-inference
+  labels:
+    app: quant-feature-fetch-api
+    project: quant-edai
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -40,7 +49,18 @@ spec:
         app: quant-feature-fetch-api
         tier: serving
         platform: gke
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/role: "feature-api-role"
+        vault.hashicorp.com/agent-inject-secret-feature-api.env: "secret/data/quant-edai/feature-api"
+        vault.hashicorp.com/agent-inject-template-feature-api.env: |
+          {{- with secret "secret/data/quant-edai/feature-api" -}}
+          export FEATURE_API_KEY_SET=true
+          export REDIS_URL_SET=true
+          {{- end -}}
     spec:
+      serviceAccountName: feature-api-sa
       containers:
         - name: feature-api
           image: __ARTIFACT_REPO_URL__/feature-api:__IMAGE_TAG__
