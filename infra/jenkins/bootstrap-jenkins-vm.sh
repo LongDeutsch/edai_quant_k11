@@ -48,9 +48,17 @@ if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
   usermod -aG docker "${SUDO_USER}" || true
 fi
 
-echo "==> [3/4] Preparing persistent Buildx & HuggingFace cache dirs (/var/cache/quant-edai)..."
-mkdir -p /var/cache/quant-edai/buildx /var/cache/quant-edai/huggingface /opt/quant_jenkins
-chmod 775 /var/cache/quant-edai /var/cache/quant-edai/buildx /var/cache/quant-edai/huggingface
+echo "==> [3/4] Preparing persistent Buildx, HuggingFace, Pip, Trivy & Venv cache dirs (/var/cache/quant-edai)..."
+mkdir -p \
+  /var/cache/quant-edai/buildx \
+  /var/cache/quant-edai/huggingface \
+  /var/cache/quant-edai/pip \
+  /var/cache/quant-edai/trivy \
+  /var/cache/quant-edai/venv \
+  /opt/quant_jenkins
+# UID/GID 1000 matches the non-root 'jenkins' user inside jenkins/inbound-agent
+chown -R 1000:1000 /var/cache/quant-edai
+chmod 775 /var/cache/quant-edai /var/cache/quant-edai/buildx /var/cache/quant-edai/huggingface /var/cache/quant-edai/pip /var/cache/quant-edai/trivy /var/cache/quant-edai/venv
 
 echo "==> [4/4] Hardening host UFW (SSH filtered /32 by GCP VPC Firewall, HTTPS 443, NEVER port 8080)..."
 ufw default deny incoming

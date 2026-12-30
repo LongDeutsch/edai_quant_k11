@@ -1,0 +1,15 @@
+# ==============================================================================
+# Quant EDAI — Time-Bounded Trivy CRITICAL CVE Waiver Registry (Phase 2)
+# ==============================================================================
+# Policy (rubic/plan_cd_jenkins.md §4.2):
+#   - Trivy CRITICAL (--ignore-unfixed --exit-code 1) is ALWAYS blocking.
+#   - Never disable the global Trivy gate.
+#   - If a CRITICAL CVE requires a temporary exception while upstream patching is
+#     in progress, add ONE entry per line with a mandatory expiration date
+#     (YYYY-MM-DD, recommended max 30 days) and justification comment:
+#
+#       CVE-2026-00001  2027-01-31  # Upstream Debian patch pending (PR #123)
+#
+#   - Any expired waiver causes `infra/jenkins/scripts/trivy_waivers.py` to FAIL
+#     the pipeline immediately so stale exceptions never linger silently.
+# ==============================================================================

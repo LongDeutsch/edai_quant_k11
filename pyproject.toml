@@ -107,6 +107,16 @@ markers = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+exclude = [".venv", "mutants", "data", "mlruns", "evidence", "docs"]
+
+[tool.ruff.lint]
+# Block real runtime/correctness bugs (syntax errors, invalid operations, undefined names)
+# while remaining compatible with legacy EDAI-1 formatting across src/ and tests/.
+select = ["E9", "F63", "F7", "F82"]
+
 [tool.coverage.run]
 branch = false
 include = [
