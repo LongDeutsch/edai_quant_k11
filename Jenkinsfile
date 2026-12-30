@@ -77,7 +77,7 @@ pipeline {
                     '''
 
                     def rawEnv = readFile("${env.REPORTS_DIR}/change_flags.env")
-                    rawEnv.readLines().each { line ->
+                    for (String line : rawEnv.split('\\r?\\n')) {
                         def trimmed = line.trim()
                         if (trimmed && !trimmed.startsWith('#') && trimmed.contains('=')) {
                             def idx = trimmed.indexOf('=')
@@ -86,7 +86,26 @@ pipeline {
                             if (v.length() >= 2 && v.startsWith("'") && v.endsWith("'")) {
                                 v = v.substring(1, v.length() - 1)
                             }
-                            env[k] = v
+                            switch (k) {
+                                case 'GIT_SHA':                env.GIT_SHA = v; break
+                                case 'IMAGE_TAG':              env.IMAGE_TAG = v; break
+                                case 'RELEASE_TAG':            env.RELEASE_TAG = v; break
+                                case 'PIPELINE_MODE':          env.PIPELINE_MODE = v; break
+                                case 'IS_MAIN':                env.IS_MAIN = v; break
+                                case 'IS_PR':                  env.IS_PR = v; break
+                                case 'IS_RELEASE_TAG':         env.IS_RELEASE_TAG = v; break
+                                case 'PUSH_IMAGES':            env.PUSH_IMAGES = v; break
+                                case 'RUN_RETAG':              env.RUN_RETAG = v; break
+                                case 'RUN_FULL_TEST_GATE':     env.RUN_FULL_TEST_GATE = v; break
+                                case 'BUILD_SERVICES':         env.BUILD_SERVICES = v; break
+                                case 'CHANGED_SERVING':        env.CHANGED_SERVING = v; break
+                                case 'CHANGED_DASHBOARD':      env.CHANGED_DASHBOARD = v; break
+                                case 'CHANGED_MCP':            env.CHANGED_MCP = v; break
+                                case 'CHANGED_RETRIEVAL':      env.CHANGED_RETRIEVAL = v; break
+                                case 'CHANGED_INFERENCE':      env.CHANGED_INFERENCE = v; break
+                                case 'CHANGED_STACK_C_CONFIG': env.CHANGED_STACK_C_CONFIG = v; break
+                                case 'CHANGED_OBS':            env.CHANGED_OBS = v; break
+                            }
                         }
                     }
 
