@@ -44,17 +44,21 @@ cat <<'EOF' > /etc/docker/daemon.json
 EOF
 systemctl enable --now docker
 systemctl reload docker || systemctl restart docker
+if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+  usermod -aG docker "${SUDO_USER}" || true
+fi
 
 echo "==> [3/4] Preparing persistent Buildx & HuggingFace cache dirs (/var/cache/quant-edai)..."
 mkdir -p /var/cache/quant-edai/buildx /var/cache/quant-edai/huggingface /opt/quant_jenkins
 chmod 775 /var/cache/quant-edai /var/cache/quant-edai/buildx /var/cache/quant-edai/huggingface
 
-echo "==> [4/4] Hardening host UFW (SSH strictly ADMIN_CIDR, HTTPS 443, NEVER port 8080)..."
+echo "==> [4/4] Hardening host UFW (SSH filtered /32 by GCP VPC Firewall, HTTPS 443, NEVER port 8080)..."
 ufw default deny incoming
 ufw default allow outgoing
-ufw --force delete allow 22/tcp >/dev/null 2>&1 || true
 ufw --force delete allow 8080/tcp >/dev/null 2>&1 || true
-ufw allow from "${ADMIN_CIDR}" to any port 22 proto tcp comment 'SSH Admin CIDR'
+# Port 22 is strictly restricted to admin_cidr (/32) at GCP VPC Firewall level
+# (quant-edai-allow-jenkins-ssh), avoiding UFW lockouts when admin home ISP IP rotates.
+ufw allow 22/tcp comment 'SSH (filtered /32 by GCP VPC Firewall)'
 ufw allow 443/tcp comment 'Caddy HTTPS Reverse Proxy'
 if [[ "${ENABLE_HTTP_ACME:-0}" == "1" ]]; then
   ufw allow 80/tcp comment 'Caddy ACME HTTP-01'

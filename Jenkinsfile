@@ -42,15 +42,15 @@ pipeline {
                     python3 --version
                     docker version --format 'Docker Client={{.Client.Version}} Server={{.Server.Version}}'
                     docker buildx version
-                    gcloud version | head -n 2
+                    gcloud version | sed -n '1,2p'
                     kubectl version --client
                     helm version --short
-                    terraform version | head -n 1
-                    ansible-playbook --version | head -n 1
-                    trivy --version | head -n 1
+                    terraform version | sed -n '1p'
+                    ansible-playbook --version | sed -n '1p'
+                    trivy --version | sed -n '1p'
                     gitleaks version
                     kubeconform -v
-                    shellcheck --version | head -n 2
+                    shellcheck --version | sed -n '1,2p'
                     hadolint --version
                     ruff --version
                     echo "[OK] All 14 required Phase 1 tools are available."
@@ -67,9 +67,10 @@ pipeline {
                         ACTIVE_ACCOUNT="$(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
                         echo "Active GCP Account: ${ACTIVE_ACCOUNT}"
                         test -n "${ACTIVE_ACCOUNT}" || { echo "[ERROR] No active GCP account on Jenkins VM!" >&2; exit 1; }
-                        echo "==> Verifying read-only Secret Manager metadata listing (zero values printed)..."
-                        SECRET_COUNT="$(gcloud secrets list --project="${GCP_PROJECT_ID}" --filter="name:quant-" --format="value(name)" | wc -l | tr -d ' ')"
-                        echo "Accessible quant-* secrets in Secret Manager: ${SECRET_COUNT}"
+                        echo "==> Verifying least-privilege Secret Manager access (byte length only, zero values printed)..."
+                        SECRET_LEN="$(gcloud secrets versions access latest --secret="quant-feature-api-key" --project="${GCP_PROJECT_ID}" | wc -c | tr -d ' ')"
+                        test "${SECRET_LEN}" -gt 0 || { echo "[ERROR] Cannot read quant-feature-api-key from Secret Manager!" >&2; exit 1; }
+                        echo "[OK] Verified Secret Manager read access (quant-feature-api-key length=${SECRET_LEN} bytes)."
                     '''
                 }
             }

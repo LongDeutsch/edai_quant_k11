@@ -10,9 +10,7 @@ jenkins:
   # Hardening: ZERO executors on Controller; all jobs run on quant-amd64 agent.
   numExecutors: 0
   mode: EXCLUSIVE
-  crumbIssuer:
-    standard:
-      excludeClientIPFromCrumb: false
+  crumbIssuer: "standard"
 
   securityRealm:
     local:

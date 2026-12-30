@@ -19,6 +19,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TF_PROD="${REPO_ROOT}/infra/terraform/environments/prod"
 TFVARS="${TF_PROD}/terraform.tfvars"
+TF_CICD="${REPO_ROOT}/infra/terraform/environments/cicd"
+TFVARS_CICD="${TF_CICD}/terraform.tfvars"
 SYNC_CLOUD=0
 EXPORT_ONLY=0
 
@@ -55,22 +57,24 @@ detect_ipv4() {
 }
 
 read_tfvars_cidr() {
-  if [[ -f "${TFVARS}" ]]; then
+  local target_file="${1:-${TFVARS}}"
+  if [[ -f "${target_file}" ]]; then
     awk -F'=' '/^[[:space:]]*admin_cidr[[:space:]]*=/ {
       gsub(/[[:space:]"]/, "", $2);
       sub(/#.*/, "", $2);
       print $2;
       exit
-    }' "${TFVARS}"
+    }' "${target_file}"
   fi
 }
 
 upsert_tfvars_cidr() {
   local cidr="$1"
-  if [[ ! -f "${TFVARS}" ]]; then
+  local target_file="${2:-${TFVARS}}"
+  if [[ ! -f "${target_file}" ]]; then
     return 0
   fi
-  python3 - "${TFVARS}" "${cidr}" <<'PY'
+  python3 - "${target_file}" "${cidr}" <<'PY'
 from pathlib import Path
 import re, sys
 path = Path(sys.argv[1])
@@ -92,8 +96,10 @@ if [[ -z "${IPV4}" ]]; then
 fi
 
 NEW_CIDR="${IPV4}/32"
-OLD_CIDR="$(read_tfvars_cidr || true)"
-upsert_tfvars_cidr "${NEW_CIDR}"
+OLD_CIDR="$(read_tfvars_cidr "${TFVARS}" || true)"
+OLD_CICD_CIDR="$(read_tfvars_cidr "${TFVARS_CICD}" || true)"
+upsert_tfvars_cidr "${NEW_CIDR}" "${TFVARS}"
+upsert_tfvars_cidr "${NEW_CIDR}" "${TFVARS_CICD}"
 
 if [[ "${EXPORT_ONLY}" -eq 1 ]]; then
   printf 'export ADMIN_CIDR=%q\n' "${NEW_CIDR}"
@@ -103,9 +109,16 @@ fi
 
 echo "==> admin_cidr local IPv4: ${NEW_CIDR}"
 if [[ -n "${OLD_CIDR}" && "${OLD_CIDR}" != "${NEW_CIDR}" ]]; then
-  echo "    Đã đổi từ ${OLD_CIDR} -> ${NEW_CIDR}"
+  echo "    prod/terraform.tfvars: đã đổi từ ${OLD_CIDR} -> ${NEW_CIDR}"
 else
-  echo "    Giữ nguyên / đã khớp terraform.tfvars"
+  echo "    prod/terraform.tfvars: giữ nguyên / đã khớp"
+fi
+if [[ -f "${TFVARS_CICD}" ]]; then
+  if [[ -n "${OLD_CICD_CIDR}" && "${OLD_CICD_CIDR}" != "${NEW_CIDR}" ]]; then
+    echo "    cicd/terraform.tfvars: đã đổi từ ${OLD_CICD_CIDR} -> ${NEW_CIDR}"
+  else
+    echo "    cicd/terraform.tfvars: giữ nguyên / đã khớp"
+  fi
 fi
 
 if [[ "${SYNC_CLOUD}" -eq 1 ]]; then
@@ -137,6 +150,46 @@ if [[ "${SYNC_CLOUD}" -eq 1 ]]; then
     fi
     terraform -chdir="${TF_PROD}" apply "${APPLY_ARGS[@]}"
     echo "    Đã cập nhật SSH/Feature API/GKE API về ${NEW_CIDR}."
+  fi
+
+  # Also sync Jenkins VM SSH firewall + .env.jenkins ADMIN_CIDR + Caddy if initialized & live
+  if [[ -d "${TF_CICD}/.terraform" ]]; then
+    LIVE_JENKINS="$(terraform -chdir="${TF_CICD}" output -raw jenkins_vm_name 2>/dev/null || true)"
+    JENKINS_IP="$(terraform -chdir="${TF_CICD}" output -raw jenkins_external_ip 2>/dev/null || true)"
+    if [[ -n "${LIVE_JENKINS}" && "${LIVE_JENKINS}" != "null" ]]; then
+      LIVE_JENKINS_FW="$(gcloud compute firewall-rules describe quant-edai-allow-jenkins-ssh --format='value(sourceRanges)' 2>/dev/null || true)"
+      if [[ "${LIVE_JENKINS_FW}" != *"${NEW_CIDR}"* ]]; then
+        echo "    Đồng bộ SSH firewall cho Jenkins VM (${LIVE_JENKINS}: ${LIVE_JENKINS_FW:-unset} -> ${NEW_CIDR})..."
+        terraform -chdir="${TF_CICD}" apply -auto-approve \
+          -var="admin_cidr=${NEW_CIDR}" \
+          -target=module.jenkins_vm.google_compute_firewall.allow_jenkins_ssh
+      fi
+      if [[ -n "${JENKINS_IP}" && "${JENKINS_IP}" != "null" ]]; then
+        SSH_KEY="${SSH_KEY_PATH:-$HOME/.ssh/id_ed25519}"
+        SSH_USER_VAL="${SSH_USER:-$(whoami)}"
+        echo "    Đồng bộ ADMIN_CIDR=${NEW_CIDR} vào .env.jenkins & reload Caddy trên Jenkins VM (${JENKINS_IP})..."
+        if ssh -i "${SSH_KEY}" -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new \
+          "${SSH_USER_VAL}@${JENKINS_IP}" \
+          "set -euo pipefail
+           ENV_FILE=/opt/quant_jenkins/jenkins/.env.jenkins
+           if [ -f \"\${ENV_FILE}\" ]; then
+             if grep -q '^ADMIN_CIDR=' \"\${ENV_FILE}\"; then
+               sed -i 's|^ADMIN_CIDR=.*|ADMIN_CIDR=${NEW_CIDR}|' \"\${ENV_FILE}\"
+             else
+               echo 'ADMIN_CIDR=${NEW_CIDR}' >> \"\${ENV_FILE}\"
+             fi
+             sudo ufw allow from '${NEW_CIDR}' to any port 22 proto tcp comment 'SSH Admin CIDR' >/dev/null 2>&1 || true
+             cd /opt/quant_jenkins/jenkins && sudo docker compose -f docker-compose.jenkins.yml --env-file .env.jenkins up -d --force-recreate caddy
+             echo '    [OK] Đã đồng bộ .env.jenkins ADMIN_CIDR=${NEW_CIDR} & reload Caddy.'
+           else
+             echo '    [SKIP] Chưa thấy .env.jenkins trên Jenkins VM.'
+           fi"; then
+          :
+        else
+          echo "    [WARN] Không SSH được tới Jenkins VM (${JENKINS_IP}) — có thể VM đang tắt."
+        fi
+      fi
+    fi
   fi
 fi
 

@@ -7,9 +7,49 @@
 #   - Read-only `services` in `ingress-nginx` (to read External LB IP)
 #   - ZERO write permissions in `vault`, `kube-system`, or `kagent`
 #
-# Apply once after GKE cluster bootstrap:
+# Apply once after GKE cluster bootstrap (idempotently creates the 5 target namespaces + RBAC):
 #   sed "s|__PROJECT_ID__|${PROJECT_ID}|g" infra/k8s/gke/jenkins_cd_rbac.yaml | kubectl apply -f -
 # ==============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kserve-inference
+  labels:
+    project: quant-edai
+    managed-by: iac
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quant-system
+  labels:
+    project: quant-edai
+    managed-by: iac
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    project: quant-edai
+    managed-by: iac
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agentregistry
+  labels:
+    project: quant-edai
+    managed-by: iac
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ingress-nginx
+  labels:
+    project: quant-edai
+    managed-by: iac
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
