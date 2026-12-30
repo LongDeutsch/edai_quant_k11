@@ -62,7 +62,7 @@ pipeline {
         stage('1. Checkout & Change Detection') {
             steps {
                 script {
-                    sh '''
+                    sh '''#!/usr/bin/env bash
                         set -euo pipefail
                         mkdir -p "${REPORTS_DIR}"
                         python3 infra/jenkins/scripts/detect_changes.py \
@@ -70,8 +70,8 @@ pipeline {
                             --change-id "${CHANGE_ID:-}" \
                             --change-target "${CHANGE_TARGET:-main}" \
                             --tag-name "${TAG_NAME:-}" \
-                            --force-build-all "${FORCE_BUILD_ALL}" \
-                            --force-full-ci "${FORCE_FULL_CI}" \
+                            --force-build-all "${FORCE_BUILD_ALL:-false}" \
+                            --force-full-ci "${FORCE_FULL_CI:-false}" \
                             --output-env "${REPORTS_DIR}/change_flags.env" \
                             --output-json "${REPORTS_DIR}/change_flags.json"
                     '''
@@ -94,7 +94,7 @@ pipeline {
                 }
 
                 withCredentials([string(credentialsId: 'gcp-project-id', variable: 'GCP_PROJECT_ID')]) {
-                    sh '''
+                    sh '''#!/usr/bin/env bash
                         set -euo pipefail
                         echo "==> Verifying Attached GCP Service Account (Zero JSON Key)..."
                         ACTIVE_ACCOUNT="$(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
@@ -117,7 +117,7 @@ pipeline {
             parallel {
                 stage('2a. Gitleaks Secret Scan') {
                     steps {
-                        sh '''
+                        sh '''#!/usr/bin/env bash
                             set -euo pipefail
                             echo "==> Running Gitleaks secret scan..."
                             gitleaks detect --config=.gitleaks.toml --source=. --no-git --redact
@@ -128,7 +128,7 @@ pipeline {
 
                 stage('2b. Ruff Lint & 8 Airflow DAG AST') {
                     steps {
-                        sh '''
+                        sh '''#!/usr/bin/env bash
                             set -euo pipefail
                             echo "==> Running Ruff static bug gate (src/ & tests/)..."
                             ruff check src/ tests/
@@ -150,7 +150,7 @@ PY
 
                 stage('2c. Helm Lint, Digest Guard & Kustomize') {
                     steps {
-                        sh '''
+                        sh '''#!/usr/bin/env bash
                             set -euo pipefail
                             echo "==> Linting Helm chart infra/helm/mcp-features..."
                             helm lint infra/helm/mcp-features
@@ -178,7 +178,7 @@ PY
 
                 stage('2d. Kubeconform GKE Manifests') {
                     steps {
-                        sh '''
+                        sh '''#!/usr/bin/env bash
                             set -euo pipefail
                             echo "==> Validating GKE Kubernetes manifests with kubeconform..."
                             kubeconform -strict -ignore-missing-schemas -summary \
@@ -200,7 +200,7 @@ PY
 
                 stage('2e. AgentGateway v1.7.0 Schema') {
                     steps {
-                        sh '''
+                        sh '''#!/usr/bin/env bash
                             set -euo pipefail
                             echo "==> Validating Stack C AgentGateway v1.7.0 config schema..."
                             python3 - <<'PY' | docker run --rm -i \
@@ -227,7 +227,7 @@ PY
 
                 stage('2f. Hadolint (5 Cloud Dockerfiles) & Shellcheck') {
                     steps {
-                        sh '''
+                        sh '''#!/usr/bin/env bash
                             set -euo pipefail
                             echo "==> Linting 5 cloud Dockerfiles with hadolint (blocking on error)..."
                             for df in \
@@ -260,7 +260,7 @@ PY
                 expression { env.RUN_FULL_TEST_GATE == '1' }
             }
             steps {
-                sh '''
+                sh '''#!/usr/bin/env bash
                     set -euo pipefail
                     mkdir -p "${REPORTS_DIR}" "${PIP_CACHE_DIR}" "${HF_HOME}" "${JENKINS_VENV_DIR}"
 
@@ -337,36 +337,36 @@ PY
         stage('4. Build, Trivy CRITICAL Gate, SBOM & GAR Push / Retag') {
             steps {
                 withCredentials([string(credentialsId: 'gcp-project-id', variable: 'GCP_PROJECT_ID')]) {
-                    sh '''
+                    sh '''#!/usr/bin/env bash
                         set -euo pipefail
                         AR_REPO="${AR_REGISTRY}/${GCP_PROJECT_ID}/${AR_REPOSITORY_NAME}"
                         gcloud auth configure-docker "${AR_REGISTRY}" --quiet
 
-                        if [[ "${RUN_RETAG}" == "1" ]]; then
-                            echo "==> Mode: RELEASE TAG RETAG-ONLY (${RELEASE_TAG} @ ${IMAGE_TAG})"
+                        if [[ "${RUN_RETAG:-0}" == "1" ]]; then
+                            echo "==> Mode: RELEASE TAG RETAG-ONLY (${RELEASE_TAG:-} @ ${IMAGE_TAG:-})"
                             AR_REPO="${AR_REPO}" \
-                            GIT_SHA="${GIT_SHA}" \
-                            GIT_SHORT_SHA="${IMAGE_TAG}" \
-                            RELEASE_TAG="${RELEASE_TAG}" \
-                            BUILD_NUMBER="${BUILD_NUMBER}" \
+                            GIT_SHA="${GIT_SHA:-}" \
+                            GIT_SHORT_SHA="${IMAGE_TAG:-}" \
+                            RELEASE_TAG="${RELEASE_TAG:-}" \
+                            BUILD_NUMBER="${BUILD_NUMBER:-0}" \
                             REPORTS_DIR="${REPORTS_DIR}" \
                             bash infra/jenkins/scripts/retag_release.sh
                         elif [[ -n "${BUILD_SERVICES:-}" ]]; then
-                            echo "==> Mode: SEQUENTIAL BUILD & TRIVY GATE (PUSH_IMAGES=${PUSH_IMAGES})"
+                            echo "==> Mode: SEQUENTIAL BUILD & TRIVY GATE (PUSH_IMAGES=${PUSH_IMAGES:-0})"
                             AR_REPO="${AR_REPO}" \
-                            IMAGE_TAG="${IMAGE_TAG}" \
-                            GIT_SHA="${GIT_SHA}" \
-                            BRANCH_NAME="${BRANCH_NAME}" \
-                            BUILD_NUMBER="${BUILD_NUMBER}" \
-                            PUSH_IMAGES="${PUSH_IMAGES}" \
+                            IMAGE_TAG="${IMAGE_TAG:-}" \
+                            GIT_SHA="${GIT_SHA:-}" \
+                            BRANCH_NAME="${BRANCH_NAME:-}" \
+                            BUILD_NUMBER="${BUILD_NUMBER:-0}" \
+                            PUSH_IMAGES="${PUSH_IMAGES:-0}" \
                             SERVICES="${BUILD_SERVICES}" \
                             WAIVER_FILE="infra/jenkins/trivy-waivers.txt" \
                             REPORTS_DIR="${REPORTS_DIR}" \
                             TRIVY_CACHE_DIR="${TRIVY_CACHE_DIR}" \
                             bash infra/jenkins/scripts/build_and_scan_images.sh
                         else
-                            echo "==> Mode: ${PIPELINE_MODE} — no cloud container paths changed; skipping Docker build & GAR push."
-                            python3 - "${REPORTS_DIR}/release-manifest.json" "${GIT_SHA}" "${IMAGE_TAG}" "${BRANCH_NAME}" "${BUILD_NUMBER}" "${PIPELINE_MODE}" <<'PY'
+                            echo "==> Mode: ${PIPELINE_MODE:-unknown} — no cloud container paths changed; skipping Docker build & GAR push."
+                            python3 - "${REPORTS_DIR}/release-manifest.json" "${GIT_SHA:-}" "${IMAGE_TAG:-}" "${BRANCH_NAME:-}" "${BUILD_NUMBER:-0}" "${PIPELINE_MODE:-unknown}" <<'PY'
 import datetime as dt, json, sys
 from pathlib import Path
 out_path, git_sha, image_tag, branch, build_no, mode = sys.argv[1:7]
