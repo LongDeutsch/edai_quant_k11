@@ -653,7 +653,7 @@ chmod 600 ~/iac-secrets/github-app-quant-edai.pkcs8.pem
 ```bash
 pbcopy < ~/iac-secrets/github-app-quant-edai.pkcs8.pem
 ```
-- **Ý nghĩa:** Copy toàn bộ nội dung `-----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----` vào clipboard để `Cmd+V` thẳng vào Jenkins UI. *(Tương tự, khi nhập SSH key Ansible thì chạy `pbcopy < ~/iac-secrets/jenkins_ansible_ed25519`.)*
+- **Ý nghĩa:** Copy toàn bộ nội dung file khóa PEM PKCS#8 (từ dòng header mở đầu đến dòng footer kết thúc khối khóa) vào clipboard để `Cmd+V` thẳng vào Jenkins UI. *(Tương tự, khi nhập SSH key Ansible thì chạy `pbcopy < ~/iac-secrets/jenkins_ansible_ed25519`.)*
 
 #### Bước 4 `[Trình duyệt — Jenkins]` — Nạp 5 Credentials & gắn Webhook Secret
 
