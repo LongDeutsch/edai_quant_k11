@@ -139,7 +139,7 @@ pipeline {
                         sh '''#!/usr/bin/env bash
                             set -euo pipefail
                             echo "==> Running Gitleaks secret scan..."
-                            gitleaks detect --config=.gitleaks.toml --source=. --no-git --redact
+                            gitleaks detect --config=.gitleaks.toml --source=. --no-git --redact --verbose
                             echo "[OK] Gitleaks: 0 secrets detected."
                         '''
                     }

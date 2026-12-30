@@ -643,7 +643,7 @@ def evaluate_registered_alphas(
                             alpha, split_id, timeframe, "INELIGIBLE",
                             "No ticker in this split has enough bars.",
                             _blank_metrics(), dataset_id=dataset_id, model_version=None,
-                            ml_component="daily_champion" if uses_ml else "not_used",
+                            ml_component="daily_champion" if (strategy in ML_STRATEGIES and timeframe == "Daily") else "not_used",
                             strategy=strategy, tickers=[], prior_registry=prior,
                         )
                     else:
