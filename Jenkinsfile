@@ -283,21 +283,23 @@ PY
                     set -euo pipefail
                     mkdir -p "${REPORTS_DIR}" "${PIP_CACHE_DIR}" "${HF_HOME}" "${JENKINS_VENV_DIR}"
 
+                    VENV_EXTRAS="dev,ci,rag,kfp"
                     PYPROJECT_HASH="$(sha256sum pyproject.toml | awk '{print $1}')"
+                    VENV_CACHE_KEY="${PYPROJECT_HASH}:${VENV_EXTRAS}"
                     HASH_FILE="${JENKINS_VENV_DIR}/.pyproject.sha256"
                     VENV_PY="${JENKINS_VENV_DIR}/bin/python"
                     VENV_PIP="${JENKINS_VENV_DIR}/bin/pip"
 
-                    if [[ ! -x "${VENV_PY}" || ! -f "${HASH_FILE}" || "$(cat "${HASH_FILE}")" != "${PYPROJECT_HASH}" ]]; then
-                        echo "==> Building/refreshing persistent Jenkins CI venv (${JENKINS_VENV_DIR})..."
+                    if [[ ! -x "${VENV_PY}" || ! -f "${HASH_FILE}" || "$(cat "${HASH_FILE}")" != "${VENV_CACHE_KEY}" ]]; then
+                        echo "==> Building/refreshing persistent Jenkins CI venv (${JENKINS_VENV_DIR}, extras=${VENV_EXTRAS})..."
                         python3 -m venv "${JENKINS_VENV_DIR}"
                         "${VENV_PIP}" install --upgrade pip setuptools wheel
                         # Install CPU-only PyTorch first to avoid ~2.5 GB CUDA wheels on e2-standard-4
                         "${VENV_PIP}" install --index-url https://download.pytorch.org/whl/cpu "torch>=2.5.0"
-                        "${VENV_PIP}" install -e ".[dev,ci,rag]"
-                        echo "${PYPROJECT_HASH}" > "${HASH_FILE}"
+                        "${VENV_PIP}" install -e ".[${VENV_EXTRAS}]"
+                        echo "${VENV_CACHE_KEY}" > "${HASH_FILE}"
                     else
-                        echo "==> Reusing cached Jenkins CI venv (pyproject.toml unchanged: ${PYPROJECT_HASH:0:12})."
+                        echo "==> Reusing cached Jenkins CI venv (cache key unchanged: ${PYPROJECT_HASH:0:12})."
                         "${VENV_PIP}" install --no-deps --no-build-isolation -e . >/dev/null
                     fi
 
@@ -399,7 +401,7 @@ Path(out_path).write_text(json.dumps({
     "branch": branch,
     "build_number": str(build_no),
     "images": {},
-}, indent=2) + "\n", encoding="utf-8")
+}, indent=2) + chr(10), encoding="utf-8")
 PY
                         fi
                     '''

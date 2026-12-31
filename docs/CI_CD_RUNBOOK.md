@@ -945,6 +945,14 @@ done
 
 ### 11.3. Kích hoạt & Nghiệm thu 3 Kịch bản Live (PR Dry-Run, `main` Push GAR, Tag `v*.*.*` Retag-Only)
 
+#### Bảng đối chiếu nhanh 3 sự kiện & tiêu chí kiểm tra (Pass Criteria)
+
+| Sự kiện (trong sơ đồ 11.0) | Kịch bản | Nơi kiểm tra trên Jenkins UI | Tiêu chí PASS bắt buộc |
+| :--- | :---: | :--- | :--- |
+| **`Pull Request (pr_dry_run)`** | **A** | `quant-edai-app-cicd` → tab **Pull Requests** → `PR-<số>` *(hoặc GitHub PR → tab **Checks**)* | Stage 1 báo `pr_dry_run`, `PUSH_IMAGES=0`; Stage 2 xanh **6/6**; Stage 3 **skip**; Stage 4 **KHÔNG push GAR** |
+| **`Push / Merge main (main_build_push)`** | **B** | `quant-edai-app-cicd` → tab **Branches** → **`main`** | Cả **4 Stage xanh**; Stage 3 đủ 315+ unit & coverage `>=90%`; Stage 4 push đủ **5 image `:<short-sha>`** lên GAR + đủ **Build Artifacts** |
+| **`Release Tag v*.*.* (retag_only)`** | **C** | `quant-edai-app-cicd` → tab **Tags** → **`v0.1.0`** *(cần bật `Discover tags`)* | Stage 1 báo `retag_only`, `BUILD_SERVICES=(none)`; Stage 4 **0 rebuild Docker**; 5 tag `:v0.1.0` trên GAR trùng 100% digest `sha256:...` với `:<short-sha>` |
+
 #### Kịch bản A — Kiểm chứng Pull Request (Dry-Run, tuyệt đối KHÔNG push lên GAR) `[Máy local]` + `[Trình duyệt]`
 
 ```bash
@@ -955,14 +963,22 @@ git push -u origin feat/phase2-ci-build-gate
 ```
 - **Ý nghĩa:** Tạo nhánh tính năng cho Phase 2, commit sạch các file và đẩy lên GitHub để mở Pull Request vào `main`.
 
-> **Kiểm chứng trên `[Trình duyệt]` (GitHub PR → Jenkins):**
-> 1. Mở Pull Request từ `feat/phase2-ci-build-gate` → `main` trên GitHub.
-> 2. Quan sát **5 GitHub Actions** và **Jenkins** cùng tự kích hoạt.
-> 3. Vào log build PR trên Jenkins (`https://jenkins.<JENKINS_IP>.sslip.io/job/quant-edai-app-cicd/`), xác nhận:
->    - Stage 1 in: `Pipeline Mode : pr_dry_run` và `Push to GAR : False`.
+> **Cách kiểm tra kết quả Kịch bản A:**
+> 1. `[Trình duyệt — GitHub PR]` Mở Pull Request từ `feat/phase2-ci-build-gate` → `main`, quan sát **5 GitHub Actions** và **`Jenkins`** đều xanh.
+> 2. `[Trình duyệt — Jenkins UI]` Vào `https://jenkins.<JENKINS_IP>.sslip.io/job/quant-edai-app-cicd/` → tab **Pull Requests** → chọn `PR-<số>` → mở build mới nhất, xác nhận:
+>    - Tên build hiển thị `[pr_dry_run] <short-sha>` và Stage 1 in `Pipeline Mode : pr_dry_run`, `Push to GAR : False`.
 >    - Stage 2 chạy song song đủ 6 gate (**2a → 2f**) đều xanh.
 >    - Stage 3 tự động **skip** (vì 5 GHA đã chạy Fast PR Gate, trừ khi bạn bấm *Build with Parameters* bật `FORCE_FULL_CI=true`).
 >    - Stage 4 chạy chế độ dry-run (`PUSH_IMAGES=0`) hoặc skip nếu không đổi file ảnh; **không có bất kỳ dòng `docker push` nào lên GAR**.
+> 3. `[Máy local]` Kiểm chứng ngược trên GAR rằng commit SHA của PR **không bị push lọt lên registry**:
+
+```bash
+export PROJECT_ID="$(gcloud config get-value project)"
+export AR_REPO="asia-southeast1-docker.pkg.dev/${PROJECT_ID}/quant-edai"
+PR_SHA="$(git rev-parse --short=7 HEAD)"
+gcloud artifacts docker images list "${AR_REPO}/feature-api" --include-tags --filter="tags:${PR_SHA}"
+```
+- **Ý nghĩa:** Lọc tag theo commit SHA của nhánh PR trên GAR — kết quả phải là **`Listed 0 items`** (chứng minh chốt chặn 2 lớp ngăn PR push GAR hoạt động đúng).
 
 #### Kịch bản B — Merge vào `main` (Full CI 315 Tests + Build 5 Images + Trivy CRITICAL + SBOM + Push GAR) `[Trình duyệt]` + `[Máy local]`
 
