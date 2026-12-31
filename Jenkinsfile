@@ -401,7 +401,7 @@ Path(out_path).write_text(json.dumps({
     "branch": branch,
     "build_number": str(build_no),
     "images": {},
-}, indent=2) + "\n", encoding="utf-8")
+}, indent=2) + chr(10), encoding="utf-8")
 PY
                         fi
                     '''
